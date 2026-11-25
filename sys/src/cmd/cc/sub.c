@@ -197,6 +197,9 @@ simplec(Spec s)
 		return CEXTERN;
 	case BEXTERN|BREGISTER:
 		return CEXREG;
+	case BINLINE:
+	case BINLINE|BSTATIC:
+		return CINLINE;
 	case BSTATIC:
 		return CSTATIC;
 	case BTYPEDEF:
@@ -1610,6 +1613,7 @@ Init	qcnamesinit[] =
 	CGCONSTNT,	0,	"CONSTNT",
 	CGVOLATILE,	0,	"VOLATILE",
 	CGNORET,	0,	"NORET",
+	CGINLINE,	0,	"INLINE",
 	-1,		0,	0,
 };
 char*	cnames[NCTYPES];
@@ -1627,6 +1631,7 @@ Init	cnamesinit[] =
 	CSELEM,		0,	"SELEM",
 	CLABEL,		0,	"LABEL",
 	CEXREG,		0,	"EXREG",
+	CINLINE,	0,	"INLINE",
 	-1,		0,	0,
 };
 

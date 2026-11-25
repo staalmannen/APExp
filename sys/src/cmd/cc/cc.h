@@ -93,6 +93,7 @@ struct	Node
 {
 	Node*	left;
 	Node*	right;
+	Node*	iblock;
 	void*	label;
 	long	pc;
 	int	reg;
@@ -151,6 +152,7 @@ struct	Sym
 	Type*	suetag;
 	Type*	tenum;
 	char*	macro;
+	void*	ifunc;
 	long	varlineno;
 	long	offset;
 	vlong	vconst;
@@ -453,6 +455,7 @@ enum
 	CGCONSTNT,
 	CGVOLATILE,
 	CGNORET,
+	CGINLINE,
 	NCGTYPE,
 
 	TRUNE	= sizeof(Rune)==4? TUINT: TUSHORT,
@@ -471,6 +474,7 @@ enum
 	CSELEM,
 	CLABEL,
 	CEXREG,
+	CINLINE,
 	NCTYPES,
 };
 enum
@@ -524,12 +528,13 @@ enum
 	BCONSTNT	= 1L<<CGCONSTNT,
 	BVOLATILE	= 1L<<CGVOLATILE,
 	BNORET		= 1L<<CGNORET,
+	BINLINE		= 1L<<CGINLINE,
 
 	BINTEGER	= BCHAR|BUCHAR|BSHORT|BUSHORT|BINT|BUINT|
 				BLONG|BULONG|BVLONG|BUVLONG,
 	BNUMBER		= BINTEGER|BFLOAT|BDOUBLE,
 
-	BCLASS		= BAUTO|BEXTERN|BSTATIC|BTYPEDEF|BTYPESTR|BREGISTER,
+	BCLASS		= BAUTO|BEXTERN|BSTATIC|BTYPEDEF|BTYPESTR|BREGISTER|BINLINE,
 	BGARB		= BCONSTNT|BVOLATILE|BNORET
 };
 
@@ -957,6 +962,13 @@ void	pragpack(void);
 void	pragfpround(void);
 void pragprofile(void);
 void	pragincomplete(void);
+
+/*
+ * inl.c
+ */
+void	markinl(Node*, Node*);
+void	iexpand(Node*);
+void	idecl(Node*, Decl*);
 
 /*
  * calls to machine depend part

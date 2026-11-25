@@ -115,6 +115,8 @@ xdecl:
 		markdcl();
 		firstdcl = dclstack;
 		argmark($2, 0);
+		if(thisfnnode->class == CINLINE)
+			markinl($2, Z);
 	}
 	pdecl
 	{
@@ -126,11 +128,20 @@ xdecl:
 		Node *n;
 
 		fndecls(1);
+
+		if(thisfnnode->class != CINLINE)
+			iexpand($6);
+
 		n = revertdcl();
 		if(n)
 			$6 = new(OLIST, n, $6);
-		if(!debug['a'] && !debug['Z'])
+
+		if(thisfnnode->class == CINLINE)
+			markinl($2, $6);
+		else if(!debug['a'] && !debug['Z'])
 			codgen($6, $2);
+
+		thisfnnode = Z;
 	}
 
 xdlist:
@@ -1553,7 +1564,7 @@ cname:	/* class words */
 |	LTYPEDEF { $$ = (Spec){0, BTYPEDEF}; }
 |	LTYPESTR { $$ = (Spec){0, BTYPESTR}; }
 |	LREGISTER { $$ = (Spec){0, BREGISTER}; }
-|	LINLINE { $$ = (Spec){0, 0}; }
+|	LINLINE { $$ = (Spec){0, BINLINE}; }
 
 gname:	/* garbage words */
 	LCONSTNT { $$ = (Spec){0, BCONSTNT}; }
