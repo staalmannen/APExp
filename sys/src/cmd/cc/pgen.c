@@ -662,6 +662,8 @@ bcomplex(Node *n, Node *c)
 void
 igen(Node *n, Node *nn)
 {
+	int r;
+
 	Node *p, *ret, *val, *sub;
 	Node jmp, end, label;
 
@@ -689,6 +691,9 @@ igen(Node *n, Node *nn)
 	if(debug['_'] && debug['v'])
 		prtree(n->iblock->left, "igen");
 
+	r = canreach;
+	canreach = 1;
 	gen(n->iblock->left);
 	gen(&label);
+	canreach = r;
 }

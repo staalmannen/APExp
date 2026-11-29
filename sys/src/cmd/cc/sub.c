@@ -178,6 +178,10 @@ simpleg(Spec s)
 		return GCONSTNT|GVOLATILE;
 	case BNORET:
 		return GNORET;
+	case BINLINE:
+		return GINLINE;
+	case BINLINE|BNORET:
+		return GINLINE|GNORET;
 	}
 	return GXXX;
 }
@@ -197,9 +201,6 @@ simplec(Spec s)
 		return CEXTERN;
 	case BEXTERN|BREGISTER:
 		return CEXREG;
-	case BINLINE:
-	case BINLINE|BSTATIC:
-		return CINLINE;
 	case BSTATIC:
 		return CSTATIC;
 	case BTYPEDEF:
@@ -1568,6 +1569,8 @@ Init	gnamesinit[] =
 	GVOLATILE,		0,	"VOLATILE",
 	GVOLATILE|GCONSTNT,	0,	"CONST-VOLATILE",
 	GNORET,			0,	"NORET",
+	GINLINE,		0,	"INLINE",
+	GINLINE|GNORET,		0,	"INLINE-NORET",
 	-1,			0,	0,
 };
 
@@ -1631,7 +1634,6 @@ Init	cnamesinit[] =
 	CSELEM,		0,	"SELEM",
 	CLABEL,		0,	"LABEL",
 	CEXREG,		0,	"EXREG",
-	CINLINE,	0,	"INLINE",
 	-1,		0,	0,
 };
 

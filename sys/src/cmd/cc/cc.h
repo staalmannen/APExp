@@ -474,7 +474,6 @@ enum
 	CSELEM,
 	CLABEL,
 	CEXREG,
-	CINLINE,
 	NCTYPES,
 };
 enum
@@ -483,9 +482,9 @@ enum
 	GCONSTNT	= 1<<0,
 	GVOLATILE	= 1<<1,
 	GNORET		= 1<<2,
-	NGTYPES		= 1<<4,
-
 	GINCOMPLETE	= 1<<3,
+	GINLINE		= 1<<4,
+	NGTYPES		= 1<<5,
 };
 enum
 {
@@ -534,8 +533,8 @@ enum
 				BLONG|BULONG|BVLONG|BUVLONG,
 	BNUMBER		= BINTEGER|BFLOAT|BDOUBLE,
 
-	BCLASS		= BAUTO|BEXTERN|BSTATIC|BTYPEDEF|BTYPESTR|BREGISTER|BINLINE,
-	BGARB		= BCONSTNT|BVOLATILE|BNORET
+	BCLASS		= BAUTO|BEXTERN|BSTATIC|BTYPEDEF|BTYPESTR|BREGISTER,
+	BGARB		= BCONSTNT|BVOLATILE|BNORET|BINLINE
 };
 
 struct	Funct
@@ -966,6 +965,7 @@ void	pragincomplete(void);
 /*
  * inl.c
  */
+int	isinline(Type*);
 void	markinl(Node*, Node*);
 void	iexpand(Node*);
 void	idecl(Node*, Decl*);

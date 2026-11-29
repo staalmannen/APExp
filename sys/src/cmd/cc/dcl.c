@@ -2156,10 +2156,6 @@ xdecl(int c, Type *t, Sym *s)
 		}
 		dclfunct(t, s);
 		break;
-	case CINLINE:
-		if(t->etype != TFUNC)
-			diag(Z, "inline on non-func %s (%T)", s->name, t);
-		break;
 	}
 
 	if(s->class == CSTATIC)

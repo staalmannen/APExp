@@ -22,11 +22,17 @@ static Node*	doinline(Node*);
 static Node*	findall(Node*, int);
 static void	fixlabel(Node*, int);
 static Sym*	gensym(Sym*, int);
-static void	iexpand1(Node*, int);
+static int	iexpand1(Sym*, Node*, int);
 static void	reloadsym(Node*);
 static void	relocate(Node*, Sym*, long);
 static void	rename(Node*, Sym*, Sym*);
 static Decl*	replaydcl(Node*, Decl*);
+
+int
+isinline(Type *t)
+{
+	return t && t->etype == TFUNC && t->link && t->link->garb & GINLINE;
+}
 
 void
 markinl(Node *fn, Node *body)
@@ -41,7 +47,6 @@ markinl(Node *fn, Node *body)
 	}
 
 	if(fn->op != OFUNC){
-		prtree(fn, "wut");
 		diag(fn, "markinl: not a function %O", fn->op);
 		return;
 	} else if(fn->left == Z || fn->left->sym == S){
@@ -65,48 +70,66 @@ markinl(Node *fn, Node *body)
 void
 iexpand(Node *n)
 {
-	iexpand1(n, 0);
+	Node *nn;
+
+	nn = Z;
+	if(isinline(thisfn)){
+		for(nn = n; n != Z; n = n->left){
+			if(n->op == ONAME)
+				break;
+		}
+	}
+
+	iexpand1(nn != Z ? nn->sym : S, n, 0);
 }
 
-static void
-iexpand1(Node *n, int depth)
+static int
+iexpand1(Sym *s, Node *n, int depth)
 {
+	int bad;
 	Node *d, *iblock;
 
 	if(n == Z)
-		return;
+		return 0;
 
+	bad = 0;
 	if(depth >= Maxinline){
 		diag(n, "max inline depth exceeded (%d)", depth);
-		return;
+		return -1;
 	}
 
 	if(n->op == OFUNC)
 	if(n->left != Z)
 	if(n->left->sym != S)
 	if(n->left->sym->ifunc != 0){
-		markdcl();
+		if(n->left->sym == s){
+			warn(n, "cannot inline recursive call to %s\n", s->name);
+			return -1;
+		}
 
-		if(debug['_'])
-			print("iexpand1: new block %d\n", autobn);
 		if(debug['_'] && debug['v'])
 			prtree(n, "pre inline");
 
-		iblock = doinline(n);
-		if(iblock != Z)
-			iexpand1(iblock->left, depth+1);
+		markdcl();
 
-		if((d = revertdcl()) != Z)
+		iblock = doinline(n);
+		if(iblock == Z)
+			bad = -1;
+		else
+			bad = iexpand1(n->left->sym, iblock->left, depth+1);
+
+		d = revertdcl();
+		if(d != Z && iblock != Z)
 			iblock->left = new(OLIST, d, iblock->left);
 
 		if(debug['_'] && debug['v'])
 			prtree(iblock->left, "inline");
 
-		n->iblock = iblock;
+		if(!bad)
+			n->iblock = iblock;
 	}
 
-	iexpand1(n->left, depth);
-	iexpand1(n->right, depth);
+	return bad | iexpand1(s, n->left, depth) | iexpand1(s, n->right, depth);
 }
 
 static Node*
