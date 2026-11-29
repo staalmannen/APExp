@@ -137,10 +137,9 @@ xdecl:
 		if(n)
 			$6 = new(OLIST, n, $6);
 
-		if(isinline(thisfn)){
+		if(isinline(thisfn))
 			markinl($2, $6);
-			iexpand($6);
-		}
+
 		if(!debug['a'] && !debug['Z'])
 			codgen($6, $2);
 

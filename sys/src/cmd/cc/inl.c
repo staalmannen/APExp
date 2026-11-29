@@ -70,23 +70,14 @@ markinl(Node *fn, Node *body)
 void
 iexpand(Node *n)
 {
-	Node *nn;
-
-	nn = Z;
-	if(isinline(thisfn)){
-		for(nn = n; n != Z; n = n->left){
-			if(n->op == ONAME)
-				break;
-		}
-	}
-
-	iexpand1(nn != Z ? nn->sym : S, n, 0);
+	iexpand1(S, n, 0);
 }
 
 static int
 iexpand1(Sym *s, Node *n, int depth)
 {
 	int bad;
+	Ifunc *i;
 	Node *d, *iblock;
 
 	if(n == Z)
@@ -102,8 +93,9 @@ iexpand1(Sym *s, Node *n, int depth)
 	if(n->left != Z)
 	if(n->left->sym != S)
 	if(n->left->sym->ifunc != 0){
-		if(n->left->sym == s){
-			warn(n, "cannot inline recursive call to %s\n", s->name);
+		i = n->left->sym->ifunc;
+		if(n->left->sym == s || i->body == Z){
+			warn(n, "cannot inline recursive call to %s\n", n->left->sym->name);
 			return -1;
 		}
 
