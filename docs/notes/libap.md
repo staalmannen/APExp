@@ -4551,3 +4551,60 @@ damage reaches the index.
 on the host, the hash makes the transcription self-checking, and the
 host's own `xz` then answers the question outright.
 
+### The xz sample is exonerated by its own checksums
+
+`xz -lvv sample.txt.xz` answers `Compressed data is corrupt` as well,
+and that is the datum that settles it — because **`xz --list` never
+reads the compressed payload.** Measured on the build host rather than
+assumed: take a valid 96-byte xz file, flip one bit at offset 40 (well
+inside the payload), and `xz -t` answers `Compressed data is corrupt`
+with status 1 while **`xz -lvv` on the same file prints its entire
+detail table and exits 0**. So a damaged payload cannot produce that
+message from `-l`.
+
+And the container is intact, worked out by hand from 380 bytes of
+`od -An -tx1`:
+
+| structure | body | stored CRC32 | computed |
+|---|---|---|---|
+| stream header | `00 04` | `46b4d6e6` | match |
+| block header | `02 00 21 01 16 00 00 00` | `a3e52f74` | match |
+| index | `00 01 d7 02 d8 03 00 00` | `57088405` | match |
+| stream footer | `02 00 00 00 00 04` | `fb67c4b1` | match |
+
+Four for four, the two copies of the stream flags agree, and the
+index's own arithmetic closes on the file size: one block, unpadded
+343, uncompressed 472, so `12 + 344 + 12 + 12 = 380`, which is the
+length. Check type 0x04 is CRC64, filter 0x21 is LZMA2, props 0x16 is
+an 8 MiB dictionary — an entirely ordinary stream, not truncated and
+not another format wearing an `.xz` name.
+
+*Four independent checksums and one size identity are what turn "the
+download may be bad" from a live hypothesis into a refuted one*, and
+they cost one `od` and no rebuild. The transcription risk that usually
+makes a hand-read dump worthless is absent here for the same reason:
+a mis-read byte in any of those four fields would have broken its
+checksum.
+
+### What it points at, and the gap that hid it
+
+One mechanism covers both symptoms. The decode path parses the stream
+header, the block header and then the index and footer before and
+after the payload, so a mis-parse of any of those yields
+`LZMA_DATA_ERROR` from `unxz` and from `-l` alike.
+
+**Nothing in this tree had ever run `xz -l`.** Every section of
+`archive-roundtrip` compresses, decompresses and compares bytes, and
+the lz4 sections do the same, so an entire subcommand went unmeasured
+and `unxz` round-tripping 2.5MB said nothing about it. *A capability
+nothing exercises is not a capability anything has measured.*
+
+Section 5b closes it and **counts rather than reports**: a stream this
+tree's own `xz` wrote and its own `unxz` read back byte-identically in
+the section above MUST be listable. That is also the discriminator for
+what remains — if `$tmp/t1.xz` and `$tmp/t0.xz` fail to list, the
+listing path is broken for every file and the reproducer needs no
+download at all; if they list cleanly, then something narrow and
+nameable about this particular stream defeats a path that otherwise
+works, with the four CRC-verified structures already ruled out.
+

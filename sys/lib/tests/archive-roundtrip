@@ -350,6 +350,43 @@ if(~ $havelz4 yes){
 	cmpfiles 'lz4 file round trip' $big $tmp/f.out
 }
 
+# ---- section 5b: `xz -l', which NOTHING here had ever run ---------
+#
+# ***THIS SECTION EXISTS BECAUSE A WHOLE SUBCOMMAND WAS UNTESTED.***
+# Sections 1 and 2 compress and decompress and compare bytes, and the
+# three lz4 sections do the same -- so `xz --list' had never been
+# invoked by any instrument in this tree, and `unxz' working said
+# nothing about it.
+#
+# **It is COUNTED, because this is a rule and not a question**: a
+# stream that this tree's own `xz' wrote and its own `unxz' read back
+# byte-identically in the section above MUST be listable.  `xz -l'
+# reads the stream footer, the index and each block header, and
+# *measured on the build host, it does not read the compressed
+# payload at all* -- a file with a flipped payload bit lists perfectly
+# and exits 0 while `xz -t' on the same file answers `Compressed data
+# is corrupt'.  So a failure here is about the structures, never
+# about the data.
+#
+# That is exactly what `$home/download/sample.txt.xz' does on the VM:
+# `xz -lvv' answers `Compressed data is corrupt' for a file whose
+# stream header, block header, index and stream footer all verify
+# against their four stored CRC32s by hand, and whose index sizes add
+# up to its length to the byte (12 + 344 + 12 + 12 = 380).  **A
+# corrupt payload cannot produce that**, so the sample stopped being
+# the suspect and this section is the discriminator: if these locally
+# made streams also fail to list, the listing path is broken for
+# everything and no download is needed to reproduce it.
+if(~ $havexz yes){
+	note 'section 5b: xz --list on the streams section 1 and 2 made'
+	for(f in $tmp/t1.xz $tmp/t0.xz){
+		if(test -f $f){
+			xz -lvv $f >/dev/null
+			tookay 'xz -lvv '^$f $"status
+		}
+	}
+}
+
 # ---- section 6: the tail of each lz4 stream -----------------------
 # **Reported and NOT counted**, and there is a REFERENCE for it: an
 # lz4 frame ends with the EndMark, four zero bytes, and then the
