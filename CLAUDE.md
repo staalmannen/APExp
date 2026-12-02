@@ -274,7 +274,10 @@ paid once and not on every import.
 `dup-fdinfo-test`, `rmdir-test`, `copyfile-test`, `deeppath-test`,
 `bufexec-test`, `mkstemp-test`, `printfmod-test`, `umask-test`,
 `dupbuf-test`, `dotdir-test`, `getcwd-test`, `progname-test`,
-`select-test`, `cxaatexit-test`,
+`select-test`, `cxaatexit-test`, `socknonblock-test` (**`SOCK_NONBLOCK`
+was `0`, so curl skipped its `fcntl` and every https:// curl hung in its
+TLS shutdown**; its last section is a read that BLOCKS against the old
+library, so it runs under `SIGALRM`),
 `statvfs-test` (**TWO RUNS, and one alone proves nothing**: the
 default mode must report space and `APEXP_STATVFS=strict` must answer
 ENOSYS, and *a run of only the first cannot tell a working switch
@@ -322,7 +325,7 @@ so a test built from a fresh pull can run days-old library code and say
 nothing. `_sock_listenmark`, `_execmark`, `_ttymark`, `_getcwdmark`,
 `_printfmark`, `_dupmark`, `_dotdirmark`, `_tempmark`, `_fdinfomark`,
 `_umaskmark`, `_bufmark`, `_rdevmark`, `_selregmark`, `_pthreadmark`,
-`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark` each make the test **fail to LINK** against a libap
+`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark` each make the test **fail to LINK** against a libap
 predating its fix. The idiom has paid thirteen times; bump one when a file changes in a way a test must see — and
 it matters most where the bug's whole symptom is that nothing is
 printed.
@@ -813,8 +816,13 @@ split because *a linker can emit a file that is not a working
 program* -- `miniperl`'s gap -- and rung 7 is the first that measures
 CORRECTNESS rather than plumbing. `$GOROOT/src/run.bash` is the real
 suite and is deliberately NOT a rung, because it can hang and a ladder
-whose last rung hangs cannot be read for position). **They are rc on
-purpose**: a harness written in the shell under test dies with it.
+whose last rung hangs cannot be read for position), and **`qjs-ladder`**
+(**does NOT gate**: the QuickTS port printed `-h` and nothing else, not
+even a `throw`'s stderr, so every probe sends stdout/stderr to FILES and
+reports byte counts beside the answer a gcc-built qjs gives, and the
+native-call probes turn "which call threw" into an EXIT STATUS, which
+survives broken printing). **They are rc on purpose**: a harness
+written in the shell under test dies with it.
 
 `sys/src/ape/lib/libressl/test/` is separate — upstream's own ML-KEM and
 SHA-3 vectors, run by `mk test` there.
@@ -3593,6 +3601,10 @@ the index, so that nothing here is a surprise.
   `docs/notes/kencc.md` has the measurement, the trade and the control
   set to run if anyone takes it.
 - A variadic sentinel must be a pointer, never `0`.
+- **An enum-typed bit-field is SIGNED under kencc** (every enum is the
+  shared `int` type) and unsigned under gcc when no enumerator is
+  negative, so `E f : 3` over 0..7 reads 4..7 back negative. It was
+  QuickTS's every-script `abort()`; declare such a field `uint8_t`.
 - `free()` needs exactly the pointer `malloc()` returned.
 - `longjmp` must never write to the stack; `main9.s` must use only
   caller-saved registers.

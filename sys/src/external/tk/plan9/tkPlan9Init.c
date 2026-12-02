@@ -1351,12 +1351,13 @@ XSync(Display *display, Bool discard)
     return 0;
 }
 
-int
-XFree(void *data)
-{
-    if (data) ckfree(data);
-    return 0;
-}
+/*
+ * XFree is libxshim's (xs_atom.c), which calls free().  That is right for
+ * memory Tk allocates with ckalloc too, because in this build ckalloc and
+ * ckfree are malloc and free: TCL_THREADS is 0, USE_TCLALLOC is 0 and
+ * TCL_MEM_DEBUG is not set (tclAlloc.c, tclCkalloc.c).  Turning on either
+ * Tcl allocator option would need this to change.
+ */
 
 /*
  * Move the pointer. dx,dy are relative to dw when it is given, and to

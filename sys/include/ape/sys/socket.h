@@ -43,9 +43,24 @@ typedef unsigned short in_port_t;
 #define	SOCK_RDM	4		/* reliably-delivered message */
 #define	SOCK_SEQPACKET	5		/* sequenced packet stream */
 
-/* Linux extensions — no-ops on Plan9 (no exec-inherited fd table) */
-#define	SOCK_CLOEXEC	0
-#define	SOCK_NONBLOCK	0
+/*
+ * Linux extensions, ORed into the type: socket() and socketpair() strip
+ * them and apply them, exactly as fcntl(F_SETFL, O_NONBLOCK) and
+ * fcntl(F_SETFD, FD_CLOEXEC) would. Linux's own values.
+ *
+ * THESE WERE `0', AND 0 WAS A LIE THAT HUNG EVERY https:// curl.
+ * A defined SOCK_NONBLOCK tells a program the platform supports it,
+ * so curl (cf-socket.c, `#ifndef SOCK_NONBLOCK') asks socket() for a
+ * non-blocking socket and SKIPS its own fcntl -- and ORing in 0 asked
+ * for nothing. Every curl socket was blocking. Transfers still worked
+ * because data arrives; curl's graceful TLS shutdown then read for
+ * the server's close_notify with its 2-second poll() budget, the read
+ * blocked in _readbuf for ever, and `curl -sSI --max-time 15 https://...'
+ * never returned. A stub that claims a capability and does nothing is
+ * worse than an absent one: absent, curl would have used fcntl.
+ */
+#define	SOCK_NONBLOCK	0x800		/* = Linux's O_NONBLOCK (04000) */
+#define	SOCK_CLOEXEC	0x80000		/* = Linux's O_CLOEXEC (02000000) */
 
 /*
  * Option flags per-socket.

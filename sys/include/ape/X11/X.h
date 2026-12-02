@@ -63,11 +63,7 @@ SOFTWARE.
 #ifndef _XSERVER64
 #  ifndef _XTYPEDEF_XID
 #    define _XTYPEDEF_XID
-#    ifdef _WIN64
-typedef unsigned long long XID;
-#    else
 typedef unsigned long XID;
-#    endif
 #  endif
 #  ifndef _XTYPEDEF_MASK
 #    define _XTYPEDEF_MASK
@@ -109,19 +105,14 @@ typedef XID Colormap;
 typedef XID GContext;
 typedef XID KeySym;
 
-typedef unsigned int KeyCode;	/* In order to use IME, the Macintosh needs
-				 * to pack 3 bytes into the keyCode field in
-				 * the XEvent.  In the real X.h, a KeyCode is
-				 * defined as an unsigned char, which wouldn't
-				 * be big enough. */
+typedef unsigned char KeyCode;
 
 /*****************************************************************
  * RESERVED RESOURCE AND CONSTANT DEFINITIONS
  *****************************************************************/
 
 #ifndef None
-/* Perl-Tk expects None to be a macro. See ticket [593eb0227c] */
-#define None                 None /* See bug [9e31fd9449] and below */
+#define None                 0L	/* universal null resource or null atom */
 #endif
 
 #define ParentRelative       1L	/* background pixmap in CreateWindow
@@ -229,16 +220,12 @@ are reserved in the protocol for errors and replies. */
 
 #define ShiftMask		(1<<0)
 #define LockMask		(1<<1)
-/* Perl-Tk expects ControlMask to be a macro. See ticket [593eb0227c] */
-#define ControlMask		ControlMask /* See bug [9e31fd9449] and below */
+#define ControlMask		(1<<2)
 #define Mod1Mask		(1<<3)
 #define Mod2Mask		(1<<4)
 #define Mod3Mask		(1<<5)
 #define Mod4Mask		(1<<6)
 #define Mod5Mask		(1<<7)
-
-/* See bug [9e31fd9449], this way prevents conflicts with Win32 headers */
-enum { None = 0, ControlMask = (1<<2) };
 
 /* modifier names.  Used to build a SetModifierMapping request or
    to read a GetModifierMapping request.  These correspond to the
