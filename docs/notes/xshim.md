@@ -277,3 +277,50 @@ moves any failing test name is a regression even if the total is unchanged.
   (`0x5752` -> `0x5753`, ..., `0x5b1b` -> `0x5b1c`): one extra resource id is
   allocated early in the run.  Consistent with Tk now getting real atom names
   back from XGetAtomName.  No test result changed; not investigated further.
+
+## Xt (libXt 1.2.1): imported, compiles, does not link yet
+
+- Upstream sources in `sys/src/external/xt` (from Ubuntu's `libxt_1.2.1.orig.tar.gz`,
+  sha256 `6da1bfa9…dfb33`; x.org was not reachable from the build host).  Build
+  directory `sys/src/ape/lib/xt`, with a hand-answered `config.h` and the
+  generated `StringDefs.c`.  All Xt headers, including the generated
+  `StringDefs.h` and `Shell.h`, are in `sys/include/ape/X11`, as upstream installs
+  them.  Not in the default build.
+- Build choices: no session management (`XT_NO_SM`), no XKB, no threads.
+- Local changes to upstream, each marked `APExp` in the file:
+  - `src/Shell.c`, `SessionSetValues`: `cw`/`nw` were declared inside
+    `#ifndef XT_NO_SM` but used after it, so the file did not compile without
+    session management.
+  - `include/X11/InitialI.h` (both copies) and `src/Shell.c`: `_XtWaitForSomething`'s
+    `drop_lock` was declared and passed only with `XTHREADS`, while the definition
+    and every other caller always have it, so Xt did not compile without threads.
+  - `sys/include/ape/X11/XlibConf.h`: Debian's generated answer turned on
+    `XTHREADS` and `XUSE_MTSAFE_API`; xshim has no thread support, so both are off.
+- Host check: all 55 sources compile with gcc against the APE and X11 headers.
+- **Link: 102 Xlib functions Xt needs are missing from xshim.**  78 are ordinary
+  Xlib calls, 23 are the resource manager (`Xrm*`), and `XmbTextListToTextProperty`:
+    XAddConnectionWatch XAllocNamedColor XAllocSizeHints XChangeProperty 
+    XChangeWindowAttributes XCheckIfEvent XClearArea XConfigureWindow 
+    XConvertCase XConvertSelection XCreateFontCursor XCreateFontSet 
+    XCreatePixmap XDeleteContext XDeleteProperty XDisplayKeycodes XDisplayName 
+    XDisplayOfScreen XEventsQueued XFilterEvent XFindContext XFreeColors 
+    XFreeCursor XFreeFontSet XFreeModifiermap XFreeStringList XGetGCValues 
+    XGetKeyboardMapping XGetModifierMapping XGetSelectionOwner 
+    XGetWindowProperty XGrabButton XGrabKey XGrabKeyboard XGrabPointer 
+    XIconifyWindow XIfEvent XInternAtoms XKeysymToString XListDepths 
+    XLookupColor XMapRaised XMapSubwindows XMatchVisualInfo XMaxRequestSize 
+    XNextRequest XPeekEvent XProcessInternalConnection XPutBackEvent 
+    XQueryColor XQueryFont XRefreshKeyboardMapping XResourceManagerString 
+    XSaveContext XScreenNumberOfScreen XScreenResourceString XSendEvent 
+    XSetCommand XSetErrorHandler XSetLocaleModifiers XSetSelectionOwner 
+    XSetTransientForHint XSetWMHints XSetWMIconName XSetWMName 
+    XSetWMNormalHints XSetWMProperties XStringToKeysym XSupportsLocale 
+    XSynchronize XTranslateCoordinates XUngrabButton XUngrabKey XUngrabKeyboard 
+    XUngrabPointer XUnloadFont XWMGeometry XWithdrawWindow 
+    XmbTextListToTextProperty XrmCombineDatabase XrmCombineFileDatabase 
+    XrmDestroyDatabase XrmEnumerateDatabase XrmGetDatabase XrmGetFileDatabase 
+    XrmGetResource XrmGetStringDatabase XrmInitialize XrmMergeDatabases 
+    XrmParseCommand XrmPermStringToQuark XrmPutLineResource 
+    XrmPutStringResource XrmQGetResource XrmQGetSearchList 
+    XrmQGetSearchResource XrmQPutResource XrmQuarkToString XrmSetDatabase 
+    XrmStringToBindingQuarkList XrmStringToQuark XrmUniqueQuark 
