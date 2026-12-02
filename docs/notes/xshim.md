@@ -197,3 +197,73 @@ moves any failing test name is a regression even if the total is unchanged.
   - `draw.c` does not apply the GC's clip mask yet.
 - The `XSetDashes` Windows-only `TkWin*` calls are dropped; they were under an
   `#ifdef` that never holds on Plan 9.
+- **Step 1c, GC and clip mask moved into libxshim** (`tmp/tk-runall-xshim3.out`
+  on `main`, run 05:44): Total 10027, Passed 8926, Skipped 924, Failed 177.
+  The 177 failing names are identical to the baseline.  Against run 2 the only
+  differences are the two timestamp lines, which is why the byte count is the
+  same across runs.
+- Build warnings to clear in a later step: `xs_gc.c:56` converts a pointer to a
+  shorter integer (the clip-mask truncation above, now visible to the compiler),
+  and `xs_region.c` has unused parameters in the three stubs.
+
+## Clip-mask pointer fix (applied, awaiting the 9front gate)
+
+- The clip record is no longer stored by pointer.  `xs_clip.c` keeps a table of
+  records; the GC's `clip_mask` field holds the slot index plus one (`None` is
+  no clip).  The record type and the handle functions are in `xs_clip.h`,
+  which depends only on the shared types, so the table is independent of
+  libdraw.
+- A host runtime test (9 checks: allocation, lookup, unknown and released
+  handles, slot reuse, growth past the first 16 slots, 32-bit handles) passes.
+- The pointer-to-integer warning at `xs_gc.c:56` is gone, since the cast is gone.
+- Not changed: `XSetRegion` still does not keep the region (its own fault), and
+  `draw.c` still ignores the clip mask.
+
+## Proof of concept: arcs, fonts, a clock (applied, not yet run on 9front)
+
+- Arcs (`xs_arc.c`): `XDrawArc`, `XFillArc`, `XDrawArcs`, `XFillArcs`.  An arc
+  is sampled into a polyline on its ellipse and drawn with libdraw's `poly` or
+  `fillpoly`.  Angles are X's: 1/64 degree, counter-clockwise from 3 o'clock.
+- Fonts (`xs_font.c`): `XLoadFont`, `XLoadQueryFont`, `XFreeFont`,
+  `XDrawString`, `XTextWidth`, on libdraw's font support.  An X font name is
+  passed to `openfont`; names libdraw cannot open (for example "fixed" and the
+  X-style names) fall back to libdraw's default font.  The names are not
+  translated, so every X font gets the native one.  X's baseline is converted to
+  libdraw's top-of-text point.
+- Pointer (`event.c`): `XQueryPointer` reports the last position the event loop
+  has seen, so it is only as fresh as the last event the program has taken.
+- Demo: `sys/src/ape/cmd/xshimclock`, an analogue clock that uses only the Xlib
+  API.  It is not in the default build; build it by hand after `libxshim.a`.
+- `xshim-test.c` gains checks for the arc, font and text calls.
+
+## Drawing target (fixed, confirmed on 9front with xshimclock)
+
+- Symptom: xshimclock drew over the whole screen and the drawing stayed after exit.
+- Cause: the library drew to `display->image`, which is the whole screen.  libdraw's
+  global `screen` is the window (set by `gengetwindow`), with `screen->r` the
+  window's rectangle on the display.  Clipping the display image did not help,
+  because the wrong image was the target.
+- Fix: drawing, clearing, the clip rectangle, the window origin and the expose size
+  use `screen`.  `XDisplayWidth`/`XDisplayHeight` still read the display image,
+  which is the whole screen.
+
+## Multi-window (window tree), confirmed on 9front
+
+- `xshim-test` passes all checks (0 failures): windows as a tree inside the rio
+  window, child windows, geometry, raise and lower, pointer query, destroy,
+  arcs, fonts, text, and the GC functions.
+- The tree is also tested on the host (20 checks).
+- Not yet covered: sibling clipping (overlapping children draw over each
+  other), Expose per damaged region, pixmaps, and an in-process multi-window
+  demo.
+- The Tk gate still needs a run on the current tree.  Tk does not call the
+  window functions, but it links the library, and the drawing target changed.
+
+## Gate: drawing-target change (`tmp/tk-runall-xshim4.out` on `main`)
+
+- Run 05:11 on 2026-11-27: Total 10027, Passed 8926, Skipped 924, Failed 177.
+  The 177 failing names are identical to the baseline.  The drawing change
+  (drawing to libdraw's window image) is gated.
+- Built from the synced branch with the window tree and the clip-handle table
+  (per the user).  That run therefore also gates the window tree and the clip
+  handles, which are not separately recorded.

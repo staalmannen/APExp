@@ -294,7 +294,16 @@ there because section 0 passes for an `fsync` that returns 0 to
 everything), `pthread-test` (**the one test here
 that can HANG, so the only one that arms a `SIGALRM`** — a thread must
 reach its start routine and `pthread_cond_timedwait` must actually
-wait; the two are different bugs and the sections are split so), `poll-test` (the count is
+wait; the two are different bugs and the sections are split so),
+`pthread-stack-test` (**EXPECTED TO FAIL ON APExp TODAY, 1 failure,
+and that is the point**: a thread's store through a pointer to the
+CREATOR'S STACK is invisible, because RFMEM shares data, bss and the
+heap and not the stack. *Sections 1 and 2 are bss and heap controls
+that must PASS*, since a lone section-3 failure reads equally as
+"threads do not share memory" or "the function never ran" — both of
+which this tree has had — and the worker reads its own store BACK, so
+"the write did not happen" and "the write went somewhere else" are
+different outputs. 0 on glibc), `poll-test` (the count is
 of pollfd ENTRIES, a negative fd is ignored, a closed one is POLLNVAL —
 the two rules whose absence makes a `while(poll())` caller SPIN),
 `ucontext-test` (**the one test here with a REAL REFERENCE
@@ -2482,9 +2491,66 @@ silent:
   predicted the VM exactly*, which is the whole case for writing the
   test against an oracle before the VM sees it. `docs/notes/cxx-library.md` has
   the rest, including the second draft that was wrong the OTHER way.
-  **What re2c still wants is `cassert`, `stack`, `queue`,
-  `unordered_set`, `valarray` and a `deque`** -- none of them this
-  stack, so the expensive half is done.
+  ***AND `deque`, `stack`, `queue` AND `cassert` LANDED NEXT, 65 OF
+  65 ON THE VM FIRST ATTEMPT*** (reference 55), with the same two-arm
+  shape. **They follow the LIBRARY's convention and not the
+  standard's**, read out of `vector/vector.h` rather than chosen: a
+  default ctor that cannot fail, static `make_deque` factories
+  returning `expected`, and mutators returning
+  `expected<void, std_error>` -- *a second convention inside one
+  library is worse than one deviation*, and a `void push_back` could
+  only report an allocation failure by discarding it. No copy
+  constructor, so the copy is `clone()` and can say no.
+  ***THE CONTROL MUST READ THE EXIT STATUS AND NOT THE FAILURE
+  COUNT***: two of three deliberate breaks corrupt memory, so the
+  test SEGFAULTS before printing a count and `grep -c FAIL` answers
+  **0**, which is what a clean run prints -- *a control that crashes
+  the thing it tests reports the same number as one that did not
+  fire.* The third break is countable on purpose. **And the
+  reference arm was not being built `-DREFERENCE`, in BOTH modes**:
+  for `--iostream` it passed anyway because libstdc++ happens to
+  satisfy that APExp-only section too, so *the arm passed and was not
+  the arm it claimed to be* -- `--deque` found it only because its
+  own APExp-only section calls `make_deque`, which libstdc++ has not
+  got, so the build failed outright. *The loud case is the lucky
+  one.*
+  ***AND `std::hash` + `unordered_set` LANDED, 78 OF 78 ON THE VM
+  FIRST ATTEMPT*** (reference 68). **There was no `std::hash` anywhere
+  in the library**, measured, which is why this was bigger than "a
+  self-contained container": the whole unordered half rests on it.
+  Integers hash to themselves and the rest is FNV-1a, **safe only
+  because the bucket index is modulo a PRIME** -- the two are a pair
+  and neither is sound alone. ***ITS CONTROL DID NOT FIRE AND THE DATA
+  WAS WHY***: the break is `rehash` using the OLD bucket count, and the
+  keys were `0..size-1` while a rehash happens at
+  `size == bucket_count`, so every key was smaller than the old modulus
+  and `h % old == h % new == h`. *The wrong modulus was not wrong for
+  that data.* Section 2b uses multiples of a large prime and it fires
+  with 4. **A dense `0..N` run is the shape that makes a hash container
+  look right**; it tests the chain and not the index.
+  ***AND `valarray` CLOSED THE LIST, 39 OF 39 ON THE VM FIRST
+  ATTEMPT*** (reference 30), **sized by a measurement rather than by
+  the synopsis**:
+  `<valarray>` is in five re2c files and the only name used from it in
+  2,900 is `std::valarray<bool> loops(n)`, a DFS visited bitmap. So it
+  is a contiguous array with IN-PLACE arithmetic; the binary operators
+  are **absent with a named substitute** (`clone()` then `+=` -- two
+  lines, one allocation instead of one per operator, same failure
+  reported), since under this library's convention they would answer
+  `expected` and an operator whose result cannot be an operand does not
+  chain. Slices and the transcendentals are absent too. ***Its control
+  was predicted to CRASH and does not***: `m_data[(size_type)-2]` wraps
+  to `m_data - 2`, a read just below the block, so the assertion
+  catches it -- 1, deterministic. *The recorded value is the measured
+  one, not the guessed mechanism.* **And correcting that number with an
+  unanchored `sed` retuned the two DEQUE controls** to expect a count
+  they cannot produce; a substitution written for one occurrence needs
+  an anchor, which is the rule the controls already follow with `cmp`.
+  ***SO re2c's HEADER GAP IS CLOSED: 20 of its standard includes, 20
+  present, 0 missing.*** **That is not "re2c builds"** -- a header that
+  exists is not a header that has what is used -- and the instrument
+  for the real question is `cxxapp-host.sh`, which needs an object list
+  re2c has no makefile for.
   ***re2c WAS GATED ON IOSTREAMS, AND "ten missing headers"
   UNDERSTATED IT.*** Measured against the 50 public entrypoints in
   `sys/include/ape/c++`: **five of the ten are the whole iostreams
@@ -2633,7 +2699,84 @@ silent:
   this repo's `sys/src` over `/sys/src`**, so the VM's
   `/sys/src/ape/lib/ap` is **stock 9front's** -- *two trees with one
   path, compared as though they were one.*
-  **WHAT IS LEFT IS TWO DECODE FAILURES, AND ONE IS STILL UNSEPARATED**:
+  ***AND THE SEVEN-SECTION RUN FOUND IT, AND MY OWN DIAGNOSIS WAS
+  WRONG: THE EndMark IS THERE.*** Section 6 dumps the tail and all
+  three locally produced streams end
+  `00 00 00 00 cf d7 f7 12` -- four zero bytes of EndMark then four
+  checksum bytes, exactly the shape asked for, then EOF. *So "the
+  EndMark never arrived" is dead*; the frame is structurally complete,
+  the payload is byte-identical, and the decoder errors anyway. **The
+  host reference's `ea 08 55 0a` differs only because it is a
+  different corpus** -- a checksum compared across two inputs says
+  nothing, and only the SHAPE was ever comparable.
+  **Sections 3, 4 and 5 vary the compressor three ways and fail
+  identically**, and the NOTE fired: the threaded and `-T1` streams
+  are byte-identical, so the compressor is cleared from two
+  directions and the DECODER pool is the one thing never varied --
+  `TPool_create(1,1)` being unconditional on that path.
+  ***AND IT IS THE STACK: `lz4io.c:2104-2106` DECLARES `filesize`,
+  `lastStatus` AND `storedSkips` AS LOCALS AND HANDS ALL THREE TO THE
+  WORKER BY ADDRESS.*** `pthread_create.c:85` rforks
+  `RFFDG|RFPROC|RFMEM`, and **its own comment eleven lines down says
+  `the STACK is not shared -- dupseg() gives SG_STACK a new segment
+  whatever RFMEM says`** -- *written there as a REASSURANCE*, to
+  explain why the parent returning through the child's frame is safe,
+  with the cost side of the identical fact never written down. So the
+  worker's `*lastStatus = 0` lands in its own frame and the parent
+  reads the initial 1 for ever. **One mechanism, three predictions,
+  two already on the screen**: error 26; `Decompressed : 0 MiB`, which
+  is `filesize` one field over and had been read as part of the frame
+  error; and a correct payload, because the worker does its own
+  `fwrite` through a SHARED fd. *So the shipped sample may never have
+  been corrupt.*
+  **`cmd/lz4/mkfile` no longer defines `LZ4IO_MULTITHREAD`**, which
+  restores upstream's own non-Windows default -- not caution now but a
+  named mechanism, and `-T1` cannot avoid it because the decode pool
+  is unconditional.
+  ***AND BOTH HALVES ARE CONFIRMED, IN THE ORDER THEY HAD TO BE READ.***
+  `pthread-stack-test` answers **1 failure**: bss and heap visible,
+  the creator's stack NOT, the creator's frame undamaged -- and its
+  disambiguator printed `ran=0, read back=0`, so the worker's writes
+  to the argument struct did not come back either and *the whole frame
+  is private* rather than one store having gone astray. Then
+  `archive-roundtrip` answers **COMPLETE, 0 failure(s)**: every lz4
+  section `ok`, pipe and file, threaded and `-T1`, and the file run
+  reports `decoded 2527731 bytes`. **So `lz4` is CLOSED locally** --
+  one mechanism confirmed directly by the test and indirectly by the
+  package, and *the test had to be read first*, since a stack that
+  turned out to be shared would have made the mkfile change mean
+  something else entirely.
+  ***And section 7 said NOTHING, which is the instrument fault of this
+  round***: it prints only for a sample file it FINDS, so finding none
+  gave a heading, no body and then `COMPLETE` -- which reads exactly
+  like "both samples decoded". It names the paths it searched now.
+  ***AND THE lz4 SAMPLE DECODES: `sample lz4: decodes`, ON A FRESHLY
+  DOWNLOADED FILE.*** So it was never corrupt and never a bad
+  download -- it was the decoder pool, which is the prediction
+  confirmed from the one direction left. **Half the open item is
+  retired and the hypothesis count on it goes from two to zero.**
+  ***AND SECTION 7 PRINTED A FALSE FAILURE IN BOTH RUNS, WHICH IS
+  MINE***: a path on the command line was added to BOTH lists, so an
+  `.lz4` argument was also handed to `unxz` (`File format not
+  recognized`, reported as **`sample xz: FAILS` in a run where no xz
+  sample existed**) and an `.xz` one to `unlz4` (`Error 44 :
+  Unrecognized header`). *A FAILS line naming a sample that was never
+  tried is worse than the silence it replaced.* Routed by SUFFIX now,
+  with anything else named and ignored.
+  **WHAT IS LEFT IS ONE FILE: `sample.txt.xz` says `Compressed data
+  is corrupt`** -- and **that message is not `File format not
+  recognized`**, which the same `unxz` prints for a file whose magic
+  is wrong, *measured in the very same run on the lz4 file*. So the
+  stream header PARSED and the failure is inside the stream, which
+  rules out a download that fetched an error page and rules out a
+  wrong-format mixup. **hget is cleared for small binaries too**, the
+  246-byte lz4 sample from the same server decoding perfectly.
+  *The two remaining readings are a genuinely bad sample and a decode
+  path only that stream reaches*, and the host cannot settle it: the
+  build host's proxy refuses `testaroo.com`. **`xz -lvv` is the next
+  command** -- it reads only the footer and index, so success says the
+  tail is intact and names the check type, the block count and the
+  declared sizes. The historical statement follows:
   `unxz xz_sample_file_1MB.xz` says `Compressed data is corrupt` and
   `unlz4 sample.txt.lz4` says `Error 26 : LZ4F frame decoding could
   not complete: invalid frame`, `Decompressed : 0 MiB`. **Both files
@@ -3453,6 +3596,20 @@ the index, so that nothing here is a surprise.
 - `RFCENVG`, `RFCNAMEG` and `RFCFDG` create **empty** groups; the `C` is
   *clear*. `RFENVG`, `RFNAMEG` and `RFFDG` are the ones that copy. So
   `execve` has no environment at all after its first line.
+- **A THREAD DOES NOT SHARE THE CREATOR'S STACK**, measured
+  (`pthread-stack-test`): `pthread_create` rforks `RFMEM`, which
+  shares data, bss and the heap, while `dupseg()` gives `SG_STACK` a
+  NEW segment whatever RFMEM says. POSIX requires the whole address
+  space, so **`&local` is the one kind of address that silently means
+  a different object in the two threads** -- and handing a worker
+  `&result` is the ordinary way to get an answer out of one. The
+  symptom is a value that keeps its initial contents with no error
+  from anywhere: lz4's `lastStatus` stayed 1 and its `filesize` stayed
+  0 while the decompressed bytes were perfect. *Nothing diagnoses
+  this; sections 1 and 2 of the test are the controls that make the
+  stack the finding rather than "threads are broken".* Fixing it means
+  every thread INCLUDING main running on a stack allocated from the
+  shared segment; in 0.6's inventory, not attempted.
 - **NATIVE kencc rounds EVERY struct's size up to 8, and aligns a
   nested struct member to 8 too** (`6c/swt.c`'s `align()`, cases
   `Asu2` and `Ael1`), so `sizeof(struct{char a[500];})` is **504**.
@@ -3587,8 +3744,12 @@ different files in SILENCE** (it believed its own stdout was
 identical; **16-bit `ino_t`/`dev_t`**, against a tree of 64799 files;
 **`pthread_create` never running the thread it created** — the child
 waited on a rendezvous the parent never answered, which was both
-archiver hangs; **`fsync` answering FAILURE, so `xz` deleted every file
-it wrote**; **a partial `munmap` destroying the whole segment, by two
+archiver hangs; **lz4's decoder returning `invalid frame` on a
+perfectly good stream, because a worker thread wrote its completion
+status into the CREATOR'S STACK** — `archive-roundtrip` is
+`COMPLETE, 0 failure(s)` with the threaded decoder off, and
+`pthread-stack-test` says why in its own right; **`fsync` answering
+FAILURE, so `xz` deleted every file it wrote**; **a partial `munmap` destroying the whole segment, by two
 different routes** — a head trim matched the table on its start address
 and detached the segment the caller was about to use, and a tail trim's
 interior address fell through to `_SEGDETACH(addr)`, which detaches the
