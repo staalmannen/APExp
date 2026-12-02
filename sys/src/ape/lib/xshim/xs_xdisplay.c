@@ -1,4 +1,4 @@
-#include <X11/Xlib.h>
+#include <X11/Xlibint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,13 +15,23 @@
 void*
 xs_newxdisplay(int width, int height)
 {
-	_XPrivDisplay d;
+	struct _XDisplay *d;
 	Screen *s;
 
-	/* the display's fields are reached through _XPrivDisplay, as the macros do */
+	/*
+	 * The full libX11 display structure (imported Xlibint.h), not only its
+	 * public prefix: the resource manager and the context manager, imported
+	 * from libX11, use db, flags, context_db and free_funcs.
+	 */
 	d = calloc(1, sizeof *d);
 	s = calloc(1, sizeof *s);
 	if(d == NULL || s == NULL){
+		free(d);
+		free(s);
+		return NULL;
+	}
+	d->free_funcs = calloc(1, sizeof(_XFreeFuncRec));
+	if(d->free_funcs == NULL){
 		free(d);
 		free(s);
 		return NULL;
@@ -43,6 +53,7 @@ xs_newxdisplay(int width, int height)
 	d->proto_major_version = 11;
 	d->proto_minor_version = 0;
 	d->fd = -1;
+	d->max_request_size = 65535;
 	return d;
 }
 
@@ -50,7 +61,7 @@ xs_newxdisplay(int width, int height)
 void
 xs_resizexdisplay(void *dpy, int width, int height)
 {
-	_XPrivDisplay d;
+	struct _XDisplay *d;
 
 	d = dpy;
 	if(d == NULL || d->screens == NULL)
@@ -89,7 +100,7 @@ xs_fontfid(void *fs)
 int
 XDefaultScreen(Display *dpy)
 {
-	return ((_XPrivDisplay)dpy)->default_screen;
+	return ((struct _XDisplay*)dpy)->default_screen;
 }
 
 Window

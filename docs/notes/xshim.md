@@ -324,3 +324,24 @@ moves any failing test name is a regression even if the total is unchanged.
     XrmPutStringResource XrmQGetResource XrmQGetSearchList 
     XrmQGetSearchResource XrmQPutResource XrmQuarkToString XrmSetDatabase 
     XrmStringToBindingQuarkList XrmStringToQuark XrmUniqueQuark 
+
+## libX11's resource manager and context manager, imported
+
+- From libX11 1.8.7 (Ubuntu's `libx11_1.8.7.orig.tar.gz`, sha256 `793ebebf…2e20b`),
+  unchanged, in `sys/src/external/x11`: `src/Xrm.c`, `Quarks.c`, `ParseCmd.c`,
+  `Context.c`, `reallocarray.c`, with `src/Xresinternal.h`, `src/locking.h`,
+  `src/reallocarray.h`, `src/xlibi18n/Xlcint.h` and `include/X11/Xlibint.h`.  The
+  public `Xproto.h` and `Xprotostr.h` join the other X11 headers.  libxshim
+  builds them; they need no configuration answers (an empty `config.h`).
+- They provide 33 functions: the 30 `Xrm*` and `XSaveContext`, `XFindContext`,
+  `XDeleteContext`.  This covers the 23 resource-manager functions Xt needs and
+  the three context functions.
+- The one thing they need from the rest of libX11 is `_XrmInitParseInfo`, the
+  locale layer's parsing methods.  `xs_xrm.c` returns NULL, and `Xrm.c` then uses
+  its own single-byte methods: resource files are parsed in the C locale.
+- The display is now the full libX11 `struct _XDisplay` (from the imported
+  `Xlibint.h`), not only its public prefix, because `Xrm.c` and `Context.c` use
+  `db`, `flags`, `context_db` and `free_funcs`.  The public prefix is unchanged,
+  so the macros read the same fields.
+- Host check: every libxshim source and the five imports compile with gcc.  Tk
+  still pulls in only the atom, GC and region objects, with no duplicates.
