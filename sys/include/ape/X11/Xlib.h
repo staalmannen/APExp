@@ -33,6 +33,14 @@ in this Software without prior written authorization from The Open Group.
 #ifndef _X11_XLIB_H_
 #define _X11_XLIB_H_
 
+/*
+ * APExp: this is the standard header, with one local change: the two pragma
+ * lines name the libraries the shim provides (libxshim, then libdraw, which it
+ * uses).  The display structure is the standard one, defined below.
+ */
+#pragma lib "/$M/lib/ape/libxshim.a"
+#pragma lib "/$M/lib/ape/libdraw.a"
+
 #define XlibSpecificationRelease 6
 
 #include <sys/types.h>
@@ -45,29 +53,21 @@ in this Software without prior written authorization from The Open Group.
 
 /* applications should not depend on these two headers being included! */
 #include <X11/Xfuncproto.h>
+#include <X11/Xosdefs.h>
 
 #ifndef X_WCHAR
 #include <stddef.h>
 #else
+#ifdef __UNIXOS2__
+#include <stdlib.h>
+#else
 /* replace this with #include or typedef appropriate for your system */
 typedef unsigned long wchar_t;
 #endif
-
-#ifndef EXTERN
-#   define EXTERN extern TCL_STORAGE_CLASS
-#endif
-#if defined(STATIC_BUILD) || !defined(_WIN32)
-# ifndef TCL_STORAGE_CLASS
-#   define TCL_STORAGE_CLASS
-# endif
-#elif defined(BUILD_tk)
-# undef TCL_STORAGE_CLASS
-# define TCL_STORAGE_CLASS __declspec(dllexport)
-#elif !defined(TCL_STORAGE_CLASS)
-# define TCL_STORAGE_CLASS __declspec(dllimport)
 #endif
 
-EXTERN int
+
+extern int
 _Xmblen(
     char *str,
     int len
@@ -88,12 +88,7 @@ _Xmblen(
 typedef char *XPointer;
 
 #define Bool int
-#if defined(MAC_OSX_TK)
-/* Use define rather than typedef, since may need to undefine this later */
 #define Status int
-#else
-typedef int Status;
-#endif
 #define True 1
 #define False 0
 
@@ -130,7 +125,7 @@ typedef int Status;
 #define BitmapPad(dpy) 		(((_XPrivDisplay)(dpy))->bitmap_pad)
 #define ImageByteOrder(dpy) 	(((_XPrivDisplay)(dpy))->byte_order)
 #define NextRequest(dpy)	(((_XPrivDisplay)(dpy))->request + 1)
-#define LastKnownRequestProcessed(dpy)	(((_XPrivDisplay)(dpy))->request)
+#define LastKnownRequestProcessed(dpy)	(((_XPrivDisplay)(dpy))->last_request_read)
 
 /* macros for screen oriented applications (toolkit) */
 #define ScreenOfDisplay(dpy, scr)(&((_XPrivDisplay)(dpy))->screens[scr])
@@ -224,7 +219,15 @@ typedef struct {
  * dependent.  A GC should be treated as opaque by application code.
  */
 
-typedef XGCValues *GC;
+typedef struct _XGC
+#ifdef XLIB_ILLEGAL_ACCESS
+{
+    XExtData *ext_data;	/* hook for extension to hang data */
+    GContext gid;	/* protocol ID for graphics context */
+    /* there is more to this structure, but it is private to Xlib */
+}
+#endif
+*GC;
 
 /*
  * Visual structure; contains information about colormapping possible.
@@ -1010,7 +1013,7 @@ typedef union _XEvent {
 	XKeymapEvent xkeymap;
 	XGenericEvent xgeneric;
 	XGenericEventCookie xcookie;
-	XID pad[24];
+	long pad[24];
 } XEvent;
 #endif
 
@@ -1391,23 +1394,23 @@ typedef struct {
 _XFUNCPROTOBEGIN
 
 #if defined(WIN32) && !defined(_XLIBINT_)
-#define _Xdebug *_Xdebug_p
+#define _Xdebug (*_Xdebug_p)
 #endif
 
-EXTERN int _Xdebug;
+extern int _Xdebug;
 
-EXTERN XFontStruct *XLoadQueryFont(
+extern XFontStruct *XLoadQueryFont(
     Display*		/* display */,
     _Xconst char*	/* name */
 );
 
-EXTERN XFontStruct *XQueryFont(
+extern XFontStruct *XQueryFont(
     Display*		/* display */,
     XID			/* font_ID */
 );
 
 
-EXTERN XTimeCoord *XGetMotionEvents(
+extern XTimeCoord *XGetMotionEvents(
     Display*		/* display */,
     Window		/* w */,
     Time		/* start */,
@@ -1415,7 +1418,7 @@ EXTERN XTimeCoord *XGetMotionEvents(
     int*		/* nevents_return */
 );
 
-EXTERN XModifierKeymap *XDeleteModifiermapEntry(
+extern XModifierKeymap *XDeleteModifiermapEntry(
     XModifierKeymap*	/* modmap */,
 #if NeedWidePrototypes
     unsigned int	/* keycode_entry */,
@@ -1425,11 +1428,11 @@ EXTERN XModifierKeymap *XDeleteModifiermapEntry(
     int			/* modifier */
 );
 
-EXTERN XModifierKeymap	*XGetModifierMapping(
+extern XModifierKeymap	*XGetModifierMapping(
     Display*		/* display */
 );
 
-EXTERN XModifierKeymap	*XInsertModifiermapEntry(
+extern XModifierKeymap	*XInsertModifiermapEntry(
     XModifierKeymap*	/* modmap */,
 #if NeedWidePrototypes
     unsigned int	/* keycode_entry */,
@@ -1439,11 +1442,11 @@ EXTERN XModifierKeymap	*XInsertModifiermapEntry(
     int			/* modifier */
 );
 
-EXTERN XModifierKeymap *XNewModifiermap(
+extern XModifierKeymap *XNewModifiermap(
     int			/* max_keys_per_mod */
 );
 
-EXTERN XImage *XCreateImage(
+extern XImage *XCreateImage(
     Display*		/* display */,
     Visual*		/* visual */,
     unsigned int	/* depth */,
@@ -1455,10 +1458,10 @@ EXTERN XImage *XCreateImage(
     int			/* bitmap_pad */,
     int			/* bytes_per_line */
 );
-EXTERN Status XInitImage(
+extern Status XInitImage(
     XImage*		/* image */
 );
-EXTERN XImage *XGetImage(
+extern XImage *XGetImage(
     Display*		/* display */,
     Drawable		/* d */,
     int			/* x */,
@@ -1468,7 +1471,7 @@ EXTERN XImage *XGetImage(
     unsigned long	/* plane_mask */,
     int			/* format */
 );
-EXTERN XImage *XGetSubImage(
+extern XImage *XGetSubImage(
     Display*		/* display */,
     Drawable		/* d */,
     int			/* x */,
@@ -1485,52 +1488,52 @@ EXTERN XImage *XGetSubImage(
 /*
  * X function declarations.
  */
-EXTERN Display *XOpenDisplay(
+extern Display *XOpenDisplay(
     _Xconst char*	/* display_name */
 );
 
-EXTERN void XrmInitialize(
+extern void XrmInitialize(
     void
 );
 
-EXTERN char *XFetchBytes(
+extern char *XFetchBytes(
     Display*		/* display */,
     int*		/* nbytes_return */
 );
-EXTERN char *XFetchBuffer(
+extern char *XFetchBuffer(
     Display*		/* display */,
     int*		/* nbytes_return */,
     int			/* buffer */
 );
-EXTERN char *XGetAtomName(
+extern char *XGetAtomName(
     Display*		/* display */,
     Atom		/* atom */
 );
-EXTERN Status XGetAtomNames(
+extern Status XGetAtomNames(
     Display*		/* dpy */,
     Atom*		/* atoms */,
     int			/* count */,
     char**		/* names_return */
 );
-EXTERN char *XGetDefault(
+extern char *XGetDefault(
     Display*		/* display */,
     _Xconst char*	/* program */,
     _Xconst char*	/* option */
 );
-EXTERN char *XDisplayName(
+extern char *XDisplayName(
     _Xconst char*	/* string */
 );
-EXTERN char *XKeysymToString(
+extern char *XKeysymToString(
     KeySym		/* keysym */
 );
 
-EXTERN int (*XSynchronize(
+extern int (*XSynchronize(
     Display*		/* display */,
     Bool		/* onoff */
 ))(
     Display*		/* display */
 );
-EXTERN int (*XSetAfterFunction(
+extern int (*XSetAfterFunction(
     Display*		/* display */,
     int (*) (
 	     Display*	/* display */
@@ -1538,29 +1541,29 @@ EXTERN int (*XSetAfterFunction(
 ))(
     Display*		/* display */
 );
-EXTERN Atom XInternAtom(
+extern Atom XInternAtom(
     Display*		/* display */,
     _Xconst char*	/* atom_name */,
     Bool		/* only_if_exists */
 );
-EXTERN Status XInternAtoms(
+extern Status XInternAtoms(
     Display*		/* dpy */,
     char**		/* names */,
     int			/* count */,
     Bool		/* onlyIfExists */,
     Atom*		/* atoms_return */
 );
-EXTERN Colormap XCopyColormapAndFree(
+extern Colormap XCopyColormapAndFree(
     Display*		/* display */,
     Colormap		/* colormap */
 );
-EXTERN Colormap XCreateColormap(
+extern Colormap XCreateColormap(
     Display*		/* display */,
     Window		/* w */,
     Visual*		/* visual */,
     int			/* alloc */
 );
-EXTERN Cursor XCreatePixmapCursor(
+extern Cursor XCreatePixmapCursor(
     Display*		/* display */,
     Pixmap		/* source */,
     Pixmap		/* mask */,
@@ -1569,7 +1572,7 @@ EXTERN Cursor XCreatePixmapCursor(
     unsigned int	/* x */,
     unsigned int	/* y */
 );
-EXTERN Cursor XCreateGlyphCursor(
+extern Cursor XCreateGlyphCursor(
     Display*		/* display */,
     Font		/* source_font */,
     Font		/* mask_font */,
@@ -1578,42 +1581,42 @@ EXTERN Cursor XCreateGlyphCursor(
     XColor _Xconst *	/* foreground_color */,
     XColor _Xconst *	/* background_color */
 );
-EXTERN Cursor XCreateFontCursor(
+extern Cursor XCreateFontCursor(
     Display*		/* display */,
     unsigned int	/* shape */
 );
-EXTERN Font XLoadFont(
+extern Font XLoadFont(
     Display*		/* display */,
     _Xconst char*	/* name */
 );
-EXTERN GC XCreateGC(
+extern GC XCreateGC(
     Display*		/* display */,
     Drawable		/* d */,
     unsigned long	/* valuemask */,
     XGCValues*		/* values */
 );
-EXTERN GContext XGContextFromGC(
+extern GContext XGContextFromGC(
     GC			/* gc */
 );
-EXTERN void XFlushGC(
+extern void XFlushGC(
     Display*		/* display */,
     GC			/* gc */
 );
-EXTERN Pixmap XCreatePixmap(
+extern Pixmap XCreatePixmap(
     Display*		/* display */,
     Drawable		/* d */,
     unsigned int	/* width */,
     unsigned int	/* height */,
     unsigned int	/* depth */
 );
-EXTERN Pixmap XCreateBitmapFromData(
+extern Pixmap XCreateBitmapFromData(
     Display*		/* display */,
     Drawable		/* d */,
     _Xconst char*	/* data */,
     unsigned int	/* width */,
     unsigned int	/* height */
 );
-EXTERN Pixmap XCreatePixmapFromBitmapData(
+extern Pixmap XCreatePixmapFromBitmapData(
     Display*		/* display */,
     Drawable		/* d */,
     char*		/* data */,
@@ -1623,7 +1626,7 @@ EXTERN Pixmap XCreatePixmapFromBitmapData(
     unsigned long	/* bg */,
     unsigned int	/* depth */
 );
-EXTERN Window XCreateSimpleWindow(
+extern Window XCreateSimpleWindow(
     Display*		/* display */,
     Window		/* parent */,
     int			/* x */,
@@ -1634,11 +1637,11 @@ EXTERN Window XCreateSimpleWindow(
     unsigned long	/* border */,
     unsigned long	/* background */
 );
-EXTERN Window XGetSelectionOwner(
+extern Window XGetSelectionOwner(
     Display*		/* display */,
     Atom		/* selection */
 );
-EXTERN Window XCreateWindow(
+extern Window XCreateWindow(
     Display*		/* display */,
     Window		/* parent */,
     int			/* x */,
@@ -1652,43 +1655,44 @@ EXTERN Window XCreateWindow(
     unsigned long	/* valuemask */,
     XSetWindowAttributes*	/* attributes */
 );
-EXTERN Colormap *XListInstalledColormaps(
+extern Colormap *XListInstalledColormaps(
     Display*		/* display */,
     Window		/* w */,
     int*		/* num_return */
 );
-EXTERN char **XListFonts(
+extern char **XListFonts(
     Display*		/* display */,
     _Xconst char*	/* pattern */,
     int			/* maxnames */,
     int*		/* actual_count_return */
 );
-EXTERN char **XListFontsWithInfo(
+extern char **XListFontsWithInfo(
     Display*		/* display */,
     _Xconst char*	/* pattern */,
     int			/* maxnames */,
     int*		/* count_return */,
     XFontStruct**	/* info_return */
 );
-EXTERN char **XGetFontPath(
+extern char **XGetFontPath(
     Display*		/* display */,
     int*		/* npaths_return */
 );
-EXTERN char **XListExtensions(
+extern char **XListExtensions(
     Display*		/* display */,
     int*		/* nextensions_return */
 );
-EXTERN Atom *XListProperties(
+extern Atom *XListProperties(
     Display*		/* display */,
     Window		/* w */,
     int*		/* num_prop_return */
 );
-EXTERN XHostAddress *XListHosts(
+extern XHostAddress *XListHosts(
     Display*		/* display */,
     int*		/* nhosts_return */,
     Bool*		/* state_return */
 );
-EXTERN _X_DEPRECATED KeySym XKeycodeToKeysym(
+_X_DEPRECATED
+extern KeySym XKeycodeToKeysym(
     Display*		/* display */,
 #if NeedWidePrototypes
     unsigned int	/* keycode */,
@@ -1697,11 +1701,11 @@ EXTERN _X_DEPRECATED KeySym XKeycodeToKeysym(
 #endif
     int			/* index */
 );
-EXTERN KeySym XLookupKeysym(
+extern KeySym XLookupKeysym(
     XKeyEvent*		/* key_event */,
     int			/* index */
 );
-EXTERN KeySym *XGetKeyboardMapping(
+extern KeySym *XGetKeyboardMapping(
     Display*		/* display */,
 #if NeedWidePrototypes
     unsigned int	/* first_keycode */,
@@ -1711,140 +1715,140 @@ EXTERN KeySym *XGetKeyboardMapping(
     int			/* keycode_count */,
     int*		/* keysyms_per_keycode_return */
 );
-EXTERN KeySym XStringToKeysym(
+extern KeySym XStringToKeysym(
     _Xconst char*	/* string */
 );
-EXTERN long XMaxRequestSize(
+extern long XMaxRequestSize(
     Display*		/* display */
 );
-EXTERN long XExtendedMaxRequestSize(
+extern long XExtendedMaxRequestSize(
     Display*		/* display */
 );
-EXTERN char *XResourceManagerString(
+extern char *XResourceManagerString(
     Display*		/* display */
 );
-EXTERN char *XScreenResourceString(
+extern char *XScreenResourceString(
 	Screen*		/* screen */
 );
-EXTERN unsigned long XDisplayMotionBufferSize(
+extern unsigned long XDisplayMotionBufferSize(
     Display*		/* display */
 );
-EXTERN VisualID XVisualIDFromVisual(
+extern VisualID XVisualIDFromVisual(
     Visual*		/* visual */
 );
 
 /* multithread routines */
 
-EXTERN Status XInitThreads(
+extern Status XInitThreads(
     void
 );
 
-EXTERN Status XFreeThreads(
+extern Status XFreeThreads(
     void
 );
 
-EXTERN void XLockDisplay(
+extern void XLockDisplay(
     Display*		/* display */
 );
 
-EXTERN void XUnlockDisplay(
+extern void XUnlockDisplay(
     Display*		/* display */
 );
 
 /* routines for dealing with extensions */
 
-EXTERN XExtCodes *XInitExtension(
+extern XExtCodes *XInitExtension(
     Display*		/* display */,
     _Xconst char*	/* name */
 );
 
-EXTERN XExtCodes *XAddExtension(
+extern XExtCodes *XAddExtension(
     Display*		/* display */
 );
-EXTERN XExtData *XFindOnExtensionList(
+extern XExtData *XFindOnExtensionList(
     XExtData**		/* structure */,
     int			/* number */
 );
-EXTERN XExtData **XEHeadOfExtensionList(
+extern XExtData **XEHeadOfExtensionList(
     XEDataObject	/* object */
 );
 
 /* these are routines for which there are also macros */
-EXTERN Window XRootWindow(
+extern Window XRootWindow(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN Window XDefaultRootWindow(
+extern Window XDefaultRootWindow(
     Display*		/* display */
 );
-EXTERN Window XRootWindowOfScreen(
+extern Window XRootWindowOfScreen(
     Screen*		/* screen */
 );
-EXTERN Visual *XDefaultVisual(
+extern Visual *XDefaultVisual(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN Visual *XDefaultVisualOfScreen(
+extern Visual *XDefaultVisualOfScreen(
     Screen*		/* screen */
 );
-EXTERN GC XDefaultGC(
+extern GC XDefaultGC(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN GC XDefaultGCOfScreen(
+extern GC XDefaultGCOfScreen(
     Screen*		/* screen */
 );
-EXTERN unsigned long XBlackPixel(
+extern unsigned long XBlackPixel(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN unsigned long XWhitePixel(
+extern unsigned long XWhitePixel(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN unsigned long XAllPlanes(
+extern unsigned long XAllPlanes(
     void
 );
-EXTERN unsigned long XBlackPixelOfScreen(
+extern unsigned long XBlackPixelOfScreen(
     Screen*		/* screen */
 );
-EXTERN unsigned long XWhitePixelOfScreen(
+extern unsigned long XWhitePixelOfScreen(
     Screen*		/* screen */
 );
-EXTERN unsigned long XNextRequest(
+extern unsigned long XNextRequest(
     Display*		/* display */
 );
-EXTERN unsigned long XLastKnownRequestProcessed(
+extern unsigned long XLastKnownRequestProcessed(
     Display*		/* display */
 );
-EXTERN char *XServerVendor(
+extern char *XServerVendor(
     Display*		/* display */
 );
-EXTERN char *XDisplayString(
+extern char *XDisplayString(
     Display*		/* display */
 );
-EXTERN Colormap XDefaultColormap(
+extern Colormap XDefaultColormap(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN Colormap XDefaultColormapOfScreen(
+extern Colormap XDefaultColormapOfScreen(
     Screen*		/* screen */
 );
-EXTERN Display *XDisplayOfScreen(
+extern Display *XDisplayOfScreen(
     Screen*		/* screen */
 );
-EXTERN Screen *XScreenOfDisplay(
+extern Screen *XScreenOfDisplay(
     Display*		/* display */,
     int			/* screen_number */
 );
-EXTERN Screen *XDefaultScreenOfDisplay(
+extern Screen *XDefaultScreenOfDisplay(
     Display*		/* display */
 );
-EXTERN long XEventMaskOfScreen(
+extern long XEventMaskOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XScreenNumberOfScreen(
+extern int XScreenNumberOfScreen(
     Screen*		/* screen */
 );
 
@@ -1853,7 +1857,7 @@ typedef int (*XErrorHandler) (	    /* WARNING, this type not in Xlib spec */
     XErrorEvent*	/* error_event */
 );
 
-EXTERN XErrorHandler XSetErrorHandler (
+extern XErrorHandler XSetErrorHandler (
     XErrorHandler	/* handler */
 );
 
@@ -1862,7 +1866,7 @@ typedef int (*XIOErrorHandler) (    /* WARNING, this type not in Xlib spec */
     Display*		/* display */
 );
 
-EXTERN XIOErrorHandler XSetIOErrorHandler (
+extern XIOErrorHandler XSetIOErrorHandler (
     XIOErrorHandler	/* handler */
 );
 
@@ -1871,17 +1875,17 @@ typedef void (*XIOErrorExitHandler) ( /* WARNING, this type not in Xlib spec */
     void*		/* user_data */
 );
 
-EXTERN void XSetIOErrorExitHandler (
+extern void XSetIOErrorExitHandler (
     Display*,			/* display */
     XIOErrorExitHandler,	/* handler */
     void*			/* user_data */
 );
 
-EXTERN XPixmapFormatValues *XListPixmapFormats(
+extern XPixmapFormatValues *XListPixmapFormats(
     Display*		/* display */,
     int*		/* count_return */
 );
-EXTERN int *XListDepths(
+extern int *XListDepths(
     Display*		/* display */,
     int			/* screen_number */,
     int*		/* count_return */
@@ -1889,7 +1893,7 @@ EXTERN int *XListDepths(
 
 /* ICCCM routines for things that don't require special include files; */
 /* other declarations are given in Xutil.h                             */
-EXTERN Status XReconfigureWMWindow(
+extern Status XReconfigureWMWindow(
     Display*		/* display */,
     Window		/* w */,
     int			/* screen_number */,
@@ -1897,50 +1901,50 @@ EXTERN Status XReconfigureWMWindow(
     XWindowChanges*	/* changes */
 );
 
-EXTERN Status XGetWMProtocols(
+extern Status XGetWMProtocols(
     Display*		/* display */,
     Window		/* w */,
     Atom**		/* protocols_return */,
     int*		/* count_return */
 );
-EXTERN Status XSetWMProtocols(
+extern Status XSetWMProtocols(
     Display*		/* display */,
     Window		/* w */,
     Atom*		/* protocols */,
     int			/* count */
 );
-EXTERN Status XIconifyWindow(
+extern Status XIconifyWindow(
     Display*		/* display */,
     Window		/* w */,
     int			/* screen_number */
 );
-EXTERN Status XWithdrawWindow(
+extern Status XWithdrawWindow(
     Display*		/* display */,
     Window		/* w */,
     int			/* screen_number */
 );
-EXTERN Status XGetCommand(
+extern Status XGetCommand(
     Display*		/* display */,
     Window		/* w */,
     char***		/* argv_return */,
     int*		/* argc_return */
 );
-EXTERN Status XGetWMColormapWindows(
+extern Status XGetWMColormapWindows(
     Display*		/* display */,
     Window		/* w */,
     Window**		/* windows_return */,
     int*		/* count_return */
 );
-EXTERN Status XSetWMColormapWindows(
+extern Status XSetWMColormapWindows(
     Display*		/* display */,
     Window		/* w */,
     Window*		/* colormap_windows */,
     int			/* count */
 );
-EXTERN void XFreeStringList(
+extern void XFreeStringList(
     char**		/* list */
 );
-EXTERN int XSetTransientForHint(
+extern int XSetTransientForHint(
     Display*		/* display */,
     Window		/* w */,
     Window		/* prop_window */
@@ -1948,38 +1952,38 @@ EXTERN int XSetTransientForHint(
 
 /* The following are given in alphabetical order */
 
-EXTERN int XActivateScreenSaver(
+extern int XActivateScreenSaver(
     Display*		/* display */
 );
 
-EXTERN int XAddHost(
+extern int XAddHost(
     Display*		/* display */,
     XHostAddress*	/* host */
 );
 
-EXTERN int XAddHosts(
+extern int XAddHosts(
     Display*		/* display */,
     XHostAddress*	/* hosts */,
     int			/* num_hosts */
 );
 
-EXTERN int XAddToExtensionList(
+extern int XAddToExtensionList(
     struct _XExtData**	/* structure */,
     XExtData*		/* ext_data */
 );
 
-EXTERN int XAddToSaveSet(
+extern int XAddToSaveSet(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN Status XAllocColor(
+extern Status XAllocColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     XColor*		/* screen_in_out */
 );
 
-EXTERN Status XAllocColorCells(
+extern Status XAllocColorCells(
     Display*		/* display */,
     Colormap		/* colormap */,
     Bool	        /* contig */,
@@ -1989,7 +1993,7 @@ EXTERN Status XAllocColorCells(
     unsigned int 	/* npixels */
 );
 
-EXTERN Status XAllocColorPlanes(
+extern Status XAllocColorPlanes(
     Display*		/* display */,
     Colormap		/* colormap */,
     Bool		/* contig */,
@@ -2003,7 +2007,7 @@ EXTERN Status XAllocColorPlanes(
     unsigned long*	/* bmask_return */
 );
 
-EXTERN Status XAllocNamedColor(
+extern Status XAllocNamedColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     _Xconst char*	/* color_name */,
@@ -2011,62 +2015,62 @@ EXTERN Status XAllocNamedColor(
     XColor*		/* exact_def_return */
 );
 
-EXTERN int XAllowEvents(
+extern int XAllowEvents(
     Display*		/* display */,
     int			/* event_mode */,
     Time		/* time */
 );
 
-EXTERN int XAutoRepeatOff(
+extern int XAutoRepeatOff(
     Display*		/* display */
 );
 
-EXTERN int XAutoRepeatOn(
+extern int XAutoRepeatOn(
     Display*		/* display */
 );
 
-EXTERN int XBell(
+extern int XBell(
     Display*		/* display */,
     int			/* percent */
 );
 
-EXTERN int XBitmapBitOrder(
+extern int XBitmapBitOrder(
     Display*		/* display */
 );
 
-EXTERN int XBitmapPad(
+extern int XBitmapPad(
     Display*		/* display */
 );
 
-EXTERN int XBitmapUnit(
+extern int XBitmapUnit(
     Display*		/* display */
 );
 
-EXTERN int XCellsOfScreen(
+extern int XCellsOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XChangeActivePointerGrab(
+extern int XChangeActivePointerGrab(
     Display*		/* display */,
     unsigned int	/* event_mask */,
     Cursor		/* cursor */,
     Time		/* time */
 );
 
-EXTERN int XChangeGC(
+extern int XChangeGC(
     Display*		/* display */,
     GC			/* gc */,
     unsigned long	/* valuemask */,
     XGCValues*		/* values */
 );
 
-EXTERN int XChangeKeyboardControl(
+extern int XChangeKeyboardControl(
     Display*		/* display */,
     unsigned long	/* value_mask */,
     XKeyboardControl*	/* values */
 );
 
-EXTERN int XChangeKeyboardMapping(
+extern int XChangeKeyboardMapping(
     Display*		/* display */,
     int			/* first_keycode */,
     int			/* keysyms_per_keycode */,
@@ -2074,7 +2078,7 @@ EXTERN int XChangeKeyboardMapping(
     int			/* num_codes */
 );
 
-EXTERN int XChangePointerControl(
+extern int XChangePointerControl(
     Display*		/* display */,
     Bool		/* do_accel */,
     Bool		/* do_threshold */,
@@ -2083,7 +2087,7 @@ EXTERN int XChangePointerControl(
     int			/* threshold */
 );
 
-EXTERN int XChangeProperty(
+extern int XChangeProperty(
     Display*		/* display */,
     Window		/* w */,
     Atom		/* property */,
@@ -2094,20 +2098,20 @@ EXTERN int XChangeProperty(
     int			/* nelements */
 );
 
-EXTERN int XChangeSaveSet(
+extern int XChangeSaveSet(
     Display*		/* display */,
     Window		/* w */,
     int			/* change_mode */
 );
 
-EXTERN int XChangeWindowAttributes(
+extern int XChangeWindowAttributes(
     Display*		/* display */,
     Window		/* w */,
     unsigned long	/* valuemask */,
     XSetWindowAttributes* /* attributes */
 );
 
-EXTERN Bool XCheckIfEvent(
+extern Bool XCheckIfEvent(
     Display*		/* display */,
     XEvent*		/* event_return */,
     Bool (*) (
@@ -2118,49 +2122,49 @@ EXTERN Bool XCheckIfEvent(
     XPointer		/* arg */
 );
 
-EXTERN Bool XCheckMaskEvent(
+extern Bool XCheckMaskEvent(
     Display*		/* display */,
     long		/* event_mask */,
     XEvent*		/* event_return */
 );
 
-EXTERN Bool XCheckTypedEvent(
+extern Bool XCheckTypedEvent(
     Display*		/* display */,
     int			/* event_type */,
     XEvent*		/* event_return */
 );
 
-EXTERN Bool XCheckTypedWindowEvent(
+extern Bool XCheckTypedWindowEvent(
     Display*		/* display */,
     Window		/* w */,
     int			/* event_type */,
     XEvent*		/* event_return */
 );
 
-EXTERN Bool XCheckWindowEvent(
+extern Bool XCheckWindowEvent(
     Display*		/* display */,
     Window		/* w */,
     long		/* event_mask */,
     XEvent*		/* event_return */
 );
 
-EXTERN int XCirculateSubwindows(
+extern int XCirculateSubwindows(
     Display*		/* display */,
     Window		/* w */,
     int			/* direction */
 );
 
-EXTERN int XCirculateSubwindowsDown(
+extern int XCirculateSubwindowsDown(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XCirculateSubwindowsUp(
+extern int XCirculateSubwindowsUp(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XClearArea(
+extern int XClearArea(
     Display*		/* display */,
     Window		/* w */,
     int			/* x */,
@@ -2170,27 +2174,27 @@ EXTERN int XClearArea(
     Bool		/* exposures */
 );
 
-EXTERN int XClearWindow(
+extern int XClearWindow(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XCloseDisplay(
+extern int XCloseDisplay(
     Display*		/* display */
 );
 
-EXTERN int XConfigureWindow(
+extern int XConfigureWindow(
     Display*		/* display */,
     Window		/* w */,
     unsigned int	/* value_mask */,
     XWindowChanges*	/* values */
 );
 
-EXTERN int XConnectionNumber(
+extern int XConnectionNumber(
     Display*		/* display */
 );
 
-EXTERN int XConvertSelection(
+extern int XConvertSelection(
     Display*		/* display */,
     Atom		/* selection */,
     Atom 		/* target */,
@@ -2199,7 +2203,7 @@ EXTERN int XConvertSelection(
     Time		/* time */
 );
 
-EXTERN int XCopyArea(
+extern int XCopyArea(
     Display*		/* display */,
     Drawable		/* src */,
     Drawable		/* dest */,
@@ -2212,14 +2216,14 @@ EXTERN int XCopyArea(
     int			/* dest_y */
 );
 
-EXTERN int XCopyGC(
+extern int XCopyGC(
     Display*		/* display */,
     GC			/* src */,
     unsigned long	/* valuemask */,
     GC			/* dest */
 );
 
-EXTERN int XCopyPlane(
+extern int XCopyPlane(
     Display*		/* display */,
     Drawable		/* src */,
     Drawable		/* dest */,
@@ -2233,91 +2237,91 @@ EXTERN int XCopyPlane(
     unsigned long	/* plane */
 );
 
-EXTERN int XDefaultDepth(
+extern int XDefaultDepth(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDefaultDepthOfScreen(
+extern int XDefaultDepthOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XDefaultScreen(
+extern int XDefaultScreen(
     Display*		/* display */
 );
 
-EXTERN int XDefineCursor(
+extern int XDefineCursor(
     Display*		/* display */,
     Window		/* w */,
     Cursor		/* cursor */
 );
 
-EXTERN int XDeleteProperty(
+extern int XDeleteProperty(
     Display*		/* display */,
     Window		/* w */,
     Atom		/* property */
 );
 
-EXTERN int XDestroyWindow(
+extern int XDestroyWindow(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XDestroySubwindows(
+extern int XDestroySubwindows(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XDoesBackingStore(
+extern int XDoesBackingStore(
     Screen*		/* screen */
 );
 
-EXTERN Bool XDoesSaveUnders(
+extern Bool XDoesSaveUnders(
     Screen*		/* screen */
 );
 
-EXTERN int XDisableAccessControl(
+extern int XDisableAccessControl(
     Display*		/* display */
 );
 
 
-EXTERN int XDisplayCells(
+extern int XDisplayCells(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDisplayHeight(
+extern int XDisplayHeight(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDisplayHeightMM(
+extern int XDisplayHeightMM(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDisplayKeycodes(
+extern int XDisplayKeycodes(
     Display*		/* display */,
     int*		/* min_keycodes_return */,
     int*		/* max_keycodes_return */
 );
 
-EXTERN int XDisplayPlanes(
+extern int XDisplayPlanes(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDisplayWidth(
+extern int XDisplayWidth(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDisplayWidthMM(
+extern int XDisplayWidthMM(
     Display*		/* display */,
     int			/* screen_number */
 );
 
-EXTERN int XDrawArc(
+extern int XDrawArc(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2329,7 +2333,7 @@ EXTERN int XDrawArc(
     int			/* angle2 */
 );
 
-EXTERN int XDrawArcs(
+extern int XDrawArcs(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2337,7 +2341,7 @@ EXTERN int XDrawArcs(
     int			/* narcs */
 );
 
-EXTERN int XDrawImageString(
+extern int XDrawImageString(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2347,7 +2351,7 @@ EXTERN int XDrawImageString(
     int			/* length */
 );
 
-EXTERN int XDrawImageString16(
+extern int XDrawImageString16(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2357,7 +2361,7 @@ EXTERN int XDrawImageString16(
     int			/* length */
 );
 
-EXTERN int XDrawLine(
+extern int XDrawLine(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2367,7 +2371,7 @@ EXTERN int XDrawLine(
     int			/* y2 */
 );
 
-EXTERN int XDrawLines(
+extern int XDrawLines(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2376,7 +2380,7 @@ EXTERN int XDrawLines(
     int			/* mode */
 );
 
-EXTERN int XDrawPoint(
+extern int XDrawPoint(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2384,7 +2388,7 @@ EXTERN int XDrawPoint(
     int			/* y */
 );
 
-EXTERN int XDrawPoints(
+extern int XDrawPoints(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2393,7 +2397,7 @@ EXTERN int XDrawPoints(
     int			/* mode */
 );
 
-EXTERN int XDrawRectangle(
+extern int XDrawRectangle(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2403,7 +2407,7 @@ EXTERN int XDrawRectangle(
     unsigned int	/* height */
 );
 
-EXTERN int XDrawRectangles(
+extern int XDrawRectangles(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2411,7 +2415,7 @@ EXTERN int XDrawRectangles(
     int			/* nrectangles */
 );
 
-EXTERN int XDrawSegments(
+extern int XDrawSegments(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2419,7 +2423,7 @@ EXTERN int XDrawSegments(
     int			/* nsegments */
 );
 
-EXTERN int XDrawString(
+extern int XDrawString(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2429,7 +2433,7 @@ EXTERN int XDrawString(
     int			/* length */
 );
 
-EXTERN int XDrawString16(
+extern int XDrawString16(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2439,7 +2443,7 @@ EXTERN int XDrawString16(
     int			/* length */
 );
 
-EXTERN int XDrawText(
+extern int XDrawText(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2449,7 +2453,7 @@ EXTERN int XDrawText(
     int			/* nitems */
 );
 
-EXTERN int XDrawText16(
+extern int XDrawText16(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2459,22 +2463,22 @@ EXTERN int XDrawText16(
     int			/* nitems */
 );
 
-EXTERN int XEnableAccessControl(
+extern int XEnableAccessControl(
     Display*		/* display */
 );
 
-EXTERN int XEventsQueued(
+extern int XEventsQueued(
     Display*		/* display */,
     int			/* mode */
 );
 
-EXTERN Status XFetchName(
+extern Status XFetchName(
     Display*		/* display */,
     Window		/* w */,
     char**		/* window_name_return */
 );
 
-EXTERN int XFillArc(
+extern int XFillArc(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2486,7 +2490,7 @@ EXTERN int XFillArc(
     int			/* angle2 */
 );
 
-EXTERN int XFillArcs(
+extern int XFillArcs(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2494,7 +2498,7 @@ EXTERN int XFillArcs(
     int			/* narcs */
 );
 
-EXTERN int XFillPolygon(
+extern int XFillPolygon(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2504,7 +2508,7 @@ EXTERN int XFillPolygon(
     int			/* mode */
 );
 
-EXTERN int XFillRectangle(
+extern int XFillRectangle(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2514,7 +2518,7 @@ EXTERN int XFillRectangle(
     unsigned int	/* height */
 );
 
-EXTERN int XFillRectangles(
+extern int XFillRectangles(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2522,25 +2526,25 @@ EXTERN int XFillRectangles(
     int			/* nrectangles */
 );
 
-EXTERN int XFlush(
+extern int XFlush(
     Display*		/* display */
 );
 
-EXTERN int XForceScreenSaver(
+extern int XForceScreenSaver(
     Display*		/* display */,
     int			/* mode */
 );
 
-EXTERN int XFree(
+extern int XFree(
     void*		/* data */
 );
 
-EXTERN int XFreeColormap(
+extern int XFreeColormap(
     Display*		/* display */,
     Colormap		/* colormap */
 );
 
-EXTERN int XFreeColors(
+extern int XFreeColors(
     Display*		/* display */,
     Colormap		/* colormap */,
     unsigned long*	/* pixels */,
@@ -2548,49 +2552,49 @@ EXTERN int XFreeColors(
     unsigned long	/* planes */
 );
 
-EXTERN int XFreeCursor(
+extern int XFreeCursor(
     Display*		/* display */,
     Cursor		/* cursor */
 );
 
-EXTERN int XFreeExtensionList(
+extern int XFreeExtensionList(
     char**		/* list */
 );
 
-EXTERN int XFreeFont(
+extern int XFreeFont(
     Display*		/* display */,
     XFontStruct*	/* font_struct */
 );
 
-EXTERN int XFreeFontInfo(
+extern int XFreeFontInfo(
     char**		/* names */,
     XFontStruct*	/* free_info */,
     int			/* actual_count */
 );
 
-EXTERN int XFreeFontNames(
+extern int XFreeFontNames(
     char**		/* list */
 );
 
-EXTERN int XFreeFontPath(
+extern int XFreeFontPath(
     char**		/* list */
 );
 
-EXTERN int XFreeGC(
+extern int XFreeGC(
     Display*		/* display */,
     GC			/* gc */
 );
 
-EXTERN int XFreeModifiermap(
+extern int XFreeModifiermap(
     XModifierKeymap*	/* modmap */
 );
 
-EXTERN int XFreePixmap(
+extern int XFreePixmap(
     Display*		/* display */,
     Pixmap		/* pixmap */
 );
 
-EXTERN int XGeometry(
+extern int XGeometry(
     Display*		/* display */,
     int			/* screen */,
     _Xconst char*	/* position */,
@@ -2606,7 +2610,7 @@ EXTERN int XGeometry(
     int*		/* height_return */
 );
 
-EXTERN int XGetErrorDatabaseText(
+extern int XGetErrorDatabaseText(
     Display*		/* display */,
     _Xconst char*	/* name */,
     _Xconst char*	/* message */,
@@ -2615,27 +2619,27 @@ EXTERN int XGetErrorDatabaseText(
     int			/* length */
 );
 
-EXTERN int XGetErrorText(
+extern int XGetErrorText(
     Display*		/* display */,
     int			/* code */,
     char*		/* buffer_return */,
     int			/* length */
 );
 
-EXTERN Bool XGetFontProperty(
+extern Bool XGetFontProperty(
     XFontStruct*	/* font_struct */,
     Atom		/* atom */,
     unsigned long*	/* value_return */
 );
 
-EXTERN Status XGetGCValues(
+extern Status XGetGCValues(
     Display*		/* display */,
     GC			/* gc */,
     unsigned long	/* valuemask */,
     XGCValues*		/* values_return */
 );
 
-EXTERN Status XGetGeometry(
+extern Status XGetGeometry(
     Display*		/* display */,
     Drawable		/* d */,
     Window*		/* root_return */,
@@ -2647,37 +2651,37 @@ EXTERN Status XGetGeometry(
     unsigned int*	/* depth_return */
 );
 
-EXTERN Status XGetIconName(
+extern Status XGetIconName(
     Display*		/* display */,
     Window		/* w */,
     char**		/* icon_name_return */
 );
 
-EXTERN int XGetInputFocus(
+extern int XGetInputFocus(
     Display*		/* display */,
     Window*		/* focus_return */,
     int*		/* revert_to_return */
 );
 
-EXTERN int XGetKeyboardControl(
+extern int XGetKeyboardControl(
     Display*		/* display */,
     XKeyboardState*	/* values_return */
 );
 
-EXTERN int XGetPointerControl(
+extern int XGetPointerControl(
     Display*		/* display */,
     int*		/* accel_numerator_return */,
     int*		/* accel_denominator_return */,
     int*		/* threshold_return */
 );
 
-EXTERN int XGetPointerMapping(
+extern int XGetPointerMapping(
     Display*		/* display */,
     unsigned char*	/* map_return */,
     int			/* nmap */
 );
 
-EXTERN int XGetScreenSaver(
+extern int XGetScreenSaver(
     Display*		/* display */,
     int*		/* timeout_return */,
     int*		/* interval_return */,
@@ -2685,13 +2689,13 @@ EXTERN int XGetScreenSaver(
     int*		/* allow_exposures_return */
 );
 
-EXTERN Status XGetTransientForHint(
+extern Status XGetTransientForHint(
     Display*		/* display */,
     Window		/* w */,
     Window*		/* prop_window_return */
 );
 
-EXTERN int XGetWindowProperty(
+extern int XGetWindowProperty(
     Display*		/* display */,
     Window		/* w */,
     Atom		/* property */,
@@ -2706,13 +2710,13 @@ EXTERN int XGetWindowProperty(
     unsigned char**	/* prop_return */
 );
 
-EXTERN Status XGetWindowAttributes(
+extern Status XGetWindowAttributes(
     Display*		/* display */,
     Window		/* w */,
     XWindowAttributes*	/* window_attributes_return */
 );
 
-EXTERN int XGrabButton(
+extern int XGrabButton(
     Display*		/* display */,
     unsigned int	/* button */,
     unsigned int	/* modifiers */,
@@ -2725,7 +2729,7 @@ EXTERN int XGrabButton(
     Cursor		/* cursor */
 );
 
-EXTERN int XGrabKey(
+extern int XGrabKey(
     Display*		/* display */,
     int			/* keycode */,
     unsigned int	/* modifiers */,
@@ -2735,7 +2739,7 @@ EXTERN int XGrabKey(
     int			/* keyboard_mode */
 );
 
-EXTERN int XGrabKeyboard(
+extern int XGrabKeyboard(
     Display*		/* display */,
     Window		/* grab_window */,
     Bool		/* owner_events */,
@@ -2744,7 +2748,7 @@ EXTERN int XGrabKeyboard(
     Time		/* time */
 );
 
-EXTERN int XGrabPointer(
+extern int XGrabPointer(
     Display*		/* display */,
     Window		/* grab_window */,
     Bool		/* owner_events */,
@@ -2756,19 +2760,19 @@ EXTERN int XGrabPointer(
     Time		/* time */
 );
 
-EXTERN int XGrabServer(
+extern int XGrabServer(
     Display*		/* display */
 );
 
-EXTERN int XHeightMMOfScreen(
+extern int XHeightMMOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XHeightOfScreen(
+extern int XHeightOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XIfEvent(
+extern int XIfEvent(
     Display*		/* display */,
     XEvent*		/* event_return */,
     Bool (*) (
@@ -2779,26 +2783,26 @@ EXTERN int XIfEvent(
     XPointer		/* arg */
 );
 
-EXTERN int XImageByteOrder(
+extern int XImageByteOrder(
     Display*		/* display */
 );
 
-EXTERN int XInstallColormap(
+extern int XInstallColormap(
     Display*		/* display */,
     Colormap		/* colormap */
 );
 
-EXTERN KeyCode XKeysymToKeycode(
+extern KeyCode XKeysymToKeycode(
     Display*		/* display */,
     KeySym		/* keysym */
 );
 
-EXTERN int XKillClient(
+extern int XKillClient(
     Display*		/* display */,
     XID			/* resource */
 );
 
-EXTERN Status XLookupColor(
+extern Status XLookupColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     _Xconst char*	/* color_name */,
@@ -2806,41 +2810,41 @@ EXTERN Status XLookupColor(
     XColor*		/* screen_def_return */
 );
 
-EXTERN int XLowerWindow(
+extern int XLowerWindow(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XMapRaised(
+extern int XMapRaised(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XMapSubwindows(
+extern int XMapSubwindows(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XMapWindow(
+extern int XMapWindow(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XMaskEvent(
+extern int XMaskEvent(
     Display*		/* display */,
     long		/* event_mask */,
     XEvent*		/* event_return */
 );
 
-EXTERN int XMaxCmapsOfScreen(
+extern int XMaxCmapsOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XMinCmapsOfScreen(
+extern int XMinCmapsOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XMoveResizeWindow(
+extern int XMoveResizeWindow(
     Display*		/* display */,
     Window		/* w */,
     int			/* x */,
@@ -2849,30 +2853,30 @@ EXTERN int XMoveResizeWindow(
     unsigned int	/* height */
 );
 
-EXTERN int XMoveWindow(
+extern int XMoveWindow(
     Display*		/* display */,
     Window		/* w */,
     int			/* x */,
     int			/* y */
 );
 
-EXTERN int XNextEvent(
+extern int XNextEvent(
     Display*		/* display */,
     XEvent*		/* event_return */
 );
 
-EXTERN int XNoOp(
+extern int XNoOp(
     Display*		/* display */
 );
 
-EXTERN Status XParseColor(
+extern Status XParseColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     _Xconst char*	/* spec */,
     XColor*		/* exact_def_return */
 );
 
-EXTERN int XParseGeometry(
+extern int XParseGeometry(
     _Xconst char*	/* parsestring */,
     int*		/* x_return */,
     int*		/* y_return */,
@@ -2880,12 +2884,12 @@ EXTERN int XParseGeometry(
     unsigned int*	/* height_return */
 );
 
-EXTERN int XPeekEvent(
+extern int XPeekEvent(
     Display*		/* display */,
     XEvent*		/* event_return */
 );
 
-EXTERN int XPeekIfEvent(
+extern int XPeekIfEvent(
     Display*		/* display */,
     XEvent*		/* event_return */,
     Bool (*) (
@@ -2896,29 +2900,29 @@ EXTERN int XPeekIfEvent(
     XPointer		/* arg */
 );
 
-EXTERN int XPending(
+extern int XPending(
     Display*		/* display */
 );
 
-EXTERN int XPlanesOfScreen(
+extern int XPlanesOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XProtocolRevision(
+extern int XProtocolRevision(
     Display*		/* display */
 );
 
-EXTERN int XProtocolVersion(
+extern int XProtocolVersion(
     Display*		/* display */
 );
 
 
-EXTERN int XPutBackEvent(
+extern int XPutBackEvent(
     Display*		/* display */,
     XEvent*		/* event */
 );
 
-EXTERN int XPutImage(
+extern int XPutImage(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -2931,11 +2935,11 @@ EXTERN int XPutImage(
     unsigned int	/* height */
 );
 
-EXTERN int XQLength(
+extern int XQLength(
     Display*		/* display */
 );
 
-EXTERN Status XQueryBestCursor(
+extern Status XQueryBestCursor(
     Display*		/* display */,
     Drawable		/* d */,
     unsigned int        /* width */,
@@ -2944,7 +2948,7 @@ EXTERN Status XQueryBestCursor(
     unsigned int*	/* height_return */
 );
 
-EXTERN Status XQueryBestSize(
+extern Status XQueryBestSize(
     Display*		/* display */,
     int			/* class */,
     Drawable		/* which_screen */,
@@ -2954,7 +2958,7 @@ EXTERN Status XQueryBestSize(
     unsigned int*	/* height_return */
 );
 
-EXTERN Status XQueryBestStipple(
+extern Status XQueryBestStipple(
     Display*		/* display */,
     Drawable		/* which_screen */,
     unsigned int	/* width */,
@@ -2963,7 +2967,7 @@ EXTERN Status XQueryBestStipple(
     unsigned int*	/* height_return */
 );
 
-EXTERN Status XQueryBestTile(
+extern Status XQueryBestTile(
     Display*		/* display */,
     Drawable		/* which_screen */,
     unsigned int	/* width */,
@@ -2972,20 +2976,20 @@ EXTERN Status XQueryBestTile(
     unsigned int*	/* height_return */
 );
 
-EXTERN int XQueryColor(
+extern int XQueryColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     XColor*		/* def_in_out */
 );
 
-EXTERN int XQueryColors(
+extern int XQueryColors(
     Display*		/* display */,
     Colormap		/* colormap */,
     XColor*		/* defs_in_out */,
     int			/* ncolors */
 );
 
-EXTERN Bool XQueryExtension(
+extern Bool XQueryExtension(
     Display*		/* display */,
     _Xconst char*	/* name */,
     int*		/* major_opcode_return */,
@@ -2993,12 +2997,12 @@ EXTERN Bool XQueryExtension(
     int*		/* first_error_return */
 );
 
-EXTERN int XQueryKeymap(
+extern int XQueryKeymap(
     Display*		/* display */,
     char [32]		/* keys_return */
 );
 
-EXTERN Bool XQueryPointer(
+extern Bool XQueryPointer(
     Display*		/* display */,
     Window		/* w */,
     Window*		/* root_return */,
@@ -3010,7 +3014,7 @@ EXTERN Bool XQueryPointer(
     unsigned int*       /* mask_return */
 );
 
-EXTERN int XQueryTextExtents(
+extern int XQueryTextExtents(
     Display*		/* display */,
     XID			/* font_ID */,
     _Xconst char*	/* string */,
@@ -3021,7 +3025,7 @@ EXTERN int XQueryTextExtents(
     XCharStruct*	/* overall_return */
 );
 
-EXTERN int XQueryTextExtents16(
+extern int XQueryTextExtents16(
     Display*		/* display */,
     XID			/* font_ID */,
     _Xconst XChar2b*	/* string */,
@@ -3032,7 +3036,7 @@ EXTERN int XQueryTextExtents16(
     XCharStruct*	/* overall_return */
 );
 
-EXTERN Status XQueryTree(
+extern Status XQueryTree(
     Display*		/* display */,
     Window		/* w */,
     Window*		/* root_return */,
@@ -3041,12 +3045,12 @@ EXTERN Status XQueryTree(
     unsigned int*	/* nchildren_return */
 );
 
-EXTERN int XRaiseWindow(
+extern int XRaiseWindow(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XReadBitmapFile(
+extern int XReadBitmapFile(
     Display*		/* display */,
     Drawable 		/* d */,
     _Xconst char*	/* filename */,
@@ -3057,7 +3061,7 @@ EXTERN int XReadBitmapFile(
     int*		/* y_hot_return */
 );
 
-EXTERN int XReadBitmapFileData(
+extern int XReadBitmapFileData(
     _Xconst char*	/* filename */,
     unsigned int*	/* width_return */,
     unsigned int*	/* height_return */,
@@ -3066,7 +3070,7 @@ EXTERN int XReadBitmapFileData(
     int*		/* y_hot_return */
 );
 
-EXTERN int XRebindKeysym(
+extern int XRebindKeysym(
     Display*		/* display */,
     KeySym		/* keysym */,
     KeySym*		/* list */,
@@ -3075,34 +3079,34 @@ EXTERN int XRebindKeysym(
     int			/* bytes_string */
 );
 
-EXTERN int XRecolorCursor(
+extern int XRecolorCursor(
     Display*		/* display */,
     Cursor		/* cursor */,
     XColor*		/* foreground_color */,
     XColor*		/* background_color */
 );
 
-EXTERN int XRefreshKeyboardMapping(
+extern int XRefreshKeyboardMapping(
     XMappingEvent*	/* event_map */
 );
 
-EXTERN int XRemoveFromSaveSet(
+extern int XRemoveFromSaveSet(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XRemoveHost(
+extern int XRemoveHost(
     Display*		/* display */,
     XHostAddress*	/* host */
 );
 
-EXTERN int XRemoveHosts(
+extern int XRemoveHosts(
     Display*		/* display */,
     XHostAddress*	/* hosts */,
     int			/* num_hosts */
 );
 
-EXTERN int XReparentWindow(
+extern int XReparentWindow(
     Display*		/* display */,
     Window		/* w */,
     Window		/* parent */,
@@ -3110,29 +3114,29 @@ EXTERN int XReparentWindow(
     int			/* y */
 );
 
-EXTERN int XResetScreenSaver(
+extern int XResetScreenSaver(
     Display*		/* display */
 );
 
-EXTERN int XResizeWindow(
+extern int XResizeWindow(
     Display*		/* display */,
     Window		/* w */,
     unsigned int	/* width */,
     unsigned int	/* height */
 );
 
-EXTERN int XRestackWindows(
+extern int XRestackWindows(
     Display*		/* display */,
     Window*		/* windows */,
     int			/* nwindows */
 );
 
-EXTERN int XRotateBuffers(
+extern int XRotateBuffers(
     Display*		/* display */,
     int			/* rotate */
 );
 
-EXTERN int XRotateWindowProperties(
+extern int XRotateWindowProperties(
     Display*		/* display */,
     Window		/* w */,
     Atom*		/* properties */,
@@ -3140,17 +3144,17 @@ EXTERN int XRotateWindowProperties(
     int			/* npositions */
 );
 
-EXTERN int XScreenCount(
+extern int XScreenCount(
     Display*		/* display */
 );
 
-EXTERN int XSelectInput(
+extern int XSelectInput(
     Display*		/* display */,
     Window		/* w */,
     long		/* event_mask */
 );
 
-EXTERN Status XSendEvent(
+extern Status XSendEvent(
     Display*		/* display */,
     Window		/* w */,
     Bool		/* propagate */,
@@ -3158,37 +3162,37 @@ EXTERN Status XSendEvent(
     XEvent*		/* event_send */
 );
 
-EXTERN int XSetAccessControl(
+extern int XSetAccessControl(
     Display*		/* display */,
     int			/* mode */
 );
 
-EXTERN int XSetArcMode(
+extern int XSetArcMode(
     Display*		/* display */,
     GC			/* gc */,
     int			/* arc_mode */
 );
 
-EXTERN int XSetBackground(
+extern int XSetBackground(
     Display*		/* display */,
     GC			/* gc */,
     unsigned long	/* background */
 );
 
-EXTERN int XSetClipMask(
+extern int XSetClipMask(
     Display*		/* display */,
     GC			/* gc */,
     Pixmap		/* pixmap */
 );
 
-EXTERN int XSetClipOrigin(
+extern int XSetClipOrigin(
     Display*		/* display */,
     GC			/* gc */,
     int			/* clip_x_origin */,
     int			/* clip_y_origin */
 );
 
-EXTERN int XSetClipRectangles(
+extern int XSetClipRectangles(
     Display*		/* display */,
     GC			/* gc */,
     int			/* clip_x_origin */,
@@ -3198,19 +3202,19 @@ EXTERN int XSetClipRectangles(
     int			/* ordering */
 );
 
-EXTERN int XSetCloseDownMode(
+extern int XSetCloseDownMode(
     Display*		/* display */,
     int			/* close_mode */
 );
 
-EXTERN int XSetCommand(
+extern int XSetCommand(
     Display*		/* display */,
     Window		/* w */,
     char**		/* argv */,
     int			/* argc */
 );
 
-EXTERN int XSetDashes(
+extern int XSetDashes(
     Display*		/* display */,
     GC			/* gc */,
     int			/* dash_offset */,
@@ -3218,62 +3222,62 @@ EXTERN int XSetDashes(
     int			/* n */
 );
 
-EXTERN int XSetFillRule(
+extern int XSetFillRule(
     Display*		/* display */,
     GC			/* gc */,
     int			/* fill_rule */
 );
 
-EXTERN int XSetFillStyle(
+extern int XSetFillStyle(
     Display*		/* display */,
     GC			/* gc */,
     int			/* fill_style */
 );
 
-EXTERN int XSetFont(
+extern int XSetFont(
     Display*		/* display */,
     GC			/* gc */,
     Font		/* font */
 );
 
-EXTERN int XSetFontPath(
+extern int XSetFontPath(
     Display*		/* display */,
     char**		/* directories */,
     int			/* ndirs */
 );
 
-EXTERN int XSetForeground(
+extern int XSetForeground(
     Display*		/* display */,
     GC			/* gc */,
     unsigned long	/* foreground */
 );
 
-EXTERN int XSetFunction(
+extern int XSetFunction(
     Display*		/* display */,
     GC			/* gc */,
     int			/* function */
 );
 
-EXTERN int XSetGraphicsExposures(
+extern int XSetGraphicsExposures(
     Display*		/* display */,
     GC			/* gc */,
     Bool		/* graphics_exposures */
 );
 
-EXTERN int XSetIconName(
+extern int XSetIconName(
     Display*		/* display */,
     Window		/* w */,
     _Xconst char*	/* icon_name */
 );
 
-EXTERN int XSetInputFocus(
+extern int XSetInputFocus(
     Display*		/* display */,
     Window		/* focus */,
     int			/* revert_to */,
     Time		/* time */
 );
 
-EXTERN int XSetLineAttributes(
+extern int XSetLineAttributes(
     Display*		/* display */,
     GC			/* gc */,
     unsigned int	/* line_width */,
@@ -3282,24 +3286,24 @@ EXTERN int XSetLineAttributes(
     int			/* join_style */
 );
 
-EXTERN int XSetModifierMapping(
+extern int XSetModifierMapping(
     Display*		/* display */,
     XModifierKeymap*	/* modmap */
 );
 
-EXTERN int XSetPlaneMask(
+extern int XSetPlaneMask(
     Display*		/* display */,
     GC			/* gc */,
     unsigned long	/* plane_mask */
 );
 
-EXTERN int XSetPointerMapping(
+extern int XSetPointerMapping(
     Display*		/* display */,
     _Xconst unsigned char*	/* map */,
     int			/* nmap */
 );
 
-EXTERN int XSetScreenSaver(
+extern int XSetScreenSaver(
     Display*		/* display */,
     int			/* timeout */,
     int			/* interval */,
@@ -3307,14 +3311,14 @@ EXTERN int XSetScreenSaver(
     int			/* allow_exposures */
 );
 
-EXTERN int XSetSelectionOwner(
+extern int XSetSelectionOwner(
     Display*		/* display */,
     Atom	        /* selection */,
     Window		/* owner */,
     Time		/* time */
 );
 
-EXTERN int XSetState(
+extern int XSetState(
     Display*		/* display */,
     GC			/* gc */,
     unsigned long 	/* foreground */,
@@ -3323,100 +3327,100 @@ EXTERN int XSetState(
     unsigned long	/* plane_mask */
 );
 
-EXTERN int XSetStipple(
+extern int XSetStipple(
     Display*		/* display */,
     GC			/* gc */,
     Pixmap		/* stipple */
 );
 
-EXTERN int XSetSubwindowMode(
+extern int XSetSubwindowMode(
     Display*		/* display */,
     GC			/* gc */,
     int			/* subwindow_mode */
 );
 
-EXTERN int XSetTSOrigin(
+extern int XSetTSOrigin(
     Display*		/* display */,
     GC			/* gc */,
     int			/* ts_x_origin */,
     int			/* ts_y_origin */
 );
 
-EXTERN int XSetTile(
+extern int XSetTile(
     Display*		/* display */,
     GC			/* gc */,
     Pixmap		/* tile */
 );
 
-EXTERN int XSetWindowBackground(
+extern int XSetWindowBackground(
     Display*		/* display */,
     Window		/* w */,
     unsigned long	/* background_pixel */
 );
 
-EXTERN int XSetWindowBackgroundPixmap(
+extern int XSetWindowBackgroundPixmap(
     Display*		/* display */,
     Window		/* w */,
     Pixmap		/* background_pixmap */
 );
 
-EXTERN int XSetWindowBorder(
+extern int XSetWindowBorder(
     Display*		/* display */,
     Window		/* w */,
     unsigned long	/* border_pixel */
 );
 
-EXTERN int XSetWindowBorderPixmap(
+extern int XSetWindowBorderPixmap(
     Display*		/* display */,
     Window		/* w */,
     Pixmap		/* border_pixmap */
 );
 
-EXTERN int XSetWindowBorderWidth(
+extern int XSetWindowBorderWidth(
     Display*		/* display */,
     Window		/* w */,
     unsigned int	/* width */
 );
 
-EXTERN int XSetWindowColormap(
+extern int XSetWindowColormap(
     Display*		/* display */,
     Window		/* w */,
     Colormap		/* colormap */
 );
 
-EXTERN int XStoreBuffer(
+extern int XStoreBuffer(
     Display*		/* display */,
     _Xconst char*	/* bytes */,
     int			/* nbytes */,
     int			/* buffer */
 );
 
-EXTERN int XStoreBytes(
+extern int XStoreBytes(
     Display*		/* display */,
     _Xconst char*	/* bytes */,
     int			/* nbytes */
 );
 
-EXTERN int XStoreColor(
+extern int XStoreColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     XColor*		/* color */
 );
 
-EXTERN int XStoreColors(
+extern int XStoreColors(
     Display*		/* display */,
     Colormap		/* colormap */,
     XColor*		/* color */,
     int			/* ncolors */
 );
 
-EXTERN int XStoreName(
+extern int XStoreName(
     Display*		/* display */,
     Window		/* w */,
     _Xconst char*	/* window_name */
 );
 
-EXTERN int XStoreNamedColor(
+extern int XStoreNamedColor(
     Display*		/* display */,
     Colormap		/* colormap */,
     _Xconst char*	/* color */,
@@ -3424,12 +3428,12 @@ EXTERN int XStoreNamedColor(
     int			/* flags */
 );
 
-EXTERN int XSync(
+extern int XSync(
     Display*		/* display */,
     Bool		/* discard */
 );
 
-EXTERN int XTextExtents(
+extern int XTextExtents(
     XFontStruct*	/* font_struct */,
     _Xconst char*	/* string */,
     int			/* nchars */,
@@ -3439,7 +3443,7 @@ EXTERN int XTextExtents(
     XCharStruct*	/* overall_return */
 );
 
-EXTERN int XTextExtents16(
+extern int XTextExtents16(
     XFontStruct*	/* font_struct */,
     _Xconst XChar2b*	/* string */,
     int			/* nchars */,
@@ -3449,19 +3453,19 @@ EXTERN int XTextExtents16(
     XCharStruct*	/* overall_return */
 );
 
-EXTERN int XTextWidth(
+extern int XTextWidth(
     XFontStruct*	/* font_struct */,
     _Xconst char*	/* string */,
     int			/* count */
 );
 
-EXTERN int XTextWidth16(
+extern int XTextWidth16(
     XFontStruct*	/* font_struct */,
     _Xconst XChar2b*	/* string */,
     int			/* count */
 );
 
-EXTERN Bool XTranslateCoordinates(
+extern Bool XTranslateCoordinates(
     Display*		/* display */,
     Window		/* src_w */,
     Window		/* dest_w */,
@@ -3472,64 +3476,64 @@ EXTERN Bool XTranslateCoordinates(
     Window*		/* child_return */
 );
 
-EXTERN int XUndefineCursor(
+extern int XUndefineCursor(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XUngrabButton(
+extern int XUngrabButton(
     Display*		/* display */,
     unsigned int	/* button */,
     unsigned int	/* modifiers */,
     Window		/* grab_window */
 );
 
-EXTERN int XUngrabKey(
+extern int XUngrabKey(
     Display*		/* display */,
     int			/* keycode */,
     unsigned int	/* modifiers */,
     Window		/* grab_window */
 );
 
-EXTERN int XUngrabKeyboard(
+extern int XUngrabKeyboard(
     Display*		/* display */,
     Time		/* time */
 );
 
-EXTERN int XUngrabPointer(
+extern int XUngrabPointer(
     Display*		/* display */,
     Time		/* time */
 );
 
-EXTERN int XUngrabServer(
+extern int XUngrabServer(
     Display*		/* display */
 );
 
-EXTERN int XUninstallColormap(
+extern int XUninstallColormap(
     Display*		/* display */,
     Colormap		/* colormap */
 );
 
-EXTERN int XUnloadFont(
+extern int XUnloadFont(
     Display*		/* display */,
     Font		/* font */
 );
 
-EXTERN int XUnmapSubwindows(
+extern int XUnmapSubwindows(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XUnmapWindow(
+extern int XUnmapWindow(
     Display*		/* display */,
     Window		/* w */
 );
 
-EXTERN int XVendorRelease(
+extern int XVendorRelease(
     Display*		/* display */
 );
 
-EXTERN int XWarpPointer(
+extern int XWarpPointer(
     Display*		/* display */,
     Window		/* src_w */,
     Window		/* dest_w */,
@@ -3541,22 +3545,22 @@ EXTERN int XWarpPointer(
     int			/* dest_y */
 );
 
-EXTERN int XWidthMMOfScreen(
+extern int XWidthMMOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XWidthOfScreen(
+extern int XWidthOfScreen(
     Screen*		/* screen */
 );
 
-EXTERN int XWindowEvent(
+extern int XWindowEvent(
     Display*		/* display */,
     Window		/* w */,
     long		/* event_mask */,
     XEvent*		/* event_return */
 );
 
-EXTERN int XWriteBitmapFile(
+extern int XWriteBitmapFile(
     Display*		/* display */,
     _Xconst char*	/* filename */,
     Pixmap		/* bitmap */,
@@ -3566,65 +3570,65 @@ EXTERN int XWriteBitmapFile(
     int			/* y_hot */
 );
 
-EXTERN Bool XSupportsLocale (void);
+extern Bool XSupportsLocale (void);
 
-EXTERN char *XSetLocaleModifiers(
+extern char *XSetLocaleModifiers(
     const char*		/* modifier_list */
 );
 
-EXTERN XOM XOpenOM(
+extern XOM XOpenOM(
     Display*			/* display */,
     struct _XrmHashBucketRec*	/* rdb */,
     _Xconst char*		/* res_name */,
     _Xconst char*		/* res_class */
 );
 
-EXTERN Status XCloseOM(
+extern Status XCloseOM(
     XOM			/* om */
 );
 
-EXTERN char *XSetOMValues(
+extern char *XSetOMValues(
     XOM			/* om */,
     ...
 ) _X_SENTINEL(0);
 
-EXTERN char *XGetOMValues(
+extern char *XGetOMValues(
     XOM			/* om */,
     ...
 ) _X_SENTINEL(0);
 
-EXTERN Display *XDisplayOfOM(
+extern Display *XDisplayOfOM(
     XOM			/* om */
 );
 
-EXTERN char *XLocaleOfOM(
+extern char *XLocaleOfOM(
     XOM			/* om */
 );
 
-EXTERN XOC XCreateOC(
+extern XOC XCreateOC(
     XOM			/* om */,
     ...
 ) _X_SENTINEL(0);
 
-EXTERN void XDestroyOC(
+extern void XDestroyOC(
     XOC			/* oc */
 );
 
-EXTERN XOM XOMOfOC(
+extern XOM XOMOfOC(
     XOC			/* oc */
 );
 
-EXTERN char *XSetOCValues(
+extern char *XSetOCValues(
     XOC			/* oc */,
     ...
 ) _X_SENTINEL(0);
 
-EXTERN char *XGetOCValues(
+extern char *XGetOCValues(
     XOC			/* oc */,
     ...
 ) _X_SENTINEL(0);
 
-EXTERN XFontSet XCreateFontSet(
+extern XFontSet XCreateFontSet(
     Display*		/* display */,
     _Xconst char*	/* base_font_name_list */,
     char***		/* missing_charset_list */,
@@ -3632,60 +3636,60 @@ EXTERN XFontSet XCreateFontSet(
     char**		/* def_string */
 );
 
-EXTERN void XFreeFontSet(
+extern void XFreeFontSet(
     Display*		/* display */,
     XFontSet		/* font_set */
 );
 
-EXTERN int XFontsOfFontSet(
+extern int XFontsOfFontSet(
     XFontSet		/* font_set */,
     XFontStruct***	/* font_struct_list */,
     char***		/* font_name_list */
 );
 
-EXTERN char *XBaseFontNameListOfFontSet(
+extern char *XBaseFontNameListOfFontSet(
     XFontSet		/* font_set */
 );
 
-EXTERN char *XLocaleOfFontSet(
+extern char *XLocaleOfFontSet(
     XFontSet		/* font_set */
 );
 
-EXTERN Bool XContextDependentDrawing(
+extern Bool XContextDependentDrawing(
     XFontSet		/* font_set */
 );
 
-EXTERN Bool XDirectionalDependentDrawing(
+extern Bool XDirectionalDependentDrawing(
     XFontSet		/* font_set */
 );
 
-EXTERN Bool XContextualDrawing(
+extern Bool XContextualDrawing(
     XFontSet		/* font_set */
 );
 
-EXTERN XFontSetExtents *XExtentsOfFontSet(
+extern XFontSetExtents *XExtentsOfFontSet(
     XFontSet		/* font_set */
 );
 
-EXTERN int XmbTextEscapement(
+extern int XmbTextEscapement(
     XFontSet		/* font_set */,
     _Xconst char*	/* text */,
     int			/* bytes_text */
 );
 
-EXTERN int XwcTextEscapement(
+extern int XwcTextEscapement(
     XFontSet		/* font_set */,
     _Xconst wchar_t*	/* text */,
     int			/* num_wchars */
 );
 
-EXTERN int Xutf8TextEscapement(
+extern int Xutf8TextEscapement(
     XFontSet		/* font_set */,
     _Xconst char*	/* text */,
     int			/* bytes_text */
 );
 
-EXTERN int XmbTextExtents(
+extern int XmbTextExtents(
     XFontSet		/* font_set */,
     _Xconst char*	/* text */,
     int			/* bytes_text */,
@@ -3693,7 +3697,7 @@ EXTERN int XmbTextExtents(
     XRectangle*		/* overall_logical_return */
 );
 
-EXTERN int XwcTextExtents(
+extern int XwcTextExtents(
     XFontSet		/* font_set */,
     _Xconst wchar_t*	/* text */,
     int			/* num_wchars */,
@@ -3701,7 +3705,7 @@ EXTERN int XwcTextExtents(
     XRectangle*		/* overall_logical_return */
 );
 
-EXTERN int Xutf8TextExtents(
+extern int Xutf8TextExtents(
     XFontSet		/* font_set */,
     _Xconst char*	/* text */,
     int			/* bytes_text */,
@@ -3709,7 +3713,7 @@ EXTERN int Xutf8TextExtents(
     XRectangle*		/* overall_logical_return */
 );
 
-EXTERN Status XmbTextPerCharExtents(
+extern Status XmbTextPerCharExtents(
     XFontSet		/* font_set */,
     _Xconst char*	/* text */,
     int			/* bytes_text */,
@@ -3721,7 +3725,7 @@ EXTERN Status XmbTextPerCharExtents(
     XRectangle*		/* overall_logical_return */
 );
 
-EXTERN Status XwcTextPerCharExtents(
+extern Status XwcTextPerCharExtents(
     XFontSet		/* font_set */,
     _Xconst wchar_t*	/* text */,
     int			/* num_wchars */,
@@ -3733,7 +3737,7 @@ EXTERN Status XwcTextPerCharExtents(
     XRectangle*		/* overall_logical_return */
 );
 
-EXTERN Status Xutf8TextPerCharExtents(
+extern Status Xutf8TextPerCharExtents(
     XFontSet		/* font_set */,
     _Xconst char*	/* text */,
     int			/* bytes_text */,
@@ -3745,7 +3749,7 @@ EXTERN Status Xutf8TextPerCharExtents(
     XRectangle*		/* overall_logical_return */
 );
 
-EXTERN void XmbDrawText(
+extern void XmbDrawText(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -3755,7 +3759,7 @@ EXTERN void XmbDrawText(
     int			/* nitems */
 );
 
-EXTERN void XwcDrawText(
+extern void XwcDrawText(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -3765,7 +3769,7 @@ EXTERN void XwcDrawText(
     int			/* nitems */
 );
 
-EXTERN void Xutf8DrawText(
+extern void Xutf8DrawText(
     Display*		/* display */,
     Drawable		/* d */,
     GC			/* gc */,
@@ -3775,7 +3779,7 @@ EXTERN void Xutf8DrawText(
     int			/* nitems */
 );
 
-EXTERN void XmbDrawString(
+extern void XmbDrawString(
     Display*		/* display */,
     Drawable		/* d */,
     XFontSet		/* font_set */,
@@ -3786,7 +3790,7 @@ EXTERN void XmbDrawString(
     int			/* bytes_text */
 );
 
-EXTERN void XwcDrawString(
+extern void XwcDrawString(
     Display*		/* display */,
     Drawable		/* d */,
     XFontSet		/* font_set */,
@@ -3797,7 +3801,7 @@ EXTERN void XwcDrawString(
     int			/* num_wchars */
 );
 
-EXTERN void Xutf8DrawString(
+extern void Xutf8DrawString(
     Display*		/* display */,
     Drawable		/* d */,
     XFontSet		/* font_set */,
@@ -3808,7 +3812,7 @@ EXTERN void Xutf8DrawString(
     int			/* bytes_text */
 );
 
-EXTERN void XmbDrawImageString(
+extern void XmbDrawImageString(
     Display*		/* display */,
     Drawable		/* d */,
     XFontSet		/* font_set */,
@@ -3819,7 +3823,7 @@ EXTERN void XmbDrawImageString(
     int			/* bytes_text */
 );
 
-EXTERN void XwcDrawImageString(
+extern void XwcDrawImageString(
     Display*		/* display */,
     Drawable		/* d */,
     XFontSet		/* font_set */,
@@ -3830,7 +3834,7 @@ EXTERN void XwcDrawImageString(
     int			/* num_wchars */
 );
 
-EXTERN void Xutf8DrawImageString(
+extern void Xutf8DrawImageString(
     Display*		/* display */,
     Drawable		/* d */,
     XFontSet		/* font_set */,
@@ -3841,79 +3845,79 @@ EXTERN void Xutf8DrawImageString(
     int			/* bytes_text */
 );
 
-EXTERN XIM XOpenIM(
+extern XIM XOpenIM(
     Display*			/* dpy */,
     struct _XrmHashBucketRec*	/* rdb */,
     char*			/* res_name */,
     char*			/* res_class */
 );
 
-EXTERN Status XCloseIM(
+extern Status XCloseIM(
     XIM /* im */
 );
 
-EXTERN char *XGetIMValues(
+extern char *XGetIMValues(
     XIM /* im */, ...
 ) _X_SENTINEL(0);
 
-EXTERN char *XSetIMValues(
+extern char *XSetIMValues(
     XIM /* im */, ...
 ) _X_SENTINEL(0);
 
-EXTERN Display *XDisplayOfIM(
+extern Display *XDisplayOfIM(
     XIM /* im */
 );
 
-EXTERN char *XLocaleOfIM(
+extern char *XLocaleOfIM(
     XIM /* im*/
 );
 
-EXTERN XIC XCreateIC(
+extern XIC XCreateIC(
     XIM /* im */, ...
 ) _X_SENTINEL(0);
 
-EXTERN void XDestroyIC(
+extern void XDestroyIC(
     XIC /* ic */
 );
 
-EXTERN void XSetICFocus(
+extern void XSetICFocus(
     XIC /* ic */
 );
 
-EXTERN void XUnsetICFocus(
+extern void XUnsetICFocus(
     XIC /* ic */
 );
 
-EXTERN wchar_t *XwcResetIC(
+extern wchar_t *XwcResetIC(
     XIC /* ic */
 );
 
-EXTERN char *XmbResetIC(
+extern char *XmbResetIC(
     XIC /* ic */
 );
 
-EXTERN char *Xutf8ResetIC(
+extern char *Xutf8ResetIC(
     XIC /* ic */
 );
 
-EXTERN char *XSetICValues(
+extern char *XSetICValues(
     XIC /* ic */, ...
 ) _X_SENTINEL(0);
 
-EXTERN char *XGetICValues(
+extern char *XGetICValues(
     XIC /* ic */, ...
 ) _X_SENTINEL(0);
 
-EXTERN XIM XIMOfIC(
+extern XIM XIMOfIC(
     XIC /* ic */
 );
 
-EXTERN Bool XFilterEvent(
+extern Bool XFilterEvent(
     XEvent*	/* event */,
     Window	/* window */
 );
 
-EXTERN int XmbLookupString(
+extern int XmbLookupString(
     XIC			/* ic */,
     XKeyPressedEvent*	/* event */,
     char*		/* buffer_return */,
@@ -3922,7 +3926,7 @@ EXTERN int XmbLookupString(
     Status*		/* status_return */
 );
 
-EXTERN int XwcLookupString(
+extern int XwcLookupString(
     XIC			/* ic */,
     XKeyPressedEvent*	/* event */,
     wchar_t*		/* buffer_return */,
@@ -3931,7 +3935,7 @@ EXTERN int XwcLookupString(
     Status*		/* status_return */
 );
 
-EXTERN int Xutf8LookupString(
+extern int Xutf8LookupString(
     XIC			/* ic */,
     XKeyPressedEvent*	/* event */,
     char*		/* buffer_return */,
@@ -3940,13 +3944,13 @@ EXTERN int Xutf8LookupString(
     Status*		/* status_return */
 );
 
-EXTERN XVaNestedList XVaCreateNestedList(
+extern XVaNestedList XVaCreateNestedList(
     int /*unused*/, ...
 ) _X_SENTINEL(0);
 
 /* internal connections for IMs */
 
-EXTERN Bool XRegisterIMInstantiateCallback(
+extern Bool XRegisterIMInstantiateCallback(
     Display*			/* dpy */,
     struct _XrmHashBucketRec*	/* rdb */,
     char*			/* res_name */,
@@ -3955,7 +3959,7 @@ EXTERN Bool XRegisterIMInstantiateCallback(
     XPointer			/* client_data */
 );
 
-EXTERN Bool XUnregisterIMInstantiateCallback(
+extern Bool XUnregisterIMInstantiateCallback(
     Display*			/* dpy */,
     struct _XrmHashBucketRec*	/* rdb */,
     char*			/* res_name */,
@@ -3973,58 +3977,56 @@ typedef void (*XConnectionWatchProc)(
 );
 
 
-EXTERN Status XInternalConnectionNumbers(
+extern Status XInternalConnectionNumbers(
     Display*			/* dpy */,
     int**			/* fd_return */,
     int*			/* count_return */
 );
 
-EXTERN void XProcessInternalConnection(
+extern void XProcessInternalConnection(
     Display*			/* dpy */,
     int				/* fd */
 );
 
-EXTERN Status XAddConnectionWatch(
+extern Status XAddConnectionWatch(
     Display*			/* dpy */,
     XConnectionWatchProc	/* callback */,
     XPointer			/* client_data */
 );
 
-EXTERN void XRemoveConnectionWatch(
+extern void XRemoveConnectionWatch(
     Display*			/* dpy */,
     XConnectionWatchProc	/* callback */,
     XPointer			/* client_data */
 );
 
-EXTERN void XSetAuthorization(
+extern void XSetAuthorization(
     char *			/* name */,
     int				/* namelen */,
     char *			/* data */,
     int				/* datalen */
 );
 
-EXTERN int _Xmbtowc(
+extern int _Xmbtowc(
     wchar_t *			/* wstr */,
     char *			/* str */,
     int				/* len */
 );
 
-EXTERN int _Xwctomb(
+extern int _Xwctomb(
     char *			/* str */,
     wchar_t			/* wc */
 );
 
-EXTERN Bool XGetEventData(
+extern Bool XGetEventData(
     Display*			/* dpy */,
     XGenericEventCookie*	/* cookie*/
 );
 
-EXTERN void XFreeEventData(
+extern void XFreeEventData(
     Display*			/* dpy */,
     XGenericEventCookie*	/* cookie*/
 );
-
-#include "tkIntXlibDecls.h"  /* IWYU pragma: export */
 
 #ifdef __clang__
 #pragma clang diagnostic pop

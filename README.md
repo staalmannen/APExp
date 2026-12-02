@@ -81,6 +81,7 @@ Install paths have been modified so that libraries and binaries are installed in
 - wchar.h/wctype.h provided by the thin "libwtf" [12]
 - readline headers provided by GNU readline
 - curses.h, term.h, panel.h provided by PDCursesMod
+- x11 : for the new shim library
 
 ***Libraries***
 
@@ -92,6 +93,9 @@ Install paths have been modified so that libraries and binaries are installed in
 - migrated from APE stdio to musl stdio (with some major porting, using pthreads)
 - fchown/fchmod stubs introduced
 - minimal (shim and stub) functions for common gnulib functions included
+
+**other libs**
+- X11: new shim over /dev/draw and /dev/kbd
 
 **3rd party**
 - libressl (version 4.3.2)
@@ -153,6 +157,7 @@ Install paths have been modified so that libraries and binaries are installed in
 - sqlite (version 3.53.4)
 - Tcl (tclsh) & Tk (wish) (version 9.0.3)
 	Tcl/Tk extensions itcl (4.2.3)
+- javascript/typescript (quickts, git: 2026-11-24)
 
 
 
