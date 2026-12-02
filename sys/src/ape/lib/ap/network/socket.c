@@ -145,13 +145,48 @@ _sock_data(int cfd, char *net, int domain, int stype, int protocol, Rock **rp)
 	return fd;
 }
 
+/*
+ * SOCK_NONBLOCK and SOCK_CLOEXEC ride in the type argument (Linux).
+ * They are taken off before the type is examined or recorded -- so
+ * getsockopt(SO_TYPE) still answers SOCK_STREAM -- and applied to the
+ * new descriptor exactly as the equivalent fcntl calls would be, which
+ * is what read() and connect() consult. See <sys/socket.h> for what it
+ * cost while they were defined as 0.
+ */
+int
+_sock_typeflags(int fd, int flags)
+{
+	int fl;
+
+	if(fd < 0)
+		return fd;
+	if(flags & SOCK_NONBLOCK){
+		fl = fcntl(fd, F_GETFL, 0);
+		if(fl < 0 || fcntl(fd, F_SETFL, fl|O_NONBLOCK) < 0)
+			goto bad;
+	}
+	if(flags & SOCK_CLOEXEC)
+		if(fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+			goto bad;
+	return fd;
+bad:
+	close(fd);
+	return -1;
+}
+
+/* Version marker for socknonblock-test.c; see the Testing notes. */
+int _socknbmark;
+
 int
 socket(int domain, int stype, int protocol)
 {
 	Rock *r;
-	int cfd, fd, n;
+	int cfd, fd, n, tflags;
 	int pfd[2];
 	char *net;
+
+	tflags = stype & (SOCK_NONBLOCK|SOCK_CLOEXEC);
+	stype &= ~(SOCK_NONBLOCK|SOCK_CLOEXEC);
 
 	switch(domain){
 	case PF_INET:
@@ -176,7 +211,7 @@ socket(int domain, int stype, int protocol)
 		}
 		if(cfd < 0)
 			return -1;
-		return _sock_data(cfd, net, domain, stype, protocol, 0);
+		return _sock_typeflags(_sock_data(cfd, net, domain, stype, protocol, 0), tflags);
 	case PF_UNIX:
 		if(pipe(pfd) < 0)
 			return -1;
@@ -191,7 +226,7 @@ socket(int domain, int stype, int protocol)
 		r->stype = stype;
 		r->protocol = protocol;
 		r->other = pfd[1];
-		return pfd[0];
+		return _sock_typeflags(pfd[0], tflags);
 	default:
 		errno = EPROTONOSUPPORT;
 		return -1;
