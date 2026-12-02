@@ -16,6 +16,9 @@ OFILES=\
 	ParseCmd.$O\
 	Context.$O\
 	reallocarray.$O\
+	StrKeysym.$O\
+	KeysymStr.$O\
+	ConvCase.$O\
 	xs_clip.$O\
 	draw.$O\
 	event.$O\
