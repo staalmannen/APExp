@@ -4317,6 +4317,55 @@ the invariants in section 1 are the test's and not the library's.
 library's ENOSYS is a legitimate output of the new one under `strict`,
 so a stale libap would look exactly like a working `strict` run.
 
+
+## network/: SOCK_NONBLOCK was `0`, and every https:// curl hung at the end
+
+**Symptom.** `curl -sSI --max-time 15 https://registry.npmjs.org/left-pad`
+printed the whole response and never returned; `--max-time` did not
+fire. It also hung every qpm `info` on qjs, since `std.urlGet` waits for
+curl to exit. Plain `http://` returned (`301`, exit 0).
+
+**The stack said where.** `acid` on curl: `ossl_shutdown` -> `SSL_read`
+-> `recv` -> `read` -> `_readbuf` -> `_RENDEZVOUS` -- curl 8.21's
+graceful TLS shutdown, reading for the server's `close_notify` with a
+2-second `poll()` budget (`DEFAULT_SHUTDOWN_TIMEOUT_MS`), blocked inside
+a read that should have answered EAGAIN. The second curl process in `ps`
+was `_copyproc`, forked when curl first polled the socket.
+
+**Two readings refuted on the way, by opening the code.** `_isregular`
+clearing `noblock` -- no: `_dirtostat` calls a devip (`I`) file a
+character device. `_readbuf` checking `b->n` unlocked and `putnext -
+getnext` locked -- no: both move together under the lock. So `noblock`
+really was 0, and `O_NONBLOCK` had never been set.
+
+**The cause.** `<sys/socket.h>` said `#define SOCK_NONBLOCK 0` (and
+`SOCK_CLOEXEC 0`), "no-ops on Plan9". A DEFINED `SOCK_NONBLOCK` is a
+claim of support: `cf-socket.c` asks `socket(type|SOCK_NONBLOCK)` and,
+under `#ifndef SOCK_NONBLOCK`, is the only place that would otherwise
+call `curlx_nonblock` -> `fcntl(F_SETFL, O_NONBLOCK)`. ORing in 0 asked
+for nothing, so **every curl socket on APExp was blocking**; transfers
+worked because data arrives, and only a read with nothing coming -- the
+shutdown -- showed it. The stub-that-claims-a-capability family: absent,
+curl would have used `fcntl` and worked.
+
+**Fix.** Linux's values (`0x800`, `0x80000`), and `socket()` and
+`socketpair()` strip them from the type before it is examined or
+recorded (`SO_TYPE` still answers `SOCK_STREAM`) and apply them through
+`fcntl`, via `_sock_typeflags`. A sweep of APE headers for other
+`#define <FLAG> 0` found none of this shape: the rest (`O_DIRECT`,
+`O_NOATIME`, `O_BINARY`, `O_NOFOLLOW` without symlinks) are hints whose
+no-op is a correct implementation.
+
+**Instrument.** `sys/lib/tests/socknonblock-test.c`: the flags, a plain
+socket as the control (a library setting O_NONBLOCK everywhere passes
+section 3), `SO_TYPE`, and LAST under `SIGALRM` the behaviour that hung
+-- `read` on an empty `SOCK_NONBLOCK` socketpair must be -1/EAGAIN.
+`socketpair` because a VM has no loopback by default. 0 failures under
+`gcc -DHOSTCHECK`; `_socknbmark` makes it fail to link against a libap
+without the fix. **Rebuild order matters**: the header is not a
+dependency of anything, so curl's objects keep the old 0 until they are
+recompiled -- libap, then `lib/curl` and `cmd/curl` with `mk clean`.
+=======
 ## A thread does not share the creator's stack
 
 **Found through lz4, and the diagnosis it replaced was mine.**
@@ -4501,3 +4550,4 @@ damage reaches the index.
 `sha1sum` plus `od -An -tx1` is a transcribable amount — reconstructed
 on the host, the hash makes the transcription self-checking, and the
 host's own `xz` then answers the question outright.
+
