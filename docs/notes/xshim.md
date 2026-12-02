@@ -267,3 +267,13 @@ moves any failing test name is a regression even if the total is unchanged.
 - Built from the synced branch with the window tree and the clip-handle table
   (per the user).  That run therefore also gates the window tree and the clip
   handles, which are not separately recorded.
+
+## Gate: interned atoms and the standard headers (`tmp/tk-runall-xshim5.out` on `main`)
+
+- Run 10:18 on 2026-12-02: Total 10027, Passed 8926, Skipped 924, Failed 177.
+  The 177 failing names are identical to the baseline.
+- Not byte-identical to xshim4, only the same size.  Besides the timestamps,
+  eight error messages inside already-failing tests name window ids one higher
+  (`0x5752` -> `0x5753`, ..., `0x5b1b` -> `0x5b1c`): one extra resource id is
+  allocated early in the run.  Consistent with Tk now getting real atom names
+  back from XGetAtomName.  No test result changed; not investigated further.
