@@ -255,25 +255,10 @@ Tk_PrintObjCmd(void *clientData, Tcl_Interp *interp,
 /* ------------------------------------------------------------------ */
 
 /*
- * NULL MEANS "NO SUCH ATOM", AND AN EMPTY STRING DOES NOT. This used to
- * return a ckalloc'd "", the XLoadFont mistake again: Tk_GetAtomName
- * (generic/tkAtom.c) turns a NULL into the sentinel "?bad atom?", which
- * is what "winfo atomname 44215" tests for and reports as `no atom
- * exists with id "44215"`. An empty name made every id look valid
- * (winfo-2.5).
- *
- * There is nothing to look up. Atoms here are Tk's own -- xlib/xutil.c
- * XInternAtom is a counter -- and generic Tk caches every one it
- * interns in dispPtr->atomTable, so this is only ever reached for an id
- * Tk has never seen. win/stubs.c and macosx/tkMacOSXXStubs.c, the other
- * two ports with no server, both return NULL unconditionally.
+ * XGetAtomName is libxshim's (xs_atom.c), which interns atoms by name.  It
+ * keeps the rule this stub existed for: an id that was never interned gives
+ * NULL, which Tk_GetAtomName turns into "?bad atom?" (winfo-2.5).
  */
-char *
-XGetAtomName(Display *display, Atom atom)
-{
-    (void)display; (void)atom;
-    return NULL;
-}
 
 /* ------------------------------------------------------------------ */
 /* SVG stub (linked optionally)                                       */
