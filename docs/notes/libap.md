@@ -4551,3 +4551,12 @@ damage reaches the index.
 on the host, the hash makes the transcription self-checking, and the
 host's own `xz` then answers the question outright.
 
+
+**Confirmed on the VM.** `socknonblock-test` 0 failures, then -- once
+`lib/curl` and `cmd/curl` were rebuilt from clean --
+`curl -sSI --max-time 15 https://registry.npmjs.org/left-pad` prints the
+headers and returns `exit=0`. *The first attempt still hung, with a
+relinked curl*, because only libap had been rebuilt: curl decides at
+COMPILE time whether to call `fcntl`, so a relink against the fixed
+library could not reach it. Anything else linking `libcurl.a` -- php's
+`ext/curl` -- needs its curl objects rebuilt and itself relinked too.
