@@ -2763,12 +2763,33 @@ silent:
   rules out a download that fetched an error page and rules out a
   wrong-format mixup. **hget is cleared for small binaries too**, the
   246-byte lz4 sample from the same server decoding perfectly.
-  *The two remaining readings are a genuinely bad sample and a decode
-  path only that stream reaches*, and the host cannot settle it: the
-  build host's proxy refuses `testaroo.com`. **`xz -lvv` is the next
-  command** -- it reads only the footer and index, so success says the
-  tail is intact and names the check type, the block count and the
-  declared sizes. The historical statement follows:
+  ***AND THE SAMPLE IS EXONERATED BY ITS OWN CHECKSUMS: THE FAULT IS
+  OURS.*** `xz -lvv` on it answers `Compressed data is corrupt` too --
+  and **`xz --list` does not read the compressed payload at all**,
+  measured on the host rather than assumed: a file with one flipped
+  PAYLOAD bit lists perfectly and exits 0 while `xz -t` on the same
+  file reports corrupt. So a bad payload cannot produce that message
+  from `-l`.
+  **And the container is provably intact, by hand from 380 bytes of
+  `od`**: the stream header, block header, index and stream footer
+  each verify against their own stored CRC32 (`46b4d6e6`, `a3e52f74`,
+  `57088405`, `fb67c4b1`, four for four), the two copies of the stream
+  flags agree, and **the index's own arithmetic lands on the file
+  size to the byte** -- 1 block, unpadded 343, uncompressed 472, so
+  `12 + 344 + 12 + 12 = 380`. An ordinary CRC64 / LZMA2 / 8 MiB-dict
+  stream, not truncated, not another format. *Four independent
+  checksums and a size identity are what turn "the download may be
+  bad" from a hypothesis into a refuted one.*
+  ***AND THE REASON NOBODY SAW IT IS THAT NOTHING HERE HAD EVER RUN
+  `xz -l`***: every section compresses, decompresses and compares
+  BYTES, so a whole subcommand was unmeasured and `unxz` working said
+  nothing about it. **Section 5b runs it on the streams sections 1
+  and 2 just made, and COUNTS** -- a stream this tree's own `xz`
+  wrote and its own `unxz` read back byte-identically must be
+  listable, which is a rule and not a question. *It is also the
+  discriminator*: if those fail too, the listing path is broken for
+  everything and the reproducer needs no download. The historical
+  statement follows:
   `unxz xz_sample_file_1MB.xz` says `Compressed data is corrupt` and
   `unlz4 sample.txt.lz4` says `Error 26 : LZ4F frame decoding could
   not complete: invalid frame`, `Decompressed : 0 MiB`. **Both files
