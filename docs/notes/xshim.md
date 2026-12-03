@@ -686,9 +686,19 @@ first when Xaw is there and Xt's otherwise.
   `install` removes it, and it is pulled with `Shell.$O` while libXt is
   scanned. *This tree's own rule about renamed sources, one directory
   over.* `lib/xt/mkfile` now runs `ar d $LIB Vendor.$O` before every archive
-  update. **Unconfirmed**: `ar t libXt.a` before the fix would have said
-  so. If the error survives a rebuild with no Vendor member in libXt.a,
-  the ordering reading above is refuted.
+  update. ***CONFIRMED on 9front***: removing `libXt.a` before
+  `mk install` in `lib/xt` was enough, and xawdemo then linked and ran.
+  So the ordering reading stands: the appended `libXtvendor.a` is searched
+  after Xaw.
+- **xawdemo runs on 9front**: the Form layout, the XLFD fonts resolved to
+  native ones, Count's callback, the radio pair and typing into the
+  AsciiText all work. **Two visible gaps, recorded and not yet chased**:
+  (1) no widget borders, which is the deliberate border-width-0 rule in
+  `window.c` and not a bug; (2) the `small` toggle, created with
+  `XtNstate True`, drew NOTHING on the first expose (neither the inverted
+  box nor its label) and appeared highlighted only later. Unattributed:
+  whether a click on it or the next redisplay brought it back was not
+  recorded.
 
 ### LLP64
 
