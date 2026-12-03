@@ -8,12 +8,15 @@
 
 /*
  * The parts of Xlib that have nothing to act on in one process with no
- * server: errors, synchronisation, internal connections, grabs, cursors,
+ * server: errors, synchronisation, internal connections, grabs,
  * locales and font sets.  Each answers what a server with nothing else
  * connected would answer, and none answers failure for a request that,
  * here, has nothing to do.  Only the standard headers are included, so the
  * names never meet libdraw's.
  */
+
+/* a pointer grab's cursor shows until the grab ends (xs_cursor.c) */
+extern void	xs_cursor_grab(XID c);
 
 static XErrorHandler	errorhandler;
 
@@ -64,7 +67,8 @@ XGrabPointer(Display *dpy, Window w, Bool owner, unsigned int mask, int pmode,
 	int kmode, Window confine, Cursor cursor, Time time)
 {
 	UNUSED(dpy); UNUSED(w); UNUSED(owner); UNUSED(mask); UNUSED(pmode);
-	UNUSED(kmode); UNUSED(confine); UNUSED(cursor); UNUSED(time);
+	UNUSED(kmode); UNUSED(confine); UNUSED(time);
+	xs_cursor_grab(cursor);
 	return GrabSuccess;
 }
 
@@ -73,6 +77,7 @@ XUngrabPointer(Display *dpy, Time time)
 {
 	UNUSED(dpy);
 	UNUSED(time);
+	xs_cursor_grab(None);
 	return 1;
 }
 
@@ -126,89 +131,7 @@ XUngrabKey(Display *dpy, int keycode, unsigned int modifiers, Window w)
 	return 1;
 }
 
-/*
- * Cursors are named and kept, not drawn: rio owns the cursor.  The id keeps
- * the shape, so a later change can map it to a libdraw Cursor.
- */
-#define XS_CURSOR	0x30000000UL
-
-Cursor
-XCreateFontCursor(Display *dpy, unsigned int shape)
-{
-	UNUSED(dpy);
-	return XS_CURSOR | shape;
-}
-
-/*
- * Cursors from glyphs and from pixmaps get ids of the same kind as font
- * cursors, numbered in the order they are made; like those they do not change
- * the pointer yet, so defining one on a window is accepted and does nothing,
- * as is recolouring one.
- */
-static unsigned long	ncursors = 0x10000;	/* above any font cursor shape */
-
-Cursor
-XCreateGlyphCursor(Display *dpy, Font sf, Font mf, unsigned int sc,
-	unsigned int mc, XColor _Xconst *fg, XColor _Xconst *bg)
-{
-	UNUSED(dpy);
-	UNUSED(sf);
-	UNUSED(mf);
-	UNUSED(sc);
-	UNUSED(mc);
-	UNUSED(fg);
-	UNUSED(bg);
-	return XS_CURSOR | ncursors++;
-}
-
-Cursor
-XCreatePixmapCursor(Display *dpy, Pixmap src, Pixmap mask, XColor *fg,
-	XColor *bg, unsigned int x, unsigned int y)
-{
-	UNUSED(dpy);
-	UNUSED(src);
-	UNUSED(mask);
-	UNUSED(fg);
-	UNUSED(bg);
-	UNUSED(x);
-	UNUSED(y);
-	return XS_CURSOR | ncursors++;
-}
-
-int
-XRecolorCursor(Display *dpy, Cursor c, XColor *fg, XColor *bg)
-{
-	UNUSED(dpy);
-	UNUSED(c);
-	UNUSED(fg);
-	UNUSED(bg);
-	return 1;
-}
-
-int
-XDefineCursor(Display *dpy, Window w, Cursor c)
-{
-	UNUSED(dpy);
-	UNUSED(w);
-	UNUSED(c);
-	return 1;
-}
-
-int
-XUndefineCursor(Display *dpy, Window w)
-{
-	UNUSED(dpy);
-	UNUSED(w);
-	return 1;
-}
-
-int
-XFreeCursor(Display *dpy, Cursor c)
-{
-	UNUSED(dpy);
-	UNUSED(c);
-	return 1;
-}
+/* cursors are in xs_cursor.c */
 
 /* the locale is UTF-8, Plan 9's, for every multibyte call here */
 Bool

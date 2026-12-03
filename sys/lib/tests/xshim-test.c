@@ -194,6 +194,96 @@ main(void)
 		check(ks == XK_A && len == 1 && buf[0] == 'A', "keycode 'a' with Shift is A");
 	}
 
+	/*
+	 * Borders and the server's half of an exposure.  A window's x,y is its
+	 * border's corner, so the inside starts bw further in; mapping it
+	 * queues an Expose for the whole inside; destroying a mapped child
+	 * exposes the part of the parent it covered.  Every event made here is
+	 * drained, so the start-of-input check below still holds.
+	 */
+	{
+		Window b, root;
+		int gx, gy, tx, ty;
+		unsigned int gw, gh, bw, dep;
+		XWindowAttributes wa;
+		XWindowChanges wc;
+		XEvent e;
+		int n, sawb, sawparent;
+
+		b = XCreateSimpleWindow(dpy, w, 10, 20, 30, 15, 3, 0x000000, 0xFFFFFF);
+		check(b != None, "B1: a window with a 3-pixel border is created");
+		check(XGetGeometry(dpy, b, &root, &gx, &gy, &gw, &gh, &bw, &dep)
+			&& gx == 10 && gy == 20 && gw == 30 && gh == 15 && bw == 3,
+			"B2: XGetGeometry reports the border width, and x,y as given");
+		check(XGetWindowAttributes(dpy, b, &wa) && wa.border_width == 3,
+			"B3: XGetWindowAttributes reports it too");
+		check(XTranslateCoordinates(dpy, b, w, 0, 0, &tx, &ty, &root)
+			&& tx == 13 && ty == 23,
+			"B4: the inside's origin is x+bw, y+bw in the parent");
+		XSelectInput(dpy, b, ExposureMask);
+		XMapWindow(dpy, b);
+		n = 0;
+		sawb = 0;
+		while(XEventsQueued(dpy, QueuedAlready) > 0){
+			XNextEvent(dpy, &e);
+			if(e.type == Expose && e.xexpose.window == b
+			&& e.xexpose.x == 0 && e.xexpose.y == 0
+			&& e.xexpose.width == 30 && e.xexpose.height == 15)
+				sawb = 1;
+			n++;
+		}
+		check(sawb, "B5: mapping it queues an Expose for its whole inside");
+		wc.border_width = 1;
+		check(XConfigureWindow(dpy, b, CWBorderWidth, &wc)
+			&& XGetGeometry(dpy, b, &root, &gx, &gy, &gw, &gh, &bw, &dep)
+			&& bw == 1, "B6: XConfigureWindow changes the border width");
+		check(XSetWindowBorder(dpy, b, 0xFF0000), "B7: XSetWindowBorder succeeds");
+		while(XEventsQueued(dpy, QueuedAlready) > 0)
+			XNextEvent(dpy, &e);
+		XDestroyWindow(dpy, b);
+		sawparent = 0;
+		while(XEventsQueued(dpy, QueuedAlready) > 0){
+			XNextEvent(dpy, &e);
+			if(e.type == Expose && e.xexpose.window == w
+			&& e.xexpose.x == 10 && e.xexpose.y == 20
+			&& e.xexpose.width == 32 && e.xexpose.height == 17)
+				sawparent = 1;
+		}
+		check(sawparent, "B8: destroying it exposes what it covered of the parent, border included");
+	}
+
+	/*
+	 * Cursors: a font cursor's id names its shape, so asking twice gives
+	 * the same cursor; defining one on a window and undefining it succeed;
+	 * a pixmap cursor is made from depth-1 pixmaps and refused without one.
+	 */
+	{
+		Cursor c1, c2, pc;
+		Pixmap src, msk;
+		XColor fg, bg;
+		static char bits[] = { 0xFF, 0x81, 0x81, 0xFF };
+
+		c1 = XCreateFontCursor(dpy, 152);	/* XC_xterm */
+		c2 = XCreateFontCursor(dpy, 152);
+		check(c1 != None && c1 == c2, "C1: XCreateFontCursor gives one id per shape");
+		check(XCreateFontCursor(dpy, 68) != c1, "C2: another shape is another cursor");
+		check(XDefineCursor(dpy, w, c1) && XUndefineCursor(dpy, w),
+			"C3: XDefineCursor and XUndefineCursor succeed");
+		src = XCreateBitmapFromData(dpy, w, bits, 8, 4);
+		msk = XCreateBitmapFromData(dpy, w, bits, 8, 4);
+		memset(&fg, 0, sizeof fg);
+		memset(&bg, 0, sizeof bg);
+		bg.red = bg.green = bg.blue = 0xFFFF;
+		pc = XCreatePixmapCursor(dpy, src, msk, &fg, &bg, 0, 0);
+		check(pc != None && pc != c1, "C4: XCreatePixmapCursor makes a new cursor");
+		check(XRecolorCursor(dpy, pc, &bg, &fg), "C5: XRecolorCursor succeeds");
+		check(XCreatePixmapCursor(dpy, 99L, None, &fg, &bg, 0, 0) == None,
+			"C6: a pixmap cursor needs a real pixmap");
+		XFreeCursor(dpy, pc);
+		XFreePixmap(dpy, src);
+		XFreePixmap(dpy, msk);
+	}
+
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");
 
 	/* nothing has been typed or moved yet, so nothing should be queued;

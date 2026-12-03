@@ -75,43 +75,170 @@ xs_colour(unsigned long pixel)
 	return allocimage(xs_dpy, Rect(0, 0, 1, 1), RGBA32, 1, (pixel << 8) | 0xFF);
 }
 
-/* fill part of a window with its background */
-void
-xs_cleararea(xs_win *w, int x, int y, unsigned int width, unsigned int height)
+/*
+ * The background a window shows: its own, or for ParentRelative the first
+ * ancestor's that is not, which is tiled from that ancestor's origin.  nil
+ * for None, which X never paints.
+ */
+static xs_win*
+bgowner(xs_win *w)
 {
-	Point org;
-	Image *dst;
-	Rectangle clip;
-	Image *c;
+	while(w != nil && w->bgmode == XS_BGPARENT)
+		w = w->parent;
+	if(w == nil || w->bgmode == XS_BGNONE)
+		return nil;
+	return w;
+}
 
-	Image *pm;
-	Rectangle r;
+/* paint r (absolute, already clipped) of dst with a pixel, or a pixmap tiled
+ * from the absolute point org */
+static void
+paint(Image *dst, Rectangle r, unsigned long pixel, Pixmap pix, Point org)
+{
+	Image *pm, *c;
 
-	if((dst = xs_target(w->id, &org, &clip)) == nil)
+	if(Dx(r) <= 0 || Dy(r) <= 0)
 		return;
-	r = Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height);
-	/* a background pixmap is tiled from the window's origin, as X tiles it */
-	if(w->bgpix != None && (pm = xs_pixmap_image(w->bgpix)) != nil){
+	if(pix != None && (pm = xs_pixmap_image(pix)) != nil){
 		replclipr(pm, 1, pm->r);
-		xs_clipbegin(dst, clip);
-		draw(dst, r, pm, nil, Pt(pm->r.min.x + x, pm->r.min.y + y));
+		xs_clipbegin(dst, r);
+		draw(dst, r, pm, nil, addpt(pm->r.min, subpt(r.min, org)));
 		xs_clipend(dst);
 		replclipr(pm, 0, pm->r);
 		return;
 	}
-	c = xs_ink(dst, w->bg);
+	c = xs_ink(dst, pixel);
 	if(c == nil)
 		return;
-	xs_clipbegin(dst, clip);
+	xs_clipbegin(dst, r);
 	draw(dst, r, c, nil, ZP);
 	xs_clipend(dst);
 	freeimage(c);
+}
+
+/* the background over r, a rectangle in absolute coordinates; clipped to what
+ * of w can be seen */
+static void
+paintbg(xs_win *w, Rectangle r)
+{
+	xs_win *o;
+	Rectangle v;
+	int x0, y0, x1, y1, ox, oy;
+
+	if(!w->mapped || (o = bgowner(w)) == nil)
+		return;
+	xs_win_visible(w, &x0, &y0, &x1, &y1);
+	v = Rect(x0, y0, x1, y1);
+	if(!rectclip(&r, v))
+		return;
+	xs_win_abs(o, &ox, &oy);
+	paint(screen, r, o->bg, o->bgpix, Pt(ox, oy));
+}
+
+/* fill part of a window with its background */
+void
+xs_cleararea(xs_win *w, int x, int y, unsigned int width, unsigned int height)
+{
+	int ax, ay;
+
+	xs_win_abs(w, &ax, &ay);
+	paintbg(w, Rect(ax + x, ay + y, ax + x + width, ay + y + height));
 }
 
 void
 xs_clearwin(xs_win *w)
 {
 	xs_cleararea(w, 0, 0, w->w, w->h);
+}
+
+/*
+ * The border: the ring between the outer rectangle and the inside, in the
+ * border pixel or the border pixmap tiled from the window's origin as X tiles
+ * it.  Only the part over r (absolute) that the parent shows is touched.
+ */
+static void
+paintborder(xs_win *w, Rectangle r)
+{
+	Rectangle o, in, s[4];
+	int ax, ay, x0, y0, x1, y1, i;
+
+	if(w->bw == 0 || !w->mapped)
+		return;
+	xs_win_outer(w, &x0, &y0, &x1, &y1);
+	o = Rect(x0, y0, x1, y1);
+	if(!rectclip(&o, r))
+		return;
+	xs_win_abs(w, &ax, &ay);
+	in = Rect(ax, ay, ax + w->w, ay + w->h);
+	s[0] = Rect(o.min.x, o.min.y, o.max.x, in.min.y);	/* top */
+	s[1] = Rect(o.min.x, in.max.y, o.max.x, o.max.y);	/* bottom */
+	s[2] = Rect(o.min.x, in.min.y, in.min.x, in.max.y);	/* left */
+	s[3] = Rect(in.max.x, in.min.y, o.max.x, in.max.y);	/* right */
+	for(i = 0; i < 4; i++)
+		if(rectclip(&s[i], o))
+			paint(screen, s[i], w->bdpixel, w->bdpix, Pt(ax, ay));
+}
+
+void
+xs_paintborder(xs_win *w)
+{
+	if(xs_win_viewable(w))
+		paintborder(w, screen->r);
+}
+
+/*
+ * What an X server does when part of the screen is uncovered, here done for
+ * the absolute rectangle r below w: paint each viewable window's border and
+ * background there, parents before children and children bottom first, and
+ * queue an Expose for the part of each that r covers.  The windows' own
+ * drawing then comes from their clients, in the order the events are read.
+ */
+void
+xs_exposerect(xs_win *w, Rectangle r)
+{
+	xs_win *c;
+	Rectangle in;
+	int x0, y0, x1, y1, ax, ay;
+
+	if(w == nil || !xs_win_viewable(w))
+		return;
+	xs_win_outer(w, &x0, &y0, &x1, &y1);
+	if(!rectclip(&r, Rect(x0, y0, x1, y1)))
+		return;
+	paintborder(w, r);
+	paintbg(w, r);
+	xs_win_visible(w, &x0, &y0, &x1, &y1);
+	in = r;
+	if(rectclip(&in, Rect(x0, y0, x1, y1))){
+		xs_win_abs(w, &ax, &ay);
+		xs_event_exposerect(w, in.min.x - ax, in.min.y - ay, Dx(in), Dy(in));
+	}
+	for(c = w->first; c != nil; c = c->next)
+		if(c->mapped)
+			xs_exposerect(c, r);
+}
+
+/* all of w, its border included */
+void
+xs_exposetree(xs_win *w)
+{
+	int x0, y0, x1, y1;
+
+	if(w == nil)
+		return;
+	xs_win_outer(w, &x0, &y0, &x1, &y1);
+	xs_exposerect(w, Rect(x0, y0, x1, y1));
+}
+
+/* what w covered, outer rectangle, absolute: for exposing its parent after w
+ * moves, shrinks, goes or is lowered */
+Rectangle
+xs_win_cover(xs_win *w)
+{
+	int x0, y0, x1, y1;
+
+	xs_win_outer(w, &x0, &y0, &x1, &y1);
+	return Rect(x0, y0, x1, y1);
 }
 
 int

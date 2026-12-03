@@ -29,6 +29,7 @@ OFILES=\
 	xs_prop.$O\
 	xs_sel.$O\
 	xs_misc.$O\
+	xs_cursor.$O\
 	xs_color.$O\
 	xs_pixmap.$O\
 	xs_key.$O\

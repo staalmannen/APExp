@@ -31,7 +31,18 @@ struct xs_win {
 	xs_prop		*props;		/* its properties (xs_prop.c) */
 	Pixmap		bgpix;		/* the background pixmap, or None: tiled
 					 * instead of bg when set (draw.c) */
+	/* appended for borders and server-side painting (draw.c) */
+	unsigned int	bw;		/* border width: x,y is the border's
+					 * top-left, the inside starts at bw,bw */
+	unsigned long	bdpixel;	/* border pixel */
+	Pixmap		bdpix;		/* border pixmap, or None */
+	int		bgmode;		/* XS_BGPIXEL, XS_BGNONE, XS_BGPARENT */
+	XID		cursor;		/* XDefineCursor's, or 0 for the parent's */
 };
+
+/* a window's background: its pixel (or pixmap), none at all (never painted,
+ * X's background None), or its parent's (ParentRelative) */
+enum { XS_BGPIXEL, XS_BGNONE, XS_BGPARENT };
 
 /* the root window: the rio window's rectangle, in display coordinates */
 extern void	xs_win_setroot(int x, int y, unsigned int w, unsigned int h);
@@ -44,6 +55,10 @@ extern void	xs_win_destroy(xs_win *w);
 extern void	xs_win_raise(xs_win *w, int top);
 extern void	xs_win_abs(xs_win *w, int *ax, int *ay);
 extern void	xs_win_visible(xs_win *w, int *x0, int *y0, int *x1, int *y1);
+/* the same, for the window with its border: what it covers in its parent */
+extern void	xs_win_outer(xs_win *w, int *x0, int *y0, int *x1, int *y1);
+/* mapped, and so is every ancestor */
+extern int	xs_win_viewable(xs_win *w);
 extern xs_win*	xs_win_at(int ax, int ay);
 extern void	xs_win_rel(xs_win *w, int ax, int ay, int *rx, int *ry);
 extern xs_win*	xs_win_select(xs_win *w, long bit);
