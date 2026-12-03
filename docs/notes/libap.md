@@ -470,6 +470,35 @@ that file for every other program and every later open, which is not
 what `O_APPEND` means for a descriptor. This is the same shape as
 `symlink()`: do not invent semantics to make a test pass.
 
+### fcntl/ — record locks refused everything, and NetHack read it as "held"
+
+`F_GETLK`/`F_SETLK`/`F_SETLKW` answered `EINVAL` unconditionally under a
+`BUG: advisory locking not implemented` comment. NetHack 5.0's
+`lock_file()` on `$VARDIR/perm` retries `F_SETLK` ten times on ANY
+failure and then reports "Some other process has an unnatural grip" --
+on a file nobody held, and `chmod 777` cannot help because the call
+never looks at the file. *The stub-answers-FAILURE family*: a caller
+cannot tell "no locks on this platform" from "somebody holds it".
+
+**Now accepted and not enforced.** Plan 9 has no byte-range locks and
+9P no lock message; `DMEXCL` is a different contract (refuses a second
+OPEN, set on the file, mandatory for everyone). So SETLK/SETLKW return
+0 and GETLK reports `F_UNLCK`, after the POSIX checks that need no lock
+table (`l_type`, `l_whence`, `EBADF` for a lock the access mode does
+not allow). **The cost**: two processes relying on the lock for mutual
+exclusion get none. `APEXP_FCNTLLOCK=strict` restores `EINVAL`, the
+`APEXP_STATVFS` idiom.
+
+**A second fault in the same arm**: the third argument was fetched as
+`int` for every command, and for these three it is a `struct flock *`,
+so amd64 kept the low 32 bits of the address. Harmless only while
+nothing read it.
+
+Instruments: `sys/lib/tests/fcntllock-test.c` (two runs, `_fcntllockmark`;
+15/15 on glibc with `-DHOSTCHECK`), and a host harness that extracts
+`fcntllock()` from the real file by marker -- 0 failures, and **8** with
+the strict branch forced on, which is the old behaviour.
+
 ### process/ — posix_spawn honours file actions
 
 `sys/src/ape/lib/ap/process/posix_spawn.c` was fork+exec with every file
