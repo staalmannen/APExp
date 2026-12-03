@@ -1,6 +1,10 @@
 #include <X11/Xlibint.h>
+#include <X11/Xutil.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* kencc warns about a parameter a cast does not use; a test does use it */
+#define UNUSED(x)	if(x){}else{}
 
 /*
  * The X display and font structures, built with the standard layout so that
@@ -11,6 +15,21 @@
  */
 
 #define XS_ROOT	1UL
+#define XS_COLORMAP	0x20000001UL	/* outside the window id range */
+#define XS_VISUALID	0x21UL
+
+/*
+ * One TrueColor visual, 8 bits a channel, as the pixels are packed everywhere
+ * in the shim (xs_colour in draw.c): 0xRRGGBB.  The screen offers depth 24
+ * with that visual, and depth 1 with none, for bitmaps.
+ */
+static Visual visual24 = {
+	NULL, XS_VISUALID, TrueColor, 0xFF0000, 0x00FF00, 0x0000FF, 8, 256
+};
+static Depth depths[] = {
+	{ 24, 1, &visual24 },
+	{ 1, 0, NULL },
+};
 
 /*
  * The default X resources, from stock rio's palette, so Xt, Xaw and Motif
@@ -67,6 +86,15 @@ xs_newxdisplay(int width, int height)
 	s->black_pixel = 0;
 	s->max_maps = 1;
 	s->min_maps = 1;
+	s->root_visual = &visual24;
+	s->cmap = XS_COLORMAP;
+	s->ndepths = 2;
+	s->depths = depths;
+	s->mwidth = width * 254 / 960;	/* 96 dpi, in millimetres */
+	s->mheight = height * 254 / 960;
+	s->backing_store = NotUseful;
+	s->save_unders = False;
+	s->root_input_mask = 0;
 	d->screens = s;
 	d->nscreens = 1;
 	d->default_screen = 0;
@@ -91,11 +119,13 @@ xs_resizexdisplay(void *dpy, int width, int height)
 		return;
 	d->screens[0].width = width;
 	d->screens[0].height = height;
+	d->screens[0].mwidth = width * 254 / 960;
+	d->screens[0].mheight = height * 254 / 960;
 }
 
 /* a font, with the standard layout; the metrics the shim knows are filled in */
 void*
-xs_newfont(XID fid, int ascent, int descent)
+xs_newfont(XID fid, int ascent, int descent, int width)
 {
 	XFontStruct *fs;
 
@@ -107,6 +137,12 @@ xs_newfont(XID fid, int ascent, int descent)
 	fs->descent = descent;
 	fs->min_char_or_byte2 = 0;
 	fs->max_char_or_byte2 = 255;
+	fs->default_char = ' ';
+	fs->max_bounds.ascent = ascent;
+	fs->max_bounds.descent = descent;
+	fs->max_bounds.width = width;
+	fs->max_bounds.rbearing = width;
+	fs->min_bounds = fs->max_bounds;
 	return fs;
 }
 
@@ -167,6 +203,90 @@ XResourceManagerString(Display *dpy)
 char*
 XScreenResourceString(Screen *screen)
 {
-	(void)screen;
+	UNUSED(screen);
 	return NULL;
+}
+
+/* the display name: the one asked for, else $DISPLAY, else the shim's own */
+char*
+XDisplayName(const char *name)
+{
+	char *e;
+
+	if(name != NULL && *name != '\0')
+		return (char*)name;
+	e = getenv("DISPLAY");
+	if(e != NULL && *e != '\0')
+		return e;
+	return ":0";
+}
+
+Display*
+XDisplayOfScreen(Screen *s)
+{
+	return s->display;
+}
+
+int
+XScreenNumberOfScreen(Screen *s)
+{
+	struct _XDisplay *d;
+
+	d = (struct _XDisplay*)s->display;
+	return (int)(s - d->screens);
+}
+
+long
+XMaxRequestSize(Display *dpy)
+{
+	return ((struct _XDisplay*)dpy)->max_request_size;
+}
+
+/* no requests go anywhere, but the serial still counts, for clients that
+ * compare it */
+unsigned long
+XNextRequest(Display *dpy)
+{
+	return ++((struct _XDisplay*)dpy)->request;
+}
+
+int*
+XListDepths(Display *dpy, int scr, int *count)
+{
+	Screen *s;
+	int *d, i;
+
+	s = ScreenOfDisplay(dpy, scr);
+	d = malloc(s->ndepths * sizeof *d);
+	if(d == NULL){
+		*count = 0;
+		return NULL;
+	}
+	for(i = 0; i < s->ndepths; i++)
+		d[i] = s->depths[i].depth;
+	*count = s->ndepths;
+	return d;
+}
+
+Status
+XMatchVisualInfo(Display *dpy, int scr, int depth, int class, XVisualInfo *vi)
+{
+	Screen *s;
+	Visual *v;
+
+	s = ScreenOfDisplay(dpy, scr);
+	v = s->root_visual;
+	if(depth != s->root_depth || class != v->class)
+		return 0;
+	vi->visual = v;
+	vi->visualid = v->visualid;
+	vi->screen = scr;
+	vi->depth = depth;
+	vi->class = v->class;
+	vi->red_mask = v->red_mask;
+	vi->green_mask = v->green_mask;
+	vi->blue_mask = v->blue_mask;
+	vi->colormap_size = v->map_entries;
+	vi->bits_per_rgb = v->bits_per_rgb;
+	return 1;
 }

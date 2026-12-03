@@ -372,21 +372,61 @@ moves any failing test name is a regression even if the total is unchanged.
   `XKeysymToString`, which Tk's Plan 9 port also defines.  Tk does not pull those
   objects today; if it ever needs another symbol from them, the link will report
   duplicates, and Tk's copies should then go, as `XFree` and `XGetAtomName` did.
-- Still missing for Xt:
-    XAddConnectionWatch XAllocNamedColor XAllocSizeHints XChangeProperty 
-    XChangeWindowAttributes XCheckIfEvent XClearArea XConfigureWindow 
-    XConvertSelection XCreateFontCursor XCreateFontSet XCreatePixmap 
-    XDeleteProperty XDisplayKeycodes XDisplayName XDisplayOfScreen 
-    XEventsQueued XFilterEvent XFreeColors XFreeCursor XFreeFontSet 
-    XFreeModifiermap XFreeStringList XGetGCValues XGetKeyboardMapping 
-    XGetModifierMapping XGetSelectionOwner XGetWindowProperty XGrabButton 
-    XGrabKey XGrabKeyboard XGrabPointer XIconifyWindow XIfEvent XInternAtoms 
-    XListDepths XLookupColor XMapRaised XMapSubwindows XMatchVisualInfo 
-    XMaxRequestSize XNextRequest XPeekEvent XProcessInternalConnection 
-    XPutBackEvent XQueryColor XQueryFont XRefreshKeyboardMapping 
-    XScreenNumberOfScreen XSendEvent XSetCommand XSetErrorHandler 
-    XSetLocaleModifiers XSetSelectionOwner XSetTransientForHint XSetWMHints 
-    XSetWMIconName XSetWMName XSetWMNormalHints XSetWMProperties 
-    XSupportsLocale XSynchronize XTranslateCoordinates XUngrabButton XUngrabKey 
-    XUngrabKeyboard XUngrabPointer XUnloadFont XWMGeometry XWithdrawWindow 
-    XmbTextListToTextProperty 
+- That list is in the next section; 61 of the 71 are done.
+
+## Properties, selections, events, window operations (applied, not yet built on 9front)
+
+**Xt is 10 functions from linking**, down from 71: colours (`XAllocNamedColor`,
+`XLookupColor`, `XQueryColor`, `XFreeColors`), `XCreatePixmap`, and keyboard
+mapping (`XDisplayKeycodes`, `XGetKeyboardMapping`, `XGetModifierMapping`,
+`XFreeModifiermap`, `XRefreshKeyboardMapping`).  Each of those needs a design
+decision rather than a stub, so they are the next batch.
+
+- **Properties** (`xs_prop.c`): a list per window, freed with the window.  The
+  X request units are kept exactly -- offset and length in 32-bit units,
+  `bytes_after` in bytes, data always NUL-terminated, delete-on-complete-read
+  with `PropertyDelete` -- because Xt's selection code reads in pieces and a
+  unit slip returns the wrong bytes rather than failing.  Format-32 data is
+  `long`, as Xlib holds it in client memory (4 bytes under kencc).
+- **Selections** (`xs_sel.c`): ownership is a table, the protocol is the events:
+  `SelectionClear` to an old owner, `SelectionRequest` to the owner, or
+  `SelectionNotify` with property `None` when nobody owns it.  rio's snarf
+  buffer is NOT connected yet.
+- **Events** (`event.c`): `XPeekEvent`, `XEventsQueued`, `XPutBackEvent`,
+  `XIfEvent`, `XCheckIfEvent`, `XFilterEvent`, `XSendEvent`; Map/Unmap/Destroy/
+  ConfigureNotify to `StructureNotifyMask` and to the parent's
+  `SubstructureNotifyMask` -- Xt's shell waits for a `ConfigureNotify` after a
+  geometry request and would otherwise sit out its 5-second WM timeout.
+  **Fixed**: every event carried libdraw's `Display*` in `xany.display`; it is
+  the X display now (`xs_xdisplay()`).  *A known overlap*: X's `InputFocus` is
+  1 and so is the root's id, so `XSendEvent` to the root goes to the focus.
+- **Windows** (`window.c`): `XConfigureWindow` (one ConfigureNotify per call),
+  `XMapRaised`, `XMapSubwindows`, `XWithdrawWindow`/`XIconifyWindow` (unmap; no
+  window manager), `XChangeWindowAttributes` (background and event mask),
+  `XClearArea`, `XTranslateCoordinates`.
+- **Display** (`xs_xdisplay.c`): the screen now HAS a visual -- TrueColor,
+  depth 24, masks `0xFF0000/0x00FF00/0x0000FF`, a colormap id -- where before
+  `root_visual` was NULL and `DefaultVisual()` would have crashed the first
+  toolkit to ask.  Depth 1 is listed for bitmaps.  `XDisplayName`,
+  `XDisplayOfScreen`, `XScreenNumberOfScreen`, `XMaxRequestSize`,
+  `XNextRequest`, `XListDepths`, `XMatchVisualInfo`; `XQueryFont`,
+  `XUnloadFont`, and font bounds now carry the libdraw font's width.
+- **No-ops that answer success** (`xs_misc.c`): error handler (kept and
+  returned), `XSynchronize`, connection watches, all eight grab calls
+  (`GrabSuccess` -- rio already sends this process all its input), cursors
+  (an id that keeps the shape, for a later libdraw `Cursor`), locale, and font
+  sets (none returned, nothing missing; Xaw uses them only for
+  `international`).  `XmbTextListToTextProperty` is the string-list form.
+- Imported unchanged from libX11 1.8.7 for the WM hints: `SetHints.c`,
+  `SetNrmHint.c`, `SetTxtProp.c`, `WMProps.c`, `PropAlloc.c`, `WMGeom.c`,
+  `ParseGeom.c`, `TextToStr.c`, `StrToText.c`, `Xatomtype.h`.
+- **Instruments**: every changed file compiles warning-free under the
+  host-built kencc (`sys/lib/tests/hostkencc/out/bin/6c -J -p -Fw`), which
+  caught one real error (`XConfigureWindow` used before its declaration, an
+  implicit-`int` call) that gcc's syntax check had passed.
+  `sys/lib/tests/xshim-prop-xcheck.sh` is 15 checks, 0 failures; its control
+  is recorded in the file.  **Tk**: a host symbol simulation of Tk's link still
+  pulls only `xs_atom`, `xs_clip`, `xs_gc`, `xs_region`, with no duplicates --
+  although Tk's Plan 9 layer defines about thirty of the functions added here,
+  none is in an object Tk pulls.  So this batch should not move the Tk gate;
+  a gate run is still the confirmation.

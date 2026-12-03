@@ -120,6 +120,18 @@ XCreateGC(Display *display, Drawable d, unsigned long mask, XGCValues *values)
 	return gc;
 }
 
+/* the GC is an XGCValues (plus dashes); the clip mask cannot be read back,
+ * as with a server */
+Status
+XGetGCValues(Display *d, GC gc, unsigned long mask, XGCValues *values)
+{
+	USED(d);
+	if(mask & GCClipMask)
+		return 0;
+	*values = *gc;
+	return 1;
+}
+
 int
 XChangeGC(Display *d, GC gc, unsigned long mask, XGCValues *values)
 {

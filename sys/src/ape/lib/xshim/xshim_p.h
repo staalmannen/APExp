@@ -26,9 +26,23 @@ extern void	xs_clipend(void);
 
 /* clear w to its background pixel (draw.c) */
 extern void	xs_clearwin(xs_win *w);
+extern void	xs_cleararea(xs_win *w, int x, int y, unsigned int width,
+			unsigned int height);
 
 /* queue an Expose for w if it selects one (event.c) */
 extern void	xs_event_expose(xs_win *w);
+
+/* queue a PropertyNotify for w if it selects PropertyChangeMask (event.c) */
+extern void	xs_event_property(xs_win *w, Atom atom, int state);
+
+/* queue a Map/Unmap/Destroy/ConfigureNotify about w to whoever selects it (event.c) */
+extern void	xs_event_struct(xs_win *w, int type);
+
+/* queue an event as it is, for events X delivers whatever the mask (event.c) */
+extern void	xs_event_queue(XEvent *e);
+
+/* the X display clients hold, as opposed to libdraw's (display.c) */
+extern void	*xs_xdisplay(void);
 
 /* the region and clip functions the GC code calls (xs_region.c, xs_gc.c) */
 extern Region	XCreateRegion(void);

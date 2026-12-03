@@ -147,6 +147,13 @@ xs_win_destroy(xs_win *w)
 		}
 	if(focusw == w)
 		focusw = rootw;
+	while(w->props != nil){
+		xs_prop *p = w->props;
+
+		w->props = p->next;
+		free(p->data);
+		free(p);
+	}
 	free(w);
 }
 

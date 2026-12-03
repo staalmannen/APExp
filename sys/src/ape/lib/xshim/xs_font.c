@@ -5,7 +5,7 @@
 #include "xshim_p.h"
 
 /* xs_xdisplay.c: the standard font structure */
-extern void	*xs_newfont(XID fid, int ascent, int descent);
+extern void	*xs_newfont(XID fid, int ascent, int descent, int width);
 extern XID	xs_fontfid(void *fs);
 
 /*
@@ -74,7 +74,31 @@ XLoadQueryFont(Display *dpy, char *name)
 	f = fontof(id);
 	if(f == nil)
 		return nil;
-	return xs_newfont(id, f->ascent, f->height - f->ascent);
+	return xs_newfont(id, f->ascent, f->height - f->ascent, f->width);
+}
+
+void*
+XQueryFont(Display *dpy, XID id)
+{
+	Font *f;
+
+	USED(dpy);
+	f = fontof(id);
+	if(f == nil)
+		return nil;
+	return xs_newfont(id, f->ascent, f->height - f->ascent, f->width);
+}
+
+/* the default font is libdraw's and is never freed */
+int
+XUnloadFont(Display *dpy, XID id)
+{
+	USED(dpy);
+	if(id == None || id > nfonts || fonts[id - 1] == nil)
+		return 0;
+	freefont(fonts[id - 1]);
+	fonts[id - 1] = nil;
+	return 1;
 }
 
 int

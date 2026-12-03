@@ -50,8 +50,9 @@ xs_colour(unsigned long pixel)
 	return allocimage(xs_dpy, Rect(0, 0, 1, 1), RGBA32, 1, (pixel << 8) | 0xFF);
 }
 
+/* fill part of a window with its background */
 void
-xs_clearwin(xs_win *w)
+xs_cleararea(xs_win *w, int x, int y, unsigned int width, unsigned int height)
 {
 	Point org;
 	Rectangle clip;
@@ -63,9 +64,16 @@ xs_clearwin(xs_win *w)
 	if(c == nil)
 		return;
 	xs_clipbegin(clip);
-	draw(screen, Rect(org.x, org.y, org.x + w->w, org.y + w->h), c, nil, ZP);
+	draw(screen, Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height),
+		c, nil, ZP);
 	xs_clipend();
 	freeimage(c);
+}
+
+void
+xs_clearwin(xs_win *w)
+{
+	xs_cleararea(w, 0, 0, w->w, w->h);
 }
 
 int
