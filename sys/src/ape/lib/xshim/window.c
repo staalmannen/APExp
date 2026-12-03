@@ -11,15 +11,42 @@
 /* Xlib.h is not included here (libdraw owns Display), so the one forward use
  * needs its own declaration */
 int	XConfigureWindow(Display*, Window, unsigned int, XWindowChanges*);
+int	XChangeWindowAttributes(Display*, Window, unsigned long, XSetWindowAttributes*);
 
 /*
  * A background pixmap: None and ParentRelative (1) both mean "no pixmap"
  * here, the pixel then being used; a real pixmap is tiled by xs_cleararea.
  */
-static Pixmap
-bgpixmap(Pixmap p)
+static void
+setbgpixmap(xs_win *c, Pixmap p)
 {
-	return p == ParentRelative ? None : p;
+	if(p == None){
+		c->bgmode = XS_BGNONE;
+		c->bgpix = None;
+	}else if(p == ParentRelative){
+		c->bgmode = XS_BGPARENT;
+		c->bgpix = None;
+	}else{
+		c->bgmode = XS_BGPIXEL;
+		c->bgpix = p;
+	}
+}
+
+static void
+setbgpixel(xs_win *c, unsigned long pixel)
+{
+	c->bgmode = XS_BGPIXEL;
+	c->bg = pixel;
+	c->bgpix = None;
+}
+
+/* expose what of c's parent c covered (r) after c moved, shrank, went away
+ * or was lowered: the server's job, done when the parent is showing */
+static void
+uncover(xs_win *c, Rectangle r)
+{
+	if(c->parent != nil)
+		xs_exposerect(c->parent, r);
 }
 
 Window
@@ -30,13 +57,15 @@ XCreateSimpleWindow(Display *dpy, Window parent, int x, int y,
 	xs_win *p, *c;
 
 	USED(dpy);
-	USED(border_width);
-	USED(border);
 	p = xs_win_find(parent);
 	if(p == nil)
 		return None;
 	c = xs_win_create(p, x, y, width, height, background, 0);
-	return c != nil ? c->id : None;
+	if(c == nil)
+		return None;
+	c->bw = border_width;
+	c->bdpixel = border;
+	return c->id;
 }
 
 Window
@@ -46,29 +75,27 @@ XCreateWindow(Display *dpy, Window parent, int x, int y, unsigned int width,
 	XSetWindowAttributes *attributes)
 {
 	xs_win *p, *c;
-	unsigned long bg;
-	long mask;
 
 	USED(dpy);
-	USED(border_width);
 	USED(depth);
 	USED(c_class);
 	USED(visual);
-	bg = 0xFFFFFF;
-	mask = 0;
-	if(attributes != nil){
-		if(valuemask & CWBackPixel)
-			bg = attributes->background_pixel;
-		if(valuemask & CWEventMask)
-			mask = attributes->event_mask;
-	}
 	p = xs_win_find(parent);
 	if(p == nil)
 		return None;
-	c = xs_win_create(p, x, y, width, height, bg, mask);
-	if(c != nil && attributes != nil && (valuemask & CWBackPixmap))
-		c->bgpix = bgpixmap(attributes->background_pixmap);
-	return c != nil ? c->id : None;
+	c = xs_win_create(p, x, y, width, height, 0xFFFFFF, 0);
+	if(c == nil)
+		return None;
+	/* X's defaults: background None, border pixel copied from the parent
+	 * (black here, since there is one visual) */
+	c->bgmode = XS_BGNONE;
+	c->bw = border_width;
+	c->bdpixel = p->bdpixel;
+	if(attributes != nil)
+		XChangeWindowAttributes(dpy, c->id, valuemask & ~CWCursor, attributes);
+	if(attributes != nil && (valuemask & CWCursor))
+		c->cursor = attributes->cursor;
+	return c->id;
 }
 
 int
@@ -83,7 +110,7 @@ XMapWindow(Display *dpy, Window w)
 	if(!c->mapped){
 		c->mapped = 1;
 		xs_event_struct(c, MapNotify);
-		xs_event_expose(c);
+		xs_exposetree(c);
 	}
 	return 1;
 }
@@ -98,8 +125,12 @@ XUnmapWindow(Display *dpy, Window w)
 	if(c == nil)
 		return 0;
 	if(c->mapped){
+		Rectangle r;
+
+		r = xs_win_cover(c);
 		c->mapped = 0;
 		xs_event_struct(c, UnmapNotify);
+		uncover(c, r);
 	}
 	return 1;
 }
@@ -118,18 +149,25 @@ destroynotify(xs_win *w)
 int
 XDestroyWindow(Display *dpy, Window w)
 {
-	xs_win *c;
+	xs_win *c, *p;
+	Rectangle r;
+	int was;
 
 	USED(dpy);
 	c = xs_win_find(w);
 	if(c == nil || c == xs_win_root())
 		return 0;
+	was = c->mapped;
+	r = xs_win_cover(c);
+	p = c->parent;
 	if(c->mapped){
 		c->mapped = 0;
 		xs_event_struct(c, UnmapNotify);
 	}
 	destroynotify(c);
 	xs_win_destroy(c);
+	if(was)
+		xs_exposerect(p, r);
 	return 1;
 }
 
@@ -162,33 +200,21 @@ XSelectInput(Display *dpy, Window w, long mask)
 int
 XMoveWindow(Display *dpy, Window w, int x, int y)
 {
-	xs_win *c;
+	XWindowChanges wc;
 
-	USED(dpy);
-	c = xs_win_find(w);
-	if(c == nil || c == xs_win_root())
-		return 0;
-	c->x = x;
-	c->y = y;
-	xs_event_struct(c, ConfigureNotify);
-	return 1;
+	wc.x = x;
+	wc.y = y;
+	return XConfigureWindow(dpy, w, CWX|CWY, &wc);
 }
 
 int
 XResizeWindow(Display *dpy, Window w, unsigned int width, unsigned int height)
 {
-	xs_win *c;
+	XWindowChanges wc;
 
-	USED(dpy);
-	c = xs_win_find(w);
-	if(c == nil || c == xs_win_root())
-		return 0;
-	c->w = width;
-	c->h = height;
-	xs_event_struct(c, ConfigureNotify);
-	if(c->mapped)
-		xs_event_expose(c);
-	return 1;
+	wc.width = width;
+	wc.height = height;
+	return XConfigureWindow(dpy, w, CWWidth|CWHeight, &wc);
 }
 
 int
@@ -205,39 +231,58 @@ XMoveResizeWindow(Display *dpy, Window w, int x, int y, unsigned int width,
 }
 
 /*
- * One ConfigureNotify for the whole change, as a server sends.  Borders are
- * not drawn, so a border width is accepted and kept at 0; a stacking change
- * relative to a sibling becomes top or bottom.
+ * One ConfigureNotify for the whole change, as a server sends.  A stacking
+ * change relative to a sibling becomes top or bottom.  When the window is
+ * showing, everything it covered before or covers now is exposed -- the
+ * parent where it was, and the window where it is -- which is more than a
+ * server with backing store would send and never less.
  */
 int
 XConfigureWindow(Display *dpy, Window w, unsigned int mask, XWindowChanges *wc)
 {
 	xs_win *c;
-	int resized;
+	Rectangle before, after;
+	int changed;
 
 	USED(dpy);
 	c = xs_win_find(w);
 	if(c == nil || c == xs_win_root())
 		return 0;
-	resized = 0;
-	if(mask & CWX)
+	before = xs_win_cover(c);
+	changed = 0;
+	if((mask & CWX) && wc->x != c->x){
 		c->x = wc->x;
-	if(mask & CWY)
+		changed = 1;
+	}
+	if((mask & CWY) && wc->y != c->y){
 		c->y = wc->y;
+		changed = 1;
+	}
 	if((mask & CWWidth) && wc->width > 0 && (unsigned)wc->width != c->w){
 		c->w = wc->width;
-		resized = 1;
+		changed = 1;
 	}
 	if((mask & CWHeight) && wc->height > 0 && (unsigned)wc->height != c->h){
 		c->h = wc->height;
-		resized = 1;
+		changed = 1;
 	}
-	if(mask & CWStackMode)
+	if((mask & CWBorderWidth) && wc->border_width >= 0
+	&& (unsigned)wc->border_width != c->bw){
+		c->bw = wc->border_width;
+		changed = 1;
+	}
+	if(mask & CWStackMode){
 		xs_win_raise(c, wc->stack_mode != Below);
+		changed = 1;
+	}
 	if(mask & (CWX|CWY|CWWidth|CWHeight|CWBorderWidth|CWStackMode))
 		xs_event_struct(c, ConfigureNotify);
-	if(resized && c->mapped)
-		xs_event_expose(c);
+	if(changed && xs_win_viewable(c)){
+		after = xs_win_cover(c);
+		uncover(c, before);
+		if(!eqrect(before, after))
+			uncover(c, after);
+	}
 	return 1;
 }
 
@@ -251,6 +296,8 @@ XRaiseWindow(Display *dpy, Window w)
 	if(c == nil)
 		return 0;
 	xs_win_raise(c, 1);
+	if(xs_win_viewable(c))
+		xs_exposetree(c);
 	return 1;
 }
 
@@ -264,6 +311,8 @@ XLowerWindow(Display *dpy, Window w)
 	if(c == nil)
 		return 0;
 	xs_win_raise(c, 0);
+	if(xs_win_viewable(c))
+		uncover(c, xs_win_cover(c));
 	return 1;
 }
 
@@ -276,8 +325,7 @@ XSetWindowBackground(Display *dpy, Window w, unsigned long pixel)
 	c = xs_win_find(w);
 	if(c == nil)
 		return 0;
-	c->bg = pixel;
-	c->bgpix = None;
+	setbgpixel(c, pixel);
 	return 1;
 }
 
@@ -290,28 +338,53 @@ XSetWindowBackgroundPixmap(Display *dpy, Window w, Pixmap p)
 	c = xs_win_find(w);
 	if(c == nil)
 		return 0;
-	c->bgpix = bgpixmap(p);
+	setbgpixmap(c, p);
 	return 1;
 }
 
-/*
- * Borders: every window here has border width 0 (XGetGeometry says so), so a
- * border's colour or pixmap has nothing to be drawn on.  Accepted, not stored.
- */
+/* a border's colour or pattern is the server's to draw, so a change shows at
+ * once, with no Expose */
 int
 XSetWindowBorder(Display *dpy, Window w, unsigned long pixel)
 {
+	xs_win *c;
+
 	USED(dpy);
-	USED(pixel);
-	return xs_win_find(w) != nil;
+	c = xs_win_find(w);
+	if(c == nil)
+		return 0;
+	c->bdpixel = pixel;
+	c->bdpix = None;
+	xs_paintborder(c);
+	return 1;
 }
 
+/* CopyFromParent (0) and a pixmap both make it a pattern; None is not legal */
 int
 XSetWindowBorderPixmap(Display *dpy, Window w, Pixmap p)
 {
+	xs_win *c;
+
 	USED(dpy);
-	USED(p);
-	return xs_win_find(w) != nil;
+	c = xs_win_find(w);
+	if(c == nil)
+		return 0;
+	if(p == CopyFromParent && c->parent != nil){
+		c->bdpixel = c->parent->bdpixel;
+		c->bdpix = c->parent->bdpix;
+	}else
+		c->bdpix = p;
+	xs_paintborder(c);
+	return 1;
+}
+
+int
+XSetWindowBorderWidth(Display *dpy, Window w, unsigned int width)
+{
+	XWindowChanges wc;
+
+	wc.border_width = width;
+	return XConfigureWindow(dpy, w, CWBorderWidth, &wc);
 }
 
 /* a window keeps its mapped state across a reparent, as X does; it is
@@ -319,17 +392,22 @@ XSetWindowBorderPixmap(Display *dpy, Window w, Pixmap p)
 int
 XReparentWindow(Display *dpy, Window w, Window parent, int x, int y)
 {
-	xs_win *c, *p;
+	xs_win *c, *p, *old;
+	Rectangle r;
 
 	USED(dpy);
 	c = xs_win_find(w);
 	p = xs_win_find(parent);
 	if(c == nil || p == nil)
 		return 0;
+	old = c->parent;
+	r = xs_win_cover(c);
 	xs_win_reparent(c, p, x, y);
 	if(c->parent != p)
 		return 0;	/* p was c or inside it: BadMatch */
-	xs_event_expose(c);
+	if(c->mapped && xs_win_viewable(old))
+		xs_exposerect(old, r);
+	xs_exposetree(c);
 	return 1;
 }
 
@@ -385,7 +463,7 @@ XGetInputFocus(Display *dpy, Window *focus, int *revert_to)
  */
 int
 xs_winattrs(Window w, int *x, int *y, unsigned int *width, unsigned int *height,
-	int *mapped, int *viewable, long *mask, Window *parent)
+	unsigned int *bw, int *mapped, int *viewable, long *mask, Window *parent)
 {
 	xs_win *c, *a;
 
@@ -396,6 +474,7 @@ xs_winattrs(Window w, int *x, int *y, unsigned int *width, unsigned int *height,
 	*y = c->y;
 	*width = c->w;
 	*height = c->h;
+	*bw = c->bw;
 	*mask = c->mask;
 	*parent = c->parent != nil ? c->parent->id : None;
 	*mapped = c->mapped;
@@ -442,7 +521,7 @@ XGetGeometry(Display *dpy, Drawable d, Window *root, int *x, int *y,
 	if(height != nil)
 		*height = c->h;
 	if(border_width != nil)
-		*border_width = 0;
+		*border_width = c->bw;
 	if(depth != nil)
 		*depth = 24;
 	return 1;
@@ -484,9 +563,10 @@ XIconifyWindow(Display *dpy, Window w, int screen)
 	return XUnmapWindow(dpy, w);
 }
 
-/* the attributes the tree keeps: background and event mask; the rest
- * (cursor, colormap, gravity, backing store, override-redirect) has no effect
- * here and is accepted */
+/* the attributes the tree keeps: background, border, event mask and cursor;
+ * the rest (colormap, gravity, backing store, override-redirect) has no
+ * effect here and is accepted.  A pixmap and a pixel in one call: the pixel
+ * wins, as X applies them in bit order. */
 int
 XChangeWindowAttributes(Display *dpy, Window w, unsigned long valuemask,
 	XSetWindowAttributes *a)
@@ -497,14 +577,27 @@ XChangeWindowAttributes(Display *dpy, Window w, unsigned long valuemask,
 	c = xs_win_find(w);
 	if(c == nil)
 		return 0;
-	if(valuemask & CWBackPixel){
-		c->bg = a->background_pixel;
-		c->bgpix = None;	/* the later of the two wins, as in X */
-	}
 	if(valuemask & CWBackPixmap)
-		c->bgpix = bgpixmap(a->background_pixmap);
+		setbgpixmap(c, a->background_pixmap);
+	if(valuemask & CWBackPixel)
+		setbgpixel(c, a->background_pixel);
+	if(valuemask & CWBorderPixmap){
+		if(a->border_pixmap == CopyFromParent && c->parent != nil){
+			c->bdpixel = c->parent->bdpixel;
+			c->bdpix = c->parent->bdpix;
+		}else
+			c->bdpix = a->border_pixmap;
+	}
+	if(valuemask & CWBorderPixel){
+		c->bdpixel = a->border_pixel;
+		c->bdpix = None;
+	}
 	if(valuemask & CWEventMask)
 		c->mask = a->event_mask;
+	if(valuemask & CWCursor)
+		xs_setcursor(c, a->cursor);
+	if(valuemask & (CWBorderPixmap|CWBorderPixel))
+		xs_paintborder(c);
 	return 1;
 }
 

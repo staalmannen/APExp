@@ -181,9 +181,9 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 {
 	Font *f;
 	Image *c, *bg, *dst;
-	Point org, p;
+	Point org, torg, p;
 	Rectangle clip;
-	int w;
+	int w, how;
 
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
@@ -192,7 +192,13 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 		return f != nil;
 	if(runes == nil)
 		n = utfnlen(s, n);
-	c = xs_ink(dst, gc->foreground);
+	/* image text ignores the fill style, as X's does: solid fg on bg */
+	if(image){
+		c = xs_ink(dst, gc->foreground);
+		how = XS_GCOWN;
+		torg = org;
+	}else
+		c = xs_gcsrc(dst, gc, org, &torg, &how);
 	if(c == nil)
 		return 0;
 	p = Pt(org.x + x, org.y + y - f->ascent);
@@ -206,11 +212,11 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 		}
 	}
 	if(runes != nil)
-		runestringn(dst, p, c, ZP, f, runes, n);
+		runestringn(dst, p, c, xs_gcsp(c, p, torg), f, runes, n);
 	else
-		stringn(dst, p, c, ZP, f, s, n);
+		stringn(dst, p, c, xs_gcsp(c, p, torg), f, s, n);
 	xs_clipend(dst);
-	freeimage(c);
+	xs_gcdone(c, how);
 	return 1;
 }
 

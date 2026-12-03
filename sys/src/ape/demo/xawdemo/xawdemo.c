@@ -12,6 +12,9 @@
  *
  *	Count		adds one to the number in the label
  *	Copy		puts the text field's contents into the label
+ *	Dim		makes Count insensitive, or sensitive again: Xaw greys its
+ *			text with a TILED GC and its border with a stippled
+ *			border pixmap, so this is the fill-style test
  *	Quit, or q in the label area
  *			exit
  *
@@ -52,12 +55,13 @@ static String fallback[] = {
 	"*count.label:	Count",
 	"*copy.label:	Copy",
 	"*quit.label:	Quit",
+	"*dim.label:	Dim",
 	"*small.label:	small",
 	"*large.label:	large",
 	NULL,
 };
 
-static Widget	title, text, small;
+static Widget	title, text, small, countw;
 static int	count;
 
 static void
@@ -93,6 +97,14 @@ docopy(Widget w, XtPointer client, XtPointer call)
 	XtSetArg(a[0], XtNstring, &s);
 	XtGetValues(text, a, 1);
 	setlabel(s != NULL ? s : "(no text)");
+}
+
+static void
+dodim(Widget w, XtPointer client, XtPointer call)
+{
+	UNUSED(w); UNUSED(client); UNUSED(call);
+	XtSetSensitive(countw, !XtIsSensitive(countw));
+	setlabel(XtIsSensitive(countw) ? "Count is sensitive" : "Count is insensitive");
 }
 
 static void
@@ -133,7 +145,7 @@ int
 main(int argc, char **argv)
 {
 	XtAppContext app;
-	Widget top, form, count, copy, large;
+	Widget top, form, count, copy, quit, large;
 	Arg a[4];
 	int n;
 
@@ -146,8 +158,10 @@ main(int argc, char **argv)
 	XtOverrideTranslations(title, XtParseTranslationTable("<Key>q: quit()"));
 
 	count = button("count", form, NULL, title, docount);
+	countw = count;
 	copy = button("copy", form, count, title, docopy);
-	button("quit", form, copy, title, doquit);
+	quit = button("quit", form, copy, title, doquit);
+	button("dim", form, quit, title, dodim);
 
 	n = 0;
 	XtSetArg(a[n], XtNfromVert, count); n++;

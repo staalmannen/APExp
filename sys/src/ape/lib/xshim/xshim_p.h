@@ -24,6 +24,13 @@ extern Image	*xs_target(Drawable d, Point *org, Rectangle *clip);
 /* the source image for a pixel on dst, which may be a depth-1 pixmap (draw.c) */
 extern Image	*xs_ink(Image *dst, unsigned long pixel);
 
+/* the source a GC's fill style draws with on dst, the absolute origin of its
+ * pattern, the source point for an absolute anchor, and its release (draw.c) */
+enum { XS_GCOWN = 1, XS_GCUNREPL = 2 };	/* *how: free it, or un-replicate it */
+extern Image	*xs_gcsrc(Image *dst, GC gc, Point org, Point *torg, int *how);
+extern Point	xs_gcsp(Image *src, Point at, Point torg);
+extern void	xs_gcdone(Image *src, int how);
+
 /* the image behind a pixmap id, or nil if d is not a pixmap (xs_pixmap.c) */
 extern Image	*xs_pixmap_image(Drawable d);
 
@@ -36,8 +43,17 @@ extern void	xs_clearwin(xs_win *w);
 extern void	xs_cleararea(xs_win *w, int x, int y, unsigned int width,
 			unsigned int height);
 
-/* queue an Expose for w if it selects one (event.c) */
+/* queue an Expose for w if it selects one (event.c): all of it, or a part */
 extern void	xs_event_expose(xs_win *w);
+extern void	xs_event_exposerect(xs_win *w, int x, int y, int width, int height);
+
+/* the server's side of an exposure (draw.c): paint borders and backgrounds
+ * of the viewable windows under the absolute rectangle r, below and including
+ * w, and queue their Exposes; all of w; and the border alone */
+extern void	xs_exposerect(xs_win *w, Rectangle r);
+extern void	xs_exposetree(xs_win *w);
+extern void	xs_paintborder(xs_win *w);
+extern Rectangle	xs_win_cover(xs_win *w);
 
 /* queue a PropertyNotify for w if it selects PropertyChangeMask (event.c) */
 extern void	xs_event_property(xs_win *w, Atom atom, int state);
@@ -61,3 +77,10 @@ extern int	XDestroyRegion(Region rgn);
 extern int	XUnionRectWithRegion(XRectangle *rect, Region src, Region dst);
 extern int	XCopyRegion(Region src, Region dst);
 extern int	XSetClipMask(Display *d, GC gc, Pixmap pixmap);
+
+/* cursors (xs_cursor.c): ids are XS_CURSOR | the X cursor-font shape, or
+ * XS_CURSOR | a serial number above 0xFFFF for the others */
+#define XS_CURSOR	0x30000000UL
+extern void	xs_cursor_track(Point p);	/* the pointer is at p: show its cursor */
+extern void	xs_setcursor(xs_win *w, XID c);
+extern void	xs_cursor_grab(XID c);

@@ -87,3 +87,14 @@ CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DH
 # the sources are in the import, so the source directory is named here
 %.$O: $XTSRC/src/%.c
 	$CC $CFLAGS -o $stem.$O $prereq
+
+# Vendor.$O left OFILES for lib/xtvendor, but an archive built before that
+# still holds it: ar keeps members by name and neither clean nor install
+# removes one whose source has gone.  The stale copy is then pulled with
+# Shell.$O, ahead of Xaw's, and xawdemo's link answers `multiple
+# initialization' for vendorShellClassRec.  So drop it every time.
+$LIB:V:	novendor
+
+novendor:V:
+	if(test -e $LIB) ar d $LIB Vendor.$O >[2]/dev/null
+	status=''

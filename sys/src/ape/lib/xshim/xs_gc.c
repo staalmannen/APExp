@@ -355,8 +355,8 @@ XSetClipRectangles(Display *d, GC gc, int clip_x_origin, int clip_y_origin,
  * drawable is TrueColor or a bitmap, written whole), the subwindow mode (a
  * window's drawing is clipped to its own visible rectangle, which is
  * ClipByChildren's answer for the parent's area), graphics exposures (XCopyArea
- * makes none, see xs_pixmap.c) and the tile (FillTiled is drawn solid).
- * Each is stored, so XGetGCValues reads back what was set.
+ * makes none, see xs_pixmap.c).  The tile and stipple ARE consulted, by
+ * xs_gcsrc in draw.c.  Each is stored, so XGetGCValues reads back what was set.
  */
 int
 XSetPlaneMask(Display *d, GC gc, unsigned long plane_mask)

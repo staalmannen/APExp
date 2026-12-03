@@ -49,19 +49,26 @@ setpointer(XEvent *e, xs_win *w, Point p)
 }
 
 void
-xs_event_expose(xs_win *w)
+xs_event_exposerect(xs_win *w, int x, int y, int width, int height)
 {
 	XEvent xe;
 
-	if(w == nil || !(w->mask & ExposureMask))
+	if(w == nil || !(w->mask & ExposureMask) || width <= 0 || height <= 0)
 		return;
 	newevent(&xe, Expose, w);
-	xe.xexpose.x = 0;
-	xe.xexpose.y = 0;
-	xe.xexpose.width = w->w;
-	xe.xexpose.height = w->h;
+	xe.xexpose.x = x;
+	xe.xexpose.y = y;
+	xe.xexpose.width = width;
+	xe.xexpose.height = height;
 	xe.xexpose.count = 0;
 	enqueue(&xe);
+}
+
+void
+xs_event_expose(xs_win *w)
+{
+	if(w != nil)
+		xs_event_exposerect(w, 0, 0, w->w, w->h);
 }
 
 void
@@ -106,7 +113,7 @@ xs_event_struct(xs_win *w, int type)
 			xe.xconfigure.y = w->y;
 			xe.xconfigure.width = w->w;
 			xe.xconfigure.height = w->h;
-			xe.xconfigure.border_width = 0;
+			xe.xconfigure.border_width = w->bw;
 			xe.xconfigure.above = (w->prev != nil) ? w->prev->id : None;
 		}
 		enqueue(&xe);
@@ -119,18 +126,15 @@ xs_event_queue(XEvent *e)
 	enqueue(e);
 }
 
-/* after a resize every mapped window needs an Expose */
+/* after rio resizes or uncovers the window, the whole tree is exposed: painted
+ * by the server's rule and each window told, parents first */
 static void
 flushexpose(void)
 {
-	xs_win *w;
-
 	if(!xs_expose)
 		return;
 	xs_expose = 0;
-	for(w = xs_win_all(); w != nil; w = w->allnext)
-		if(w->mapped && w != xs_win_root())
-			xs_event_expose(w);
+	xs_exposetree(xs_win_root());
 }
 
 /*
@@ -202,6 +206,7 @@ pump(void)
 			}
 		}
 		lastmouse = ev.mouse;
+		xs_cursor_track(p);
 	}
 }
 
@@ -480,5 +485,6 @@ XWarpPointer(Display *dpy, Window src, Window dst, int sx, int sy,
 	}
 	emoveto(p);
 	lastmouse.xy = p;
+	xs_cursor_track(p);
 	return 1;
 }

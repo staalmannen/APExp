@@ -17,8 +17,8 @@
  */
 
 extern int	xs_winattrs(Window w, int *x, int *y, unsigned int *width,
-			unsigned int *height, int *mapped, int *viewable, long *mask,
-			Window *parent);
+			unsigned int *height, unsigned int *bw, int *mapped,
+			int *viewable, long *mask, Window *parent);
 
 /* -- windows and visuals -- */
 
@@ -29,13 +29,14 @@ XGetWindowAttributes(Display *dpy, Window w, XWindowAttributes *a)
 	Window parent;
 	long mask;
 	int mapped, viewable;
+	unsigned int bw;
 
 	memset(a, 0, sizeof *a);
 	if(!xs_winattrs(w, &a->x, &a->y, (unsigned int*)&a->width,
-	    (unsigned int*)&a->height, &mapped, &viewable, &mask, &parent))
+	    (unsigned int*)&a->height, &bw, &mapped, &viewable, &mask, &parent))
 		return 0;
 	s = ScreenOfDisplay(dpy, DefaultScreen(dpy));
-	a->border_width = 0;
+	a->border_width = bw;
 	a->depth = s->root_depth;
 	a->visual = s->root_visual;
 	a->root = s->root;

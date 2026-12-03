@@ -677,6 +677,130 @@ first when Xaw is there and Xt's otherwise.
   *Refuted by*: `redefinition: vendorShellClassRec` (the appended library is
   not last), or `undefined: vendorShellClassRec` in xshimxt (library pragmas
   are not followed).
+- ***THE FIRST 9front LINK GAVE THAT SHAPE*** -- `multiple initialization`
+  for `vendorShellClassRec` and `vendorShellWidgetClass`. The DATA 6l
+  printed was XAW's (`XawVendorShellRealize`, `XawVendorShellExtResize`), so
+  Xt's copy had been loaded first. **The leading reading is not the ordering
+  but a STALE MEMBER**: `ar` keeps members by name, so a `libXt.a` built
+  before `Vendor.$O` left `OFILES` still holds it, neither `clean` nor
+  `install` removes it, and it is pulled with `Shell.$O` while libXt is
+  scanned. *This tree's own rule about renamed sources, one directory
+  over.* `lib/xt/mkfile` now runs `ar d $LIB Vendor.$O` before every archive
+  update. ***CONFIRMED on 9front***: removing `libXt.a` before
+  `mk install` in `lib/xt` was enough, and xawdemo then linked and ran.
+  So the ordering reading stands: the appended `libXtvendor.a` is searched
+  after Xaw.
+- **xawdemo runs on 9front**: the Form layout, the XLFD fonts resolved to
+  native ones, Count's callback, the radio pair and typing into the
+  AsciiText all work. Its two visible gaps, no widget borders and a selected
+  `small` toggle that drew nothing on the first expose, turned out to be one
+  missing piece of the server. See the next section.
+
+### Borders, the server's half of an exposure, and cursors (headless on the host; not yet on 9front)
+
+**An X server paints a window's border and background BEFORE it sends the
+Expose, and xshim never did.** The window code queued Exposes and left the
+pixels alone, so only a widget that cleared its own window ever showed a
+background. *That was the missing `small`.* Xaw shows a set Command or Toggle
+by SWAPPING its colours with `XtSetValues` (`XawCommandToggle`): the window
+background becomes the old foreground, and Label then draws its text in the
+old background colour. A toggle created set has the swap applied before it is
+realized. Its first Expose therefore found an unpainted white window, and
+Label drew white text on it. **Clicking repaired it**, because `XtSetValues`
+on a realized widget calls `XSetWindowBackground` and then `XClearArea`, which
+xshim did honour.
+
+- **`xs_exposerect(w, r)`** (`draw.c`) is the server's job for an absolute
+  rectangle. For each viewable window under it, parents first and children
+  bottom first, it paints the border, then the background, then queues an
+  Expose for the part of the inside that `r` covers. Map exposes the window's
+  subtree. Unmap, destroy and lower expose what the window covered of its
+  parent. A move, resize, border-width or stacking change exposes the parent
+  under the old and the new outer rectangles. A rio resize exposes the whole
+  tree from the root, which is now painted white like rio's own window.
+  *This is more than a server with backing store would send and never
+  less.*
+- **Backgrounds follow X.** `XCreateWindow` with no background attribute is
+  background **None**, which is never painted. It was white before, but it
+  was never painted either, so nothing that worked can change. ParentRelative
+  paints the nearest ancestor's background, tiled from that ancestor's origin.
+  `XCreateSimpleWindow` takes the pixel as before.
+- **Borders**: `xs_win` gained `bw`, `bdpixel` and `bdpix`, appended to the
+  struct. A window's x,y is its border's corner, so `xs_win_abs` adds `bw` at
+  each level and the inside starts `bw` further in. The border is the ring
+  between the outer rectangle and the inside, in the border pixel or the
+  border pixmap tiled from the window's origin. A pointer on the border
+  belongs to the window (`xs_win_outer` in the hit test), with negative
+  coordinates, as in X. `XSetWindowBorder`/`BorderPixmap` repaint at once
+  with no Expose. CWBorderWidth, `XSetWindowBorderWidth`, `XGetGeometry`,
+  `XGetWindowAttributes` and ConfigureNotify all carry the width now. The
+  colour Xaw draws with is xshim's default `*borderColor`, rio's DGreygreen.
+- **Still NOT done: clipping by children and siblings.** A parent's drawing
+  lands on its children and overlapping siblings paint over each other. That
+  was so before, and xawdemo's Form draws nothing of its own.
+- **Cursors** (`xs_cursor.c`, moved out of `xs_misc.c`): each X cursor
+  becomes a libdraw `Cursor`. It is kept as the two planes X paints,
+  foreground and background, and the libdraw `set` (black) and `clr` (white)
+  planes are built from whichever colour is dark, so `XRecolorCursor` works.
+  Plan 9 has no cursor font, so the shapes toolkits ask for are drawn here:
+  the I-beam, the watch, the crosshair, the four-way and two-way resize
+  arrows, the corners, the hand, X_cursor and the target. Each gets a
+  one-pixel outline made from its own pixels, which is what X's cursor-font
+  masks are. **`left_ptr` and every unknown shape are rio's own arrow**
+  (`esetcursor(nil)`). Glyph cursors read the source character as the shape,
+  since every toolkit's glyph cursor comes from the cursor font. Pixmap
+  cursors come from the depth-1 pixmaps' bits, cut to the 16x16 square that
+  keeps the hot spot. **Which cursor shows is X's rule**: the window under the
+  pointer or its nearest ancestor with one, with a pointer grab's cursor
+  overriding it until `XUngrabPointer`. `esetcursor` is called only on a
+  change.
+- **Measured headless**: the draw log of a host xawdemo run shows the set
+  toggle's inside painted `#000000` before its label is drawn, and a
+  `#55aaaa` ring around every widget. Pointer moves give the I-beam over the
+  AsciiText (24 pixels, hot spot 4,8) and the arrow elsewhere.
+  `xshim-test` gained B1-B8 (border geometry, inside origin, Expose on map,
+  and the parent exposed by a destroy, border included) and C1-C6. 0
+  failures. B4 and B8 fail against the old code, which kept every border
+  at 0.
+- **Tk is untouched**: the archive-pull simulation over Tk's 130 objects
+  loads only `xs_atom`, `xs_clip`, `xs_gc` and `xs_region` from libxshim,
+  none of which changed, and Tk defines its own cursor functions.
+- **The headless harness's own limit**: the host libdraw's `draw` only logs.
+  So the log shows what is painted and in what order, and nothing about
+  whether it looks right. That is 9front's to say.
+
+### Fill styles (headless on the host; not yet on 9front)
+
+**FillTiled, FillStippled and FillOpaqueStippled draw their pattern now.**
+They drew solid before, so an insensitive Xaw widget did not grey out.
+`xs_gcsrc` (`draw.c`) picks the source every GC-coloured primitive draws with:
+- **FillSolid**: the foreground.
+- **FillTiled**: the tile pixmap's own image, replicated for the call.
+- **FillStippled**: an RGBA32 image of the stipple, the foreground where it
+  is 1 and transparent where it is 0.
+- **FillOpaqueStippled**: the same with the background for 0.
+
+*Building the stipple as alpha is what makes it one mechanism*: libdraw's
+`line`, `poly`, `fillpoly` and `string` take a source but no mask, and the
+alpha does the masking for all of them.
+
+The pattern is anchored at the drawable's origin plus the GC's tile-stipple
+origin. libdraw aligns the source point with the primitive's anchor (r.min,
+p0, the first point, the text point), so `xs_gcsp` computes it from that
+anchor. Image text stays solid whatever the style, as X defines it, and a
+style whose pixmap is missing draws solid. The RGBA32 bytes are written a, b,
+g, r, i.e. little-endian `r8g8b8a8`, the same order `xs_colour`'s
+`(pixel << 8) | 0xFF` relies on.
+- **Unmeasured where it matters**: there is no `XGetImage` to read the pixels
+  back, and the host libdraw draws nothing, so `xshim-test`'s F1-F6 only say
+  that each style draws. **xawdemo's new Dim button is the measurement.** It
+  toggles Count's sensitivity. Xaw then draws the label with a TILED GC (a
+  2x2 fg/bg checker from `XmuCreateStippledPixmap`) and sets the window's
+  border to a stippled border pixmap. *Predicted*: Count's text and border
+  turn into a checker of black and white. *Refuted by*: solid text (the GC
+  path was not taken), or invisible or wrongly coloured text (the RGBA byte
+  order is wrong).
+- **Tk**: `xs_gc.c` changed only in a comment.
 
 ### LLP64
 
