@@ -496,3 +496,27 @@ friends are not authoritative.
   `EventUtil.c` uses a widget pointer as an `XContext` key (`(Window) w`, 32
   bits). It is unique only while the heap stays below 4 GB.
 - **Demo**: `sys/src/ape/demo/xshimxt`, Xt with no widget set.
+
+## First 9front run of xshimxt: Xt's resource overlay (fixed, awaiting rerun)
+
+`./6.out` died at once with `fault read addr=0x3c00000001 pc=0x3c00000001`,
+a jump through two 32-bit values read as one pointer. **The cause is
+`XrmResource` in `IntrinsicP.h`.** Upstream declares its quark fields
+`long`, so the struct overlays `XtResource` only where `long` is
+pointer-sized. Under kencc it is 32 bytes against 48, and
+`_XtCompileResourceList` rewrites every class's resource array in place
+through it. The arithmetic gives the exact `pc`: at offset 24,
+`xrm_default_addr` reads `resource_size` and `resource_offset` of a size-1
+resource at offset 60, and for an `XtRCallProc` default Xt calls that value.
+The fields are `intptr_t` now in both copies. It has to be `intptr_t` and
+not `long long`, which would break the overlay the other way on 386.
+`sys/lib/tests/xtlayout-xcheck.sh --control` passes on the fix and fails all
+7 checks on the old layout.
+
+**Xt must be rebuilt from clean**: no mkfile lists a header as a
+dependency, so `mk install` would keep the stale objects.
+
+The other `sizeof(long)` sites in Xt (`Resources.c`, `Varargs.c`,
+`Selection.c`) dispatch on size and fall through to pointer-sized arms, so
+they stay correct under LLP64. Selection's format-32 element is
+`sizeof(long)` = 4, which is what `xs_prop.c` stores.

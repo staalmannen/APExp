@@ -19,6 +19,10 @@
 #include <string.h>
 #include <time.h>
 
+/* kencc warns on an unused parameter, and on the first one (passed in a
+ * register, then spilled) even after a (void) cast; an empty if is a use */
+#define UNUSED(x)	if(x){}
+
 static Widget	canvas;
 static GC	gc;
 static char	lastkey[64] = "(press a key)";
@@ -48,7 +52,9 @@ redraw(void)
 static void
 expose(Widget w, XtPointer client, XEvent *e, Boolean *cont)
 {
-	(void)w; (void)client; (void)cont;
+	UNUSED(w);
+	UNUSED(client);
+	UNUSED(cont);
 	if(e->xexpose.count == 0)
 		redraw();
 }
@@ -56,16 +62,18 @@ expose(Widget w, XtPointer client, XEvent *e, Boolean *cont)
 static void
 tick(XtPointer client, XtIntervalId *id)
 {
-	(void)id;
 	redraw();
 	XtAppAddTimeOut((XtAppContext)client, 1000, tick, client);
+	UNUSED(id);
 }
 
 static void
 quit(Widget w, XEvent *e, String *params, Cardinal *n)
 {
-	(void)e; (void)params; (void)n;
 	XtAppSetExitFlag(XtWidgetToApplicationContext(w));
+	UNUSED(e);
+	UNUSED(params);
+	UNUSED(n);
 }
 
 static void
@@ -76,7 +84,9 @@ key(Widget w, XEvent *e, String *params, Cardinal *n)
 	int len;
 	char *name;
 
-	(void)w; (void)params; (void)n;
+	UNUSED(w);
+	UNUSED(params);
+	UNUSED(n);
 	len = XLookupString(&e->xkey, buf, sizeof buf - 1, &ks, NULL);
 	buf[len] = 0;
 	name = XKeysymToString(ks);
@@ -88,7 +98,9 @@ key(Widget w, XEvent *e, String *params, Cardinal *n)
 static void
 button(Widget w, XEvent *e, String *params, Cardinal *n)
 {
-	(void)w; (void)params; (void)n;
+	UNUSED(w);
+	UNUSED(params);
+	UNUSED(n);
 	snprintf(lastbutton, sizeof lastbutton, "button %u at %d,%d",
 		e->xbutton.button, e->xbutton.x, e->xbutton.y);
 	redraw();
