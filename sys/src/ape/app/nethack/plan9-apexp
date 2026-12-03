@@ -20,7 +20,7 @@ ARFLAGS=rv
 PREFIX=/
 
 # Binaries and supporting data.
-HACKDIR=/sys/libexec/nethackdir
+HACKDIR=/sys/games/nethackdir
 
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 # Careful, this directory is deleted on install.
@@ -41,8 +41,8 @@ WINSRC = $(WINTTYSRC)
 WINOBJ = $(WINTTYOBJ)
 WINLIB = $(WINTTYLIB)
 
-CHOWN=chown
-CHGRP=chgrp
+CHOWN=true
+CHGRP=true
 
 GAMEUID  = games
 GAMEGRP  = games
