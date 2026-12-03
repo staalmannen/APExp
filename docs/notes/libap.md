@@ -4316,3 +4316,346 @@ the invariants in section 1 are the test's and not the library's.
 **Its version marker earns its keep more than most**: the old
 library's ENOSYS is a legitimate output of the new one under `strict`,
 so a stale libap would look exactly like a working `strict` run.
+
+
+## network/: SOCK_NONBLOCK was `0`, and every https:// curl hung at the end
+
+**Symptom.** `curl -sSI --max-time 15 https://registry.npmjs.org/left-pad`
+printed the whole response and never returned; `--max-time` did not
+fire. It also hung every qpm `info` on qjs, since `std.urlGet` waits for
+curl to exit. Plain `http://` returned (`301`, exit 0).
+
+**The stack said where.** `acid` on curl: `ossl_shutdown` -> `SSL_read`
+-> `recv` -> `read` -> `_readbuf` -> `_RENDEZVOUS` -- curl 8.21's
+graceful TLS shutdown, reading for the server's `close_notify` with a
+2-second `poll()` budget (`DEFAULT_SHUTDOWN_TIMEOUT_MS`), blocked inside
+a read that should have answered EAGAIN. The second curl process in `ps`
+was `_copyproc`, forked when curl first polled the socket.
+
+**Two readings refuted on the way, by opening the code.** `_isregular`
+clearing `noblock` -- no: `_dirtostat` calls a devip (`I`) file a
+character device. `_readbuf` checking `b->n` unlocked and `putnext -
+getnext` locked -- no: both move together under the lock. So `noblock`
+really was 0, and `O_NONBLOCK` had never been set.
+
+**The cause.** `<sys/socket.h>` said `#define SOCK_NONBLOCK 0` (and
+`SOCK_CLOEXEC 0`), "no-ops on Plan9". A DEFINED `SOCK_NONBLOCK` is a
+claim of support: `cf-socket.c` asks `socket(type|SOCK_NONBLOCK)` and,
+under `#ifndef SOCK_NONBLOCK`, is the only place that would otherwise
+call `curlx_nonblock` -> `fcntl(F_SETFL, O_NONBLOCK)`. ORing in 0 asked
+for nothing, so **every curl socket on APExp was blocking**; transfers
+worked because data arrives, and only a read with nothing coming -- the
+shutdown -- showed it. The stub-that-claims-a-capability family: absent,
+curl would have used `fcntl` and worked.
+
+**Fix.** Linux's values (`0x800`, `0x80000`), and `socket()` and
+`socketpair()` strip them from the type before it is examined or
+recorded (`SO_TYPE` still answers `SOCK_STREAM`) and apply them through
+`fcntl`, via `_sock_typeflags`. A sweep of APE headers for other
+`#define <FLAG> 0` found none of this shape: the rest (`O_DIRECT`,
+`O_NOATIME`, `O_BINARY`, `O_NOFOLLOW` without symlinks) are hints whose
+no-op is a correct implementation.
+
+**Instrument.** `sys/lib/tests/socknonblock-test.c`: the flags, a plain
+socket as the control (a library setting O_NONBLOCK everywhere passes
+section 3), `SO_TYPE`, and LAST under `SIGALRM` the behaviour that hung
+-- `read` on an empty `SOCK_NONBLOCK` socketpair must be -1/EAGAIN.
+`socketpair` because a VM has no loopback by default. 0 failures under
+`gcc -DHOSTCHECK`; `_socknbmark` makes it fail to link against a libap
+without the fix. **Rebuild order matters**: the header is not a
+dependency of anything, so curl's objects keep the old 0 until they are
+recompiled -- libap, then `lib/curl` and `cmd/curl` with `mk clean`.
+=======
+## A thread does not share the creator's stack
+
+**Found through lz4, and the diagnosis it replaced was mine.**
+`archive-roundtrip` had reported `LZ4F frame decoding could not
+complete: invalid frame` beside `bytes identical`, and the reading
+written down at the time was that the EndMark never arrived — the
+frame, not the data. **Section 6 of the same script refuted that on
+its first complete run**: all three locally produced streams end
+
+    011b840  00 00 00 00 cf d7 f7 12
+    011b848
+
+which is four zero bytes of EndMark, four bytes of content checksum,
+then EOF — exactly the shape the section says it wants. *The host
+reference ends `ea 08 55 0a` and that difference means nothing*: it
+was a different corpus, so only the SHAPE was ever comparable, and
+comparing the checksum values would have been comparing two answers to
+two different questions.
+
+### What the three sections eliminated
+
+Sections 3, 4 and 5 vary the compressor — threaded through a pipe,
+`-T1` through a pipe, file to file — and fail identically. The NOTE
+fired: **the threaded and `-T1` streams are byte-identical**, so the
+compressor is cleared from two directions at once. The decode path
+calls `TPool_create(1, 1)` unconditionally, so `-T1` is a
+compression-only switch and **the decoder pool is the one thing never
+varied**.
+
+### The mechanism, and it was in this tree's own source
+
+`lz4io.c:2104-2106` declares `filesize`, `lastStatus` and
+`storedSkips` as LOCALS of `LZ4IO_decompressLZ4F`, and the worker job
+is handed all three BY ADDRESS. `pthread_create.c:85` is
+`_RFORK(RFFDG|RFPROC|RFMEM)`, and its own comment eleven lines below
+says it outright:
+
+> RFMEM shares data and bss [...] The STACK is not shared — `dupseg()`
+> gives `SG_STACK` a new segment whatever RFMEM says
+
+***That comment is there as a REASSURANCE.*** It explains why the
+parent returning through the child's frame does not disturb the child
+sitting in it — which is true, and useful, and the cost side of the
+identical fact was never written down. POSIX requires every thread to
+share the whole address space; here data, bss and the heap are shared
+and stacks are not, which makes **`&local` the one kind of address
+that silently names a different object in the two threads**.
+
+### One mechanism, three predictions, two already observed
+
+- `lastStatus` keeps its initial `1` → `END_PROCESS(26, ...)`. Seen.
+- `filesize` keeps its `0` → `Decompressed : 0 MiB`, which is the
+  same bug one field over and had been read as part of the frame
+  error. Seen, in the earlier `unlz4 sample.txt.lz4` run.
+- The payload is still correct, because the worker does its own
+  `fwrite` through a **shared file descriptor**. Seen.
+
+*So the shipped sample may never have been corrupt*, and the two
+"produced elsewhere" files stop being two hypotheses.
+
+### The instrument, and why it has four sections
+
+`sys/lib/tests/pthread-stack-test.c`. Section 3 alone cannot be read:
+a failure there is equally consistent with "threads do not share
+memory", "the start routine never ran" and "join did not wait", **all
+three of which this tree has actually had**. Sections 1 and 2 store to
+bss and to the heap and must PASS, which is what makes the stack the
+finding rather than threading in general; the worker also reads its own
+store back, so "the write did not happen" and "the write went
+somewhere the creator cannot see" are different outputs rather than
+one. Section 4 checks the creator's neighbouring locals are undamaged,
+ruling out a store that landed in the right frame at the wrong offset.
+0 failures on glibc; 1 on APExp, which is the known gap and not a
+regression.
+
+### What a fix would take
+
+Every thread would have to run on a stack allocated from the shared
+segment — **including the main one**, since the creator's frame is the
+thing being pointed at, and `main`'s stack is the private `SG_STACK`
+the kernel gives it. The machinery exists (this tree's `makecontext`
+switches stacks), but it reaches `main9.s`, `longjmp`'s contract and
+every debugger stack walk. Recorded in 0.6's inventory, not attempted.
+
+**The immediate consequence is one line**: `cmd/lz4/mkfile` stops
+defining `LZ4IO_MULTITHREAD`, restoring upstream's own non-Windows
+default (`lz4conf.h:45`, "Requires `<pthread>` support. Can't be
+reliably and portably tested at source code level"). *That default
+turns out to be right for a reason upstream states as uncertainty and
+this platform can state as a mechanism.*
+
+### Confirmed, in the order the two runs had to be read
+
+`pthread-stack-test` on the VM: sections 1 (bss) and 2 (heap) PASS,
+**3c FAILS**, section 4 PASSES — **1 failure**, against 0 on glibc. So
+a thread's store is visible through bss and through the heap and *not*
+through the creator's frame, and the creator's neighbouring locals are
+untouched, which rules out a store landing in the right frame at the
+wrong offset.
+
+Its disambiguator is the part worth keeping: it printed
+`worker ran=0, read back=0`. The worker's writes to `g.ran` and
+`g.saw` are subject to the same rule, `g` being a local too, so their
+not coming back says **the whole frame is private** rather than one
+store having gone astray. Had it printed `ran=1, read-back=42` the
+finding would have been a different one — a store that happened and
+landed somewhere the creator cannot see, i.e. a partially shared
+mapping — and the two are one observation without that read-back.
+
+Then `archive-roundtrip` with `LZ4IO_MULTITHREAD` undefined:
+**`COMPLETE, 0 failure(s)`**. Every lz4 section is `ok` — pipe and
+file, threaded and `-T1` compressors — and the file run reports
+`decoded 2527731 bytes` where the threaded decoder had reported
+`Decompressed : 0 MiB`. *The order mattered*: a stack that had turned
+out to be shared would have made the mkfile change mean something
+else entirely, so the test is read first and the package second.
+
+So one mechanism is confirmed directly by an instrument that isolates
+it and indirectly by the package that found it.
+
+### The instrument fault of the round, and it was silence
+
+Section 7 of `archive-roundtrip` runs the two shipped sample files, and
+it printed **a heading, no body, and then the COMPLETE line** — because
+it speaks only for a file it finds, and none of its candidate paths
+held one. *That reads exactly like "both samples decoded"* to anyone
+not holding the source. It prints `NOT FOUND` and lists every path it
+searched now, and says that a path on the command line is added to both
+lists.
+
+**The samples have not been re-tested since the fix**, and
+`unlz4 sample.txt.lz4` is now expected to decode: its two reported
+symptoms, `invalid frame` and `Decompressed : 0 MiB`, are exactly the
+pair this mechanism produces. One command retires half of that open
+item.
+
+### The lz4 sample decodes, and the xz one is now the whole item
+
+`archive-roundtrip $home/download/sample.txt.lz4` answers **`sample
+lz4: decodes`** on a file downloaded fresh from the same server. So
+the lz4 sample was never corrupt and the download path was never at
+fault: it was the decoder pool, which is the stack finding confirmed
+from the one direction that was still open. *Two hypotheses collapse
+to none.*
+
+**Section 7 printed a false failure in both runs, and it was the
+instrument's.** A path given on the command line was appended to BOTH
+sample lists, so an `.lz4` argument was handed to `unxz` as well —
+`File format not recognized`, reported as `sample xz: FAILS` **in a
+run where no xz sample was present at all** — and an `.xz` argument
+to `unlz4`, `Error 44 : Unrecognized header`. A FAILS line naming a
+sample that was never tried is worse than the silence it replaced one
+round earlier. Arguments are routed by SUFFIX now, and a name ending
+in neither is announced and ignored.
+
+### What `Compressed data is corrupt` rules out
+
+`unxz sample.txt.xz` says `Compressed data is corrupt`, and **the
+same `unxz` in the same run said `File format not recognized`** for
+the lz4 file it was wrongly handed. The two messages are different
+states: the second is a bad magic number, the first is a magic number
+that parsed. So
+
+- the download did not fetch an error page or an HTML body,
+- the file is not some other format under an `.xz` name,
+- and `hget` is cleared for small binaries, since the 246-byte lz4
+  sample from the same host decoded byte-perfectly.
+
+Two readings remain: the sample is genuinely bad at the source, or
+there is a decode path only that stream reaches. **The build host
+cannot settle it** — its egress proxy refuses `testaroo.com`, so no
+reference copy can be fetched here.
+
+`xz -lvv` is the cheapest next command: it reads the stream footer
+and the index and nothing else, so it succeeds or fails independently
+of the compressed blocks. Success says the tail is intact (so not a
+truncated download) and prints the check type, the block count and
+the declared compressed and uncompressed sizes; failure says the
+damage reaches the index.
+
+**If that does not separate them, the file is 380 bytes** and
+`sha1sum` plus `od -An -tx1` is a transcribable amount — reconstructed
+on the host, the hash makes the transcription self-checking, and the
+host's own `xz` then answers the question outright.
+
+
+**Confirmed on the VM.** `socknonblock-test` 0 failures, then -- once
+`lib/curl` and `cmd/curl` were rebuilt from clean --
+`curl -sSI --max-time 15 https://registry.npmjs.org/left-pad` prints the
+headers and returns `exit=0`. *The first attempt still hung, with a
+relinked curl*, because only libap had been rebuilt: curl decides at
+COMPILE time whether to call `fcntl`, so a relink against the fixed
+library could not reach it. Anything else linking `libcurl.a` -- php's
+`ext/curl` -- needs its curl objects rebuilt and itself relinked too.
+=======
+### The xz sample is exonerated by its own checksums
+
+`xz -lvv sample.txt.xz` answers `Compressed data is corrupt` as well,
+and that is the datum that settles it — because **`xz --list` never
+reads the compressed payload.** Measured on the build host rather than
+assumed: take a valid 96-byte xz file, flip one bit at offset 40 (well
+inside the payload), and `xz -t` answers `Compressed data is corrupt`
+with status 1 while **`xz -lvv` on the same file prints its entire
+detail table and exits 0**. So a damaged payload cannot produce that
+message from `-l`.
+
+And the container is intact, worked out by hand from 380 bytes of
+`od -An -tx1`:
+
+| structure | body | stored CRC32 | computed |
+|---|---|---|---|
+| stream header | `00 04` | `46b4d6e6` | match |
+| block header | `02 00 21 01 16 00 00 00` | `a3e52f74` | match |
+| index | `00 01 d7 02 d8 03 00 00` | `57088405` | match |
+| stream footer | `02 00 00 00 00 04` | `fb67c4b1` | match |
+
+Four for four, the two copies of the stream flags agree, and the
+index's own arithmetic closes on the file size: one block, unpadded
+343, uncompressed 472, so `12 + 344 + 12 + 12 = 380`, which is the
+length. Check type 0x04 is CRC64, filter 0x21 is LZMA2, props 0x16 is
+an 8 MiB dictionary — an entirely ordinary stream, not truncated and
+not another format wearing an `.xz` name.
+
+*Four independent checksums and one size identity are what turn "the
+download may be bad" from a live hypothesis into a refuted one*, and
+they cost one `od` and no rebuild. The transcription risk that usually
+makes a hand-read dump worthless is absent here for the same reason:
+a mis-read byte in any of those four fields would have broken its
+checksum.
+
+### What it points at, and the gap that hid it
+
+One mechanism covers both symptoms. The decode path parses the stream
+header, the block header and then the index and footer before and
+after the payload, so a mis-parse of any of those yields
+`LZMA_DATA_ERROR` from `unxz` and from `-l` alike.
+
+**Nothing in this tree had ever run `xz -l`.** Every section of
+`archive-roundtrip` compresses, decompresses and compares bytes, and
+the lz4 sections do the same, so an entire subcommand went unmeasured
+and `unxz` round-tripping 2.5MB said nothing about it. *A capability
+nothing exercises is not a capability anything has measured.*
+
+Section 5b closes it and **counts rather than reports**: a stream this
+tree's own `xz` wrote and its own `unxz` read back byte-identically in
+the section above MUST be listable. That is also the discriminator for
+what remains — if `$tmp/t1.xz` and `$tmp/t0.xz` fail to list, the
+listing path is broken for every file and the reproducer needs no
+download at all; if they list cleanly, then something narrow and
+nameable about this particular stream defeats a path that otherwise
+works, with the four CRC-verified structures already ruled out.
+
+### Section 5b passed, so the listing path works and the sample does not
+
+`xz -lvv` lists both locally made streams — `t1.xz` and `t0.xz`, the
+single-block and the `--block-size=65536` one — and `archive-roundtrip`
+stays at 0 failures. **So the listing path is not broken in general**,
+and the discriminator did its job: it was the cheaper of the two
+outcomes to hope for, and the one that leaves the question open rather
+than handing over a reproducer.
+
+What is left is the difference nobody had named. **t1.xz and t0.xz were
+written by APExp's own `xz`; the sample was written by GNU xz on
+Linux**, and *every section of this script is self to self* — APExp
+writes, APExp reads. Nothing in this tree has ever compared either side
+against a reference implementation. That is the `xz -l` gap one level
+up: **a writer and a reader that share one misunderstanding round-trip
+perfectly for ever**, and no amount of round-tripping can see it.
+
+### What the host already says, before the VM runs anything
+
+GNU xz compressing the same fixed 78-byte input produces
+
+    fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3 | e0 00 ...
+
+and `sample.txt.xz` begins
+
+    fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3 | e0 01 ...
+
+**Identical through all 24 bytes of stream header and block header**,
+diverging only where the LZMA2 payload begins. So the sample is an
+utterly ordinary CRC64 / LZMA2 / 8 MiB-dict stream — the third
+independent line of evidence that the file is not the problem, after
+the four CRC32s and the size identity.
+
+Section 5c is the courier: a fixed input, the tiny stream's `sha1sum`
+and `od`, and the host's own answer recorded in the comment (136 bytes,
+`d9be97b4fd66b8ea7c482ee047b7781c1ff70348`). **If the VM prints that
+hash the writer is cleared in one line**, with nothing to transcribe;
+if it differs, the hex names the field. The fixed input is what makes
+the comparison exact rather than a guess, and the hash is what makes a
+hand-copied dump trustworthy — a mis-read byte changes it.
+
