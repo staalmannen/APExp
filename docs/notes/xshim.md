@@ -769,6 +769,39 @@ xshim did honour.
   So the log shows what is painted and in what order, and nothing about
   whether it looks right. That is 9front's to say.
 
+### Fill styles (headless on the host; not yet on 9front)
+
+**FillTiled, FillStippled and FillOpaqueStippled draw their pattern now.**
+They drew solid before, so an insensitive Xaw widget did not grey out.
+`xs_gcsrc` (`draw.c`) picks the source every GC-coloured primitive draws with:
+- **FillSolid**: the foreground.
+- **FillTiled**: the tile pixmap's own image, replicated for the call.
+- **FillStippled**: an RGBA32 image of the stipple, the foreground where it
+  is 1 and transparent where it is 0.
+- **FillOpaqueStippled**: the same with the background for 0.
+
+*Building the stipple as alpha is what makes it one mechanism*: libdraw's
+`line`, `poly`, `fillpoly` and `string` take a source but no mask, and the
+alpha does the masking for all of them.
+
+The pattern is anchored at the drawable's origin plus the GC's tile-stipple
+origin. libdraw aligns the source point with the primitive's anchor (r.min,
+p0, the first point, the text point), so `xs_gcsp` computes it from that
+anchor. Image text stays solid whatever the style, as X defines it, and a
+style whose pixmap is missing draws solid. The RGBA32 bytes are written a, b,
+g, r, i.e. little-endian `r8g8b8a8`, the same order `xs_colour`'s
+`(pixel << 8) | 0xFF` relies on.
+- **Unmeasured where it matters**: there is no `XGetImage` to read the pixels
+  back, and the host libdraw draws nothing, so `xshim-test`'s F1-F6 only say
+  that each style draws. **xawdemo's new Dim button is the measurement.** It
+  toggles Count's sensitivity. Xaw then draws the label with a TILED GC (a
+  2x2 fg/bg checker from `XmuCreateStippledPixmap`) and sets the window's
+  border to a stippled border pixmap. *Predicted*: Count's text and border
+  turn into a checker of black and white. *Refuted by*: solid text (the GC
+  path was not taken), or invisible or wrongly coloured text (the RGBA byte
+  order is wrong).
+- **Tk**: `xs_gc.c` changed only in a comment.
+
 ### LLP64
 
 - **`Actions.c` lost every pointer-sized resource.** Its `set-values()` and

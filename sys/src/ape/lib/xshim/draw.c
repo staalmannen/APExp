@@ -8,6 +8,7 @@
  * image, so each call makes a 1x1 replicated image of the foreground and frees
  * it afterwards.  Each drawing is offset into its window and clipped to the
  * window's visible rectangle.  The GC's own clip mask is not applied yet.
+ * The fill style picks the source: see xs_gcsrc.
  *
  * A drawable is a window, drawn on the rio window's image (libdraw's screen),
  * or a pixmap, which is its own image (xs_pixmap.c).  xs_target says which
@@ -66,6 +67,135 @@ xs_ink(Image *dst, unsigned long pixel)
 		return allocimage(xs_dpy, Rect(0, 0, 1, 1), GREY1, 1,
 			(pixel & 1) ? DWhite : DBlack);
 	return xs_colour(pixel);
+}
+
+/*
+ * The source a GC draws with, by its fill style.  FillSolid is the
+ * foreground.  FillTiled is the tile pixmap itself, replicated for the
+ * call.  FillStippled is the foreground where the stipple is 1 and
+ * transparent where it is 0, built as an RGBA32 image so that every
+ * primitive -- draw, line, poly, fillpoly, string -- takes it as an ordinary
+ * source and the alpha does the masking.  FillOpaqueStippled is the same
+ * with the background where it is 0.  A style whose pixmap is missing draws
+ * solid, as X's default tile is a pixmap of the foreground.
+ *
+ * *torg is the absolute point the pattern's (0,0) sits on: the drawable's
+ * origin plus the GC's tile-stipple origin.  xs_gcsp gives the source point
+ * to pass with an absolute anchor -- r.min for draw, p0 for line and poly,
+ * the first point for fillpoly, the text's point for string -- since
+ * libdraw aligns the source with that.  xs_gcdone releases what xs_gcsrc
+ * gave.
+ */
+enum { Own = XS_GCOWN, Unrepl = XS_GCUNREPL };
+
+static uchar*
+bitsof(Image *i, int *bpl)
+{
+	uchar *b;
+	int n;
+
+	*bpl = (Dx(i->r) + 7) / 8;
+	n = *bpl * Dy(i->r);
+	b = malloc(n);
+	if(b == nil)
+		return nil;
+	if(unloadimage(i, i->r, b, n) < 0){
+		free(b);
+		return nil;
+	}
+	return b;
+}
+
+/* a pixel as an RGBA32 value for dst: a depth-1 drawable's pixel is a bit */
+static ulong
+rgba(Image *dst, unsigned long pixel)
+{
+	if(dst->depth == 1)
+		return (pixel & 1) ? 0xFFFFFFFF : 0x000000FF;
+	return ((pixel & 0xFFFFFF) << 8) | 0xFF;
+}
+
+static Image*
+stippled(Image *dst, Image *st, unsigned long fg, unsigned long bg, int opaque)
+{
+	Image *i;
+	uchar *b, *d, *q;
+	ulong f, k, v;
+	int bpl, w, h, x, y;
+
+	if((b = bitsof(st, &bpl)) == nil)
+		return nil;
+	w = Dx(st->r);
+	h = Dy(st->r);
+	d = malloc(4 * w * h);
+	if(d == nil){
+		free(b);
+		return nil;
+	}
+	f = rgba(dst, fg);
+	k = opaque ? rgba(dst, bg) : 0;	/* 0: transparent, premultiplied */
+	q = d;
+	for(y = 0; y < h; y++)
+		for(x = 0; x < w; x++){
+			v = (b[y*bpl + x/8] & (0x80 >> (x%8))) ? f : k;
+			/* r8g8b8a8, stored little-endian: a, b, g, r */
+			*q++ = v;
+			*q++ = v >> 8;
+			*q++ = v >> 16;
+			*q++ = v >> 24;
+		}
+	free(b);
+	i = allocimage(xs_dpy, Rect(0, 0, w, h), RGBA32, 1, DTransparent);
+	if(i != nil)
+		loadimage(i, i->r, d, 4 * w * h);
+	free(d);
+	return i;
+}
+
+Image*
+xs_gcsrc(Image *dst, GC gc, Point org, Point *torg, int *how)
+{
+	Image *pm, *i;
+
+	*torg = Pt(org.x + gc->ts_x_origin, org.y + gc->ts_y_origin);
+	*how = Own;
+	switch(gc->fill_style){
+	case FillTiled:
+		if(gc->tile != None && (pm = xs_pixmap_image(gc->tile)) != nil){
+			replclipr(pm, 1, pm->r);
+			*how = Unrepl;
+			return pm;
+		}
+		break;
+	case FillStippled:
+	case FillOpaqueStippled:
+		if(gc->stipple != None && (pm = xs_pixmap_image(gc->stipple)) != nil
+		&& pm->depth == 1){
+			i = stippled(dst, pm, gc->foreground, gc->background,
+				gc->fill_style == FillOpaqueStippled);
+			if(i != nil)
+				return i;
+		}
+		break;
+	}
+	return xs_ink(dst, gc->foreground);
+}
+
+Point
+xs_gcsp(Image *src, Point at, Point torg)
+{
+	return addpt(src->r.min, subpt(at, torg));
+}
+
+void
+xs_gcdone(Image *src, int how)
+{
+	if(src == nil)
+		return;
+	if(how == Unrepl)
+		replclipr(src, 0, src->r);
+	else
+		freeimage(src);
 }
 
 /* a 1x1 replicated image of a TrueColor pixel */
@@ -245,22 +375,23 @@ int
 XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	unsigned int width, unsigned int height)
 {
-	Point org;
+	Point org, torg;
 	Image *dst;
-	Rectangle clip;
+	Rectangle clip, r;
 	Image *c;
+	int how;
 
 	USED(dpy);
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
-	c = xs_ink(dst, gc->foreground);
+	c = xs_gcsrc(dst, gc, org, &torg, &how);
 	if(c == nil)
 		return 0;
+	r = Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height);
 	xs_clipbegin(dst, clip);
-	draw(dst, Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height),
-		c, nil, ZP);
+	draw(dst, r, c, nil, xs_gcsp(c, r.min, torg));
 	xs_clipend(dst);
-	freeimage(c);
+	xs_gcdone(c, how);
 	return 1;
 }
 
@@ -294,16 +425,16 @@ XDrawRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 int
 XDrawLine(Display *dpy, Drawable d, GC gc, int x1, int y1, int x2, int y2)
 {
-	Point org, p0, p1;
+	Point org, torg, p0, p1;
 	Image *dst;
 	Rectangle clip;
 	Image *c;
-	int radius;
+	int radius, how;
 
 	USED(dpy);
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
-	c = xs_ink(dst, gc->foreground);
+	c = xs_gcsrc(dst, gc, org, &torg, &how);
 	if(c == nil)
 		return 0;
 	/* X's width 1 is a one-pixel line: radius 0 */
@@ -311,8 +442,8 @@ XDrawLine(Display *dpy, Drawable d, GC gc, int x1, int y1, int x2, int y2)
 	p0 = Pt(org.x + x1, org.y + y1);
 	p1 = Pt(org.x + x2, org.y + y2);
 	xs_clipbegin(dst, clip);
-	line(dst, p0, p1, 0, 0, radius, c, ZP);
+	line(dst, p0, p1, 0, 0, radius, c, xs_gcsp(c, p0, torg));
 	xs_clipend(dst);
-	freeimage(c);
+	xs_gcdone(c, how);
 	return 1;
 }

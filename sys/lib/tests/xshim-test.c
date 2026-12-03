@@ -284,6 +284,45 @@ main(void)
 		XFreePixmap(dpy, msk);
 	}
 
+	/*
+	 * Fill styles.  Only that each draws is asserted: there is no
+	 * XGetImage to read the pixels back, so whether the pattern LOOKS
+	 * right is xawdemo's Dim button on 9front.  F5 is the case X defines
+	 * specially -- image text ignores the fill style.
+	 */
+	{
+		static char st[] = { 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA };
+		Pixmap stip, tile;
+		GC fgc;
+
+		stip = XCreateBitmapFromData(dpy, w, st, 8, 8);
+		tile = XCreatePixmapFromBitmapData(dpy, w, st, 8, 8, 0x000000, 0xFFFFFF,
+			DefaultDepth(dpy, DefaultScreen(dpy)));
+		fgc = XCreateGC(dpy, w, 0, NULL);
+		XSetForeground(dpy, fgc, 0x0000FF);
+		XSetBackground(dpy, fgc, 0xFFFF00);
+		XSetTile(dpy, fgc, tile);
+		XSetStipple(dpy, fgc, stip);
+		XSetTSOrigin(dpy, fgc, 3, 5);
+		XSetFillStyle(dpy, fgc, FillTiled);
+		check(XFillRectangle(dpy, w, fgc, 2, 2, 20, 20), "F1: a tiled rectangle draws");
+		XSetFillStyle(dpy, fgc, FillStippled);
+		check(XFillRectangle(dpy, w, fgc, 2, 2, 20, 20)
+			&& XDrawLine(dpy, w, fgc, 0, 0, 30, 9)
+			&& XFillArc(dpy, w, fgc, 0, 0, 20, 20, 0, 360*64),
+			"F2: stippled rectangle, line and arc draw");
+		XSetFillStyle(dpy, fgc, FillOpaqueStippled);
+		check(XDrawString(dpy, w, fgc, 5, 30, "grey", 4), "F3: opaque-stippled text draws");
+		XSetFillStyle(dpy, fgc, FillTiled);
+		check(XDrawString(dpy, w, fgc, 5, 30, "grey", 4), "F4: tiled text draws, which is Xaw's insensitive Label");
+		check(XDrawImageString(dpy, w, fgc, 5, 30, "grey", 4), "F5: image text draws, solid whatever the style");
+		XSetTile(dpy, fgc, None);
+		check(XFillRectangle(dpy, w, fgc, 2, 2, 4, 4), "F6: FillTiled with no tile draws solid rather than failing");
+		XFreeGC(dpy, fgc);
+		XFreePixmap(dpy, tile);
+		XFreePixmap(dpy, stip);
+	}
+
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");
 
 	/* nothing has been typed or moved yet, so nothing should be queued;

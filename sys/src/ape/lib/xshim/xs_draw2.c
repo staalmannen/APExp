@@ -43,28 +43,29 @@ abspoints(XPoint *pts, int n, int mode, Point org)
 int
 XDrawPoints(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int mode)
 {
-	Point org, *p;
+	Point org, torg, *p;
 	Image *dst, *c;
 	Rectangle clip;
-	int i;
+	int i, how;
 
 	USED(dpy);
 	if(n <= 0)
 		return 1;
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
-	if((c = xs_ink(dst, gc->foreground)) == nil)
+	if((c = xs_gcsrc(dst, gc, org, &torg, &how)) == nil)
 		return 0;
 	if((p = abspoints(pts, n, mode, org)) == nil){
-		freeimage(c);
+		xs_gcdone(c, how);
 		return 0;
 	}
 	xs_clipbegin(dst, clip);
 	for(i = 0; i < n; i++)
-		draw(dst, Rect(p[i].x, p[i].y, p[i].x + 1, p[i].y + 1), c, nil, ZP);
+		draw(dst, Rect(p[i].x, p[i].y, p[i].x + 1, p[i].y + 1), c, nil,
+			xs_gcsp(c, p[i], torg));
 	xs_clipend(dst);
 	free(p);
-	freeimage(c);
+	xs_gcdone(c, how);
 	return 1;
 }
 
@@ -88,29 +89,32 @@ radius(GC gc)
 int
 XDrawLines(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int mode)
 {
-	Point org, *p;
+	Point org, torg, *p;
 	Image *dst, *c;
 	Rectangle clip;
+	int how;
 
 	USED(dpy);
 	if(n <= 0)
 		return 1;
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
-	if((c = xs_ink(dst, gc->foreground)) == nil)
+	if((c = xs_gcsrc(dst, gc, org, &torg, &how)) == nil)
 		return 0;
 	if((p = abspoints(pts, n, mode, org)) == nil){
-		freeimage(c);
+		xs_gcdone(c, how);
 		return 0;
 	}
 	xs_clipbegin(dst, clip);
 	if(n == 1)
-		draw(dst, Rect(p[0].x, p[0].y, p[0].x + 1, p[0].y + 1), c, nil, ZP);
+		draw(dst, Rect(p[0].x, p[0].y, p[0].x + 1, p[0].y + 1), c, nil,
+			xs_gcsp(c, p[0], torg));
 	else
-		poly(dst, p, n, Endsquare, Endsquare, radius(gc), c, ZP);
+		poly(dst, p, n, Endsquare, Endsquare, radius(gc), c,
+			xs_gcsp(c, p[0], torg));
 	xs_clipend(dst);
 	free(p);
-	freeimage(c);
+	xs_gcdone(c, how);
 	return 1;
 }
 
@@ -130,9 +134,10 @@ int
 XFillPolygon(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int shape,
 	int mode)
 {
-	Point org, *p;
+	Point org, torg, *p;
 	Image *dst, *c;
 	Rectangle clip;
+	int how;
 
 	USED(dpy);
 	USED(shape);
@@ -140,18 +145,19 @@ XFillPolygon(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int shape,
 		return 1;
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
-	if((c = xs_ink(dst, gc->foreground)) == nil)
+	if((c = xs_gcsrc(dst, gc, org, &torg, &how)) == nil)
 		return 0;
 	if((p = abspoints(pts, n, mode, org)) == nil){
-		freeimage(c);
+		xs_gcdone(c, how);
 		return 0;
 	}
 	xs_clipbegin(dst, clip);
 	/* libdraw's wind: 1 is even-odd, ~0 non-zero winding */
-	fillpoly(dst, p, n, gc->fill_rule == EvenOddRule ? 1 : ~0, c, ZP);
+	fillpoly(dst, p, n, gc->fill_rule == EvenOddRule ? 1 : ~0, c,
+		xs_gcsp(c, p[0], torg));
 	xs_clipend(dst);
 	free(p);
-	freeimage(c);
+	xs_gcdone(c, how);
 	return 1;
 }
 

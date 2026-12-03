@@ -24,6 +24,13 @@ extern Image	*xs_target(Drawable d, Point *org, Rectangle *clip);
 /* the source image for a pixel on dst, which may be a depth-1 pixmap (draw.c) */
 extern Image	*xs_ink(Image *dst, unsigned long pixel);
 
+/* the source a GC's fill style draws with on dst, the absolute origin of its
+ * pattern, the source point for an absolute anchor, and its release (draw.c) */
+enum { XS_GCOWN = 1, XS_GCUNREPL = 2 };	/* *how: free it, or un-replicate it */
+extern Image	*xs_gcsrc(Image *dst, GC gc, Point org, Point *torg, int *how);
+extern Point	xs_gcsp(Image *src, Point at, Point torg);
+extern void	xs_gcdone(Image *src, int how);
+
 /* the image behind a pixmap id, or nil if d is not a pixmap (xs_pixmap.c) */
 extern Image	*xs_pixmap_image(Drawable d);
 
