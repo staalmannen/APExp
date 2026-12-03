@@ -83,6 +83,14 @@ in this Software without prior written authorization from The Open Group.
 #include "Vendor.h"
 #include "VendorP.h"
 #include <X11/Xatom.h>
+
+/*
+ * APExp: the default VendorShell, which this file's class records name as
+ * their superclass, is in an archive of its own and found through THIS line,
+ * so that 6l reaches it only after every library the program named -- a
+ * widget set's VendorShell first.  See sys/src/ape/lib/xtvendor/mkfile.
+ */
+#pragma lib "/$M/lib/ape/libXtvendor.a"
 #include <X11/Xlocale.h>
 #include <X11/ICE/ICElib.h>
 #include <stdio.h>

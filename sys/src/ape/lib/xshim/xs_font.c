@@ -5,38 +5,68 @@
 #include "xshim_p.h"
 
 /* xs_xdisplay.c: the standard font structure */
-extern void	*xs_newfont(XID fid, int ascent, int descent, int width);
+extern void	*xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd);
 extern XID	xs_fontfid(void *fs);
+extern void	xs_freefontstruct(void *fs);
+
+/* xs_xlfd.c: X font names to native font files */
+extern char	*xs_fontpath(char *name);
+extern char	*xs_fontxlfd(char *name);
 
 /*
- * Fonts, backed by libdraw's font support.  An X font id is an index into a
- * table of libdraw Fonts, plus one, so None (0) means "the default font".
+ * Fonts, backed by libdraw's.  An X font id is an index into a table of
+ * libdraw Fonts, plus one, so None (0) means "the default font".
  *
- * An X font name is handed to libdraw's openfont, which takes a Plan 9 font
- * file.  X names such as "fixed" or "-misc-fixed-..." are not Plan 9 files, so
- * they fall back to libdraw's default font.  That is the honest mapping for
- * now: the names are not translated, and any X font name gets the native one.
+ * An X name is resolved to a Plan 9 font file by xs_xlfd.c, which knows what
+ * /lib/font/bit holds: "fixed" is fixed/unicode.6x13.font, an XLFD asking for
+ * 14-pixel bold helvetica gets the nearest bold lucidasans, and so on.  A name
+ * that resolves to nothing fails, as in X, and the caller decides; but "fixed"
+ * and "variable" never fail -- if the catalogue has nothing for them they are
+ * the display's default font -- because Xt's last resort is "fixed", and a
+ * client that cannot get it gives up entirely.
  */
 
 static Font	**fonts;
+static char	**names;	/* the XLFD each id was loaded as, or nil */
 static ulong	nfonts;
 
-static XID
-addfont(Font *f)
+/* the X core aliases that must not fail: see above */
+static int
+corealias(char *name)
 {
-	ulong n, old;
-	Font **t;
+	return strcmp(name, "fixed") == 0 || strcmp(name, "variable") == 0
+		|| strcmp(name, "FIXED") == 0 || strcmp(name, "VARIABLE") == 0
+		|| strcmp(name, "Fixed") == 0 || strcmp(name, "Variable") == 0;
+}
 
+static XID
+addfont(Font *f, char *xlfd)
+{
+	ulong n, old, i;
+	Font **t;
+	char **nt;
+
+	for(i = 0; i < nfonts; i++)
+		if(fonts[i] == nil)
+			goto found;
 	old = nfonts;
 	n = old ? old + 16 : 16;
 	t = realloc(fonts, n * sizeof *t);
 	if(t == nil)
 		return None;
-	memset(t + old, 0, (n - old) * sizeof *t);
 	fonts = t;
+	nt = realloc(names, n * sizeof *nt);
+	if(nt == nil)
+		return None;
+	names = nt;
+	memset(fonts + old, 0, (n - old) * sizeof *t);
+	memset(names + old, 0, (n - old) * sizeof *nt);
 	nfonts = n;
-	fonts[old] = f;
-	return old + 1;
+	i = old;
+found:
+	fonts[i] = f;
+	names[i] = xlfd;
+	return i + 1;
 }
 
 /* the libdraw Font for an X font id; the default font for None */
@@ -52,41 +82,63 @@ XID
 XLoadFont(Display *dpy, char *name)
 {
 	Font *f;
+	char *path;
 
 	USED(dpy);
-	f = nil;
-	if(name != nil && strcmp(name, "fixed") != 0)
-		f = openfont(xs_dpy, name);
-	if(f == nil)
+	if(name == nil)
 		return None;
-	return addfont(f);
+	f = nil;
+	path = xs_fontpath(name);
+	if(path != nil){
+		f = openfont(xs_dpy, path);
+		free(path);
+	}
+	if(f == nil){
+		if(!corealias(name))
+			return None;
+		f = xs_dpy->defaultfont;	/* never freed: see XUnloadFont */
+	}
+	return addfont(f, xs_fontxlfd(name));
 }
 
 /* a font structure with the standard layout (xs_xdisplay.c) */
-void*
-XLoadQueryFont(Display *dpy, char *name)
+static void*
+newfont(XID id)
 {
 	Font *f;
-	XID id;
 
-	USED(dpy);
-	id = XLoadFont(dpy, name);
 	f = fontof(id);
 	if(f == nil)
 		return nil;
-	return xs_newfont(id, f->ascent, f->height - f->ascent, f->width);
+	/*
+	 * libdraw's Font.width is the widest character LOADED so far, which for
+	 * a font just opened can be nothing; 'M' is loaded here so the width is
+	 * at least that of a wide character.  Per-character widths are not
+	 * kept (per_char is nil), so X clients measure with XTextWidth, which
+	 * asks libdraw.
+	 */
+	stringwidth(f, "M");
+	return xs_newfont(id, f->ascent, f->height - f->ascent,
+		f->width > 0 ? f->width : stringwidth(f, "M"),
+		id != None && id <= nfonts ? names[id - 1] : nil);
+}
+
+void*
+XLoadQueryFont(Display *dpy, char *name)
+{
+	XID id;
+
+	id = XLoadFont(dpy, name);
+	if(id == None)
+		return nil;
+	return newfont(id);
 }
 
 void*
 XQueryFont(Display *dpy, XID id)
 {
-	Font *f;
-
 	USED(dpy);
-	f = fontof(id);
-	if(f == nil)
-		return nil;
-	return xs_newfont(id, f->ascent, f->height - f->ascent, f->width);
+	return newfont(id);
 }
 
 /* the default font is libdraw's and is never freed */
@@ -96,63 +148,207 @@ XUnloadFont(Display *dpy, XID id)
 	USED(dpy);
 	if(id == None || id > nfonts || fonts[id - 1] == nil)
 		return 0;
-	freefont(fonts[id - 1]);
+	if(fonts[id - 1] != xs_dpy->defaultfont)
+		freefont(fonts[id - 1]);
 	fonts[id - 1] = nil;
+	names[id - 1] = nil;
 	return 1;
 }
 
 int
 XFreeFont(Display *dpy, void *fs)
 {
-	USED(dpy);
-	if(fs != nil)
-		free(fs);
+	XUnloadFont(dpy, xs_fontfid(fs));
+	xs_freefontstruct(fs);
 	return 1;
 }
 
-/* X's y is the baseline; libdraw's point is the top of the text */
+/*
+ * Text, in a given font: X's y is the baseline and libdraw's point is the top
+ * of the text.  With 'image' the text's cell (its width by the font's height)
+ * is first filled with the GC's background, which is XDrawImageString.  The
+ * string is UTF-8, as every string libdraw draws -- the font sets' Xmb and
+ * Xutf8 calls pass theirs straight through; 'runes', if not nil, is drawn
+ * instead of it, which is how the CORE calls below arrive (one rune a byte).  X counts a string in BYTES and libdraw's stringn in
+ * RUNES, so n is converted with utfnlen: passing the byte count through would
+ * read past the end of any string with a multibyte character in it that is
+ * not NUL-terminated, which X strings need not be.  The font sets (xs_fontset.c) and the 16-bit calls
+ * below come through here with a font id of their own.
+ */
 int
-XDrawString(Display *dpy, Drawable d, GC gc, int x, int y, char *s, int n)
+xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
+	int n, int image)
 {
 	Font *f;
-	Image *c;
+	Image *c, *bg, *dst;
 	Point org, p;
-	Image *dst;
 	Rectangle clip;
+	int w;
 
-	USED(dpy);
 	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
-	f = fontof(gc->font);
-	if(f == nil)
-		return 0;
+	f = fontof(fid);
+	if(f == nil || n <= 0)
+		return f != nil;
+	if(runes == nil)
+		n = utfnlen(s, n);
 	c = xs_ink(dst, gc->foreground);
 	if(c == nil)
 		return 0;
 	p = Pt(org.x + x, org.y + y - f->ascent);
 	xs_clipbegin(dst, clip);
-	stringn(dst, p, c, ZP, f, s, n);
+	if(image){
+		w = runes != nil ? runestringnwidth(f, runes, n) : stringnwidth(f, s, n);
+		bg = xs_ink(dst, gc->background);
+		if(bg != nil){
+			draw(dst, Rect(p.x, p.y, p.x + w, p.y + f->height), bg, nil, ZP);
+			freeimage(bg);
+		}
+	}
+	if(runes != nil)
+		runestringn(dst, p, c, ZP, f, runes, n);
+	else
+		stringn(dst, p, c, ZP, f, s, n);
 	xs_clipend(dst);
 	freeimage(c);
 	return 1;
 }
 
+/* the width of text in a given font: UTF-8, or runes if not nil */
+int
+xs_textwidth(XID fid, char *s, Rune *runes, int n)
+{
+	Font *f;
+
+	f = fontof(fid);
+	if(f == nil || n <= 0)
+		return 0;
+	if(runes != nil)
+		return runestringnwidth(f, runes, n);
+	return stringnwidth(f, s, utfnlen(s, n));
+}
+
+
+/* X's XChar2b: two bytes, the high one first; here one rune each */
+typedef struct { uchar byte1, byte2; } Char2b;
+
+static Rune*
+torunes(Char2b *s, int n)
+{
+	Rune *r;
+	int i;
+
+	r = malloc((n > 0 ? n : 1) * sizeof *r);
+	if(r == nil)
+		return nil;
+	for(i = 0; i < n; i++)
+		r[i] = s[i].byte1 << 8 | s[i].byte2;
+	return r;
+}
+
+/*
+ * The CORE text calls -- XDrawString, XDrawImageString, XTextWidth -- take
+ * 8-bit strings, a byte a character, and an iso10646 font's first 256 code
+ * points are Latin-1, so each byte is widened to one rune.  They are NOT
+ * UTF-8, and were until Xaw: an AsciiText measures and paints its buffer a
+ * byte at a time (XTextWidth(fs, &c, 1)), so a two-byte character was two
+ * characters to it and the redraw began in the middle of one.  Unicode text
+ * goes through the font sets' Xmb/Xutf8/Xwc calls, which is what Xaw's
+ * international mode uses -- on by default here (xs_xdisplay.c).
+ */
+static Rune*
+latin1runes(char *s, int n)
+{
+	Rune *r;
+	int i;
+
+	r = malloc((n > 0 ? n : 1) * sizeof *r);
+	if(r == nil)
+		return nil;
+	for(i = 0; i < n; i++)
+		r[i] = (uchar)s[i];
+	return r;
+}
+
+static int
+latin1text(Drawable d, GC gc, int x, int y, char *s, int n, int image)
+{
+	Rune *r;
+	int ok;
+
+	if(s == nil || n <= 0)
+		return xs_drawtext(d, gc, gc->font, x, y, "", nil, 0, image);
+	if((r = latin1runes(s, n)) == nil)
+		return 0;
+	ok = xs_drawtext(d, gc, gc->font, x, y, nil, r, n, image);
+	free(r);
+	return ok;
+}
+
+int
+XDrawString(Display *dpy, Drawable d, GC gc, int x, int y, char *s, int n)
+{
+	USED(dpy);
+	return latin1text(d, gc, x, y, s, n, 0);
+}
+
+int
+XDrawImageString(Display *dpy, Drawable d, GC gc, int x, int y, char *s, int n)
+{
+	USED(dpy);
+	return latin1text(d, gc, x, y, s, n, 1);
+}
+
+int
+XDrawString16(Display *dpy, Drawable d, GC gc, int x, int y, void *s, int n)
+{
+	Rune *r;
+	int ok;
+
+	USED(dpy);
+	if((r = torunes(s, n)) == nil)
+		return 0;
+	ok = xs_drawtext(d, gc, gc->font, x, y, nil, r, n, 0);
+	free(r);
+	return ok;
+}
+
+int
+XDrawImageString16(Display *dpy, Drawable d, GC gc, int x, int y, void *s, int n)
+{
+	Rune *r;
+	int ok;
+
+	USED(dpy);
+	if((r = torunes(s, n)) == nil)
+		return 0;
+	ok = xs_drawtext(d, gc, gc->font, x, y, nil, r, n, 1);
+	free(r);
+	return ok;
+}
+
+int
+XTextWidth16(void *fs, void *s, int n)
+{
+	Rune *r;
+	int w;
+
+	if(s == nil || (r = torunes(s, n)) == nil)
+		return 0;
+	w = xs_textwidth(fs != nil ? xs_fontfid(fs) : None, nil, r, n);
+	free(r);
+	return w;
+}
+
 int
 XTextWidth(void *fs, char *s, int n)
 {
-	Font *f;
-	char *buf;
+	Rune *r;
 	int w;
 
-	f = fs != nil ? fontof(xs_fontfid(fs)) : xs_dpy->defaultfont;
-	if(f == nil || s == nil)
+	if(s == nil || n <= 0 || (r = latin1runes(s, n)) == nil)
 		return 0;
-	buf = malloc(n + 1);
-	if(buf == nil)
-		return 0;
-	memmove(buf, s, n);
-	buf[n] = 0;
-	w = stringwidth(f, buf);
-	free(buf);
+	w = xs_textwidth(fs != nil ? xs_fontfid(fs) : None, nil, r, n);
+	free(r);
 	return w;
 }

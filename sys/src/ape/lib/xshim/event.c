@@ -319,6 +319,26 @@ XIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
 	}
 }
 
+/* like XIfEvent, but the event stays in the queue */
+int
+XPeekIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
+{
+	int i, n;
+
+	USED(dpy);
+	n = 0;
+	for(;;){
+		flushexpose();
+		i = match(xs_xdisplay(), pred, arg, n);
+		if(i >= 0){
+			*e = queue[(qhead + i) % QLEN];
+			return 0;
+		}
+		n = qlen;
+		pump();
+	}
+}
+
 Bool
 XCheckIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
 {
@@ -420,4 +440,45 @@ XQueryPointer(Display *dpy, Window w, Window *root, Window *child,
 	if(mask != nil)
 		*mask = lastmouse.buttons;
 	return True;
+}
+
+/*
+ * XWarpPointer moves the real pointer (libdraw's emoveto): to (dx,dy) in dst,
+ * or by (dx,dy) when dst is None.  X's source-window condition -- move only
+ * if the pointer is in that rectangle of src -- is honoured.
+ */
+int
+XWarpPointer(Display *dpy, Window src, Window dst, int sx, int sy,
+	unsigned int sw, unsigned int sh, int dx, int dy)
+{
+	xs_win *s, *d;
+	Point p;
+	int ax, ay, rx, ry;
+
+	USED(dpy);
+	p = lastmouse.xy;
+	if(src != None){
+		s = xs_win_find(src);
+		if(s == nil)
+			return 0;
+		xs_win_rel(s, p.x, p.y, &rx, &ry);
+		if(sw == 0)
+			sw = s->w - sx;
+		if(sh == 0)
+			sh = s->h - sy;
+		if(rx < sx || ry < sy || rx >= sx + (int)sw || ry >= sy + (int)sh)
+			return 1;
+	}
+	if(dst == None)
+		p = addpt(p, Pt(dx, dy));
+	else{
+		d = xs_win_find(dst);
+		if(d == nil)
+			return 0;
+		xs_win_abs(d, &ax, &ay);
+		p = Pt(ax + dx, ay + dy);
+	}
+	emoveto(p);
+	lastmouse.xy = p;
+	return 1;
 }

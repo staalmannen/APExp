@@ -157,6 +157,24 @@ xs_win_destroy(xs_win *w)
 	free(w);
 }
 
+/* w becomes the topmost child of p; refused if p is w or inside it */
+void
+xs_win_reparent(xs_win *w, xs_win *p, int x, int y)
+{
+	xs_win *a;
+
+	if(w == nil || p == nil || w == rootw)
+		return;
+	for(a = p; a != nil; a = a->parent)
+		if(a == w)
+			return;
+	unlinkchild(w);
+	w->parent = p;
+	w->x = x;
+	w->y = y;
+	linktop(w);
+}
+
 /* top: move to the top of the stack; otherwise to the bottom */
 void
 xs_win_raise(xs_win *w, int top)

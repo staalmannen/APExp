@@ -139,6 +139,69 @@ XCreateFontCursor(Display *dpy, unsigned int shape)
 	return XS_CURSOR | shape;
 }
 
+/*
+ * Cursors from glyphs and from pixmaps get ids of the same kind as font
+ * cursors, numbered in the order they are made; like those they do not change
+ * the pointer yet, so defining one on a window is accepted and does nothing,
+ * as is recolouring one.
+ */
+static unsigned long	ncursors = 0x10000;	/* above any font cursor shape */
+
+Cursor
+XCreateGlyphCursor(Display *dpy, Font sf, Font mf, unsigned int sc,
+	unsigned int mc, XColor _Xconst *fg, XColor _Xconst *bg)
+{
+	UNUSED(dpy);
+	UNUSED(sf);
+	UNUSED(mf);
+	UNUSED(sc);
+	UNUSED(mc);
+	UNUSED(fg);
+	UNUSED(bg);
+	return XS_CURSOR | ncursors++;
+}
+
+Cursor
+XCreatePixmapCursor(Display *dpy, Pixmap src, Pixmap mask, XColor *fg,
+	XColor *bg, unsigned int x, unsigned int y)
+{
+	UNUSED(dpy);
+	UNUSED(src);
+	UNUSED(mask);
+	UNUSED(fg);
+	UNUSED(bg);
+	UNUSED(x);
+	UNUSED(y);
+	return XS_CURSOR | ncursors++;
+}
+
+int
+XRecolorCursor(Display *dpy, Cursor c, XColor *fg, XColor *bg)
+{
+	UNUSED(dpy);
+	UNUSED(c);
+	UNUSED(fg);
+	UNUSED(bg);
+	return 1;
+}
+
+int
+XDefineCursor(Display *dpy, Window w, Cursor c)
+{
+	UNUSED(dpy);
+	UNUSED(w);
+	UNUSED(c);
+	return 1;
+}
+
+int
+XUndefineCursor(Display *dpy, Window w)
+{
+	UNUSED(dpy);
+	UNUSED(w);
+	return 1;
+}
+
 int
 XFreeCursor(Display *dpy, Cursor c)
 {
@@ -147,8 +210,7 @@ XFreeCursor(Display *dpy, Cursor c)
 	return 1;
 }
 
-/* the C locale, whose text is Latin-1 strings, as XStringListToTextProperty
- * makes them */
+/* the locale is UTF-8, Plan 9's, for every multibyte call here */
 Bool
 XSupportsLocale(void)
 {
@@ -162,39 +224,12 @@ XSetLocaleModifiers(const char *mods)
 	return "";
 }
 
-/*
- * Font sets are not implemented: none is ever returned, and the missing
- * list says nothing is missing.  Xt and Xaw use font sets only for the
- * international resource, which is off by default.
- */
-XFontSet
-XCreateFontSet(Display *dpy, _Xconst char *base, char ***missing,
-	int *nmissing, char **def)
-{
-	UNUSED(dpy);
-	UNUSED(base);
-	*missing = NULL;
-	*nmissing = 0;
-	if(def != NULL)
-		*def = "";
-	return NULL;
-}
+/* font sets are in xs_fontset.c */
 
-void
-XFreeFontSet(Display *dpy, XFontSet fs)
-{
-	UNUSED(dpy);
-	UNUSED(fs);
-}
-
-/* in the C locale a multibyte list is a string list */
+/* multibyte text is UTF-8: Xutf8TextListToTextProperty (xs_xlib.c) does it */
 int
 XmbTextListToTextProperty(Display *dpy, char **list, int count,
 	XICCEncodingStyle style, XTextProperty *tp)
 {
-	UNUSED(dpy);
-	UNUSED(style);
-	if(!XStringListToTextProperty(list, count, tp))
-		return XNoMemory;
-	return Success;
+	return Xutf8TextListToTextProperty(dpy, list, count, style, tp);
 }

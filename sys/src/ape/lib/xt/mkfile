@@ -71,9 +71,11 @@ OFILES=\
 	VarCreate.$O\
 	VarGet.$O\
 	Varargs.$O\
-	Vendor.$O\
 	sharedlib.$O\
 	StringDefs.$O\
+
+# Vendor.c is NOT here: it is libXtvendor.a (lib/xtvendor), so that a widget
+# set's VendorShell can replace it.  The reason is in that mkfile.
 
 HFILES=\
 	config.h\

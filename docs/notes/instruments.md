@@ -1850,3 +1850,35 @@ the `sed` matches nothing, and fires on all 7. The two earlier blunders
 that day had the same shape: cpp's `Unknown $objtype` meant nothing was
 compiled (and both arms passed), and the demo-compile script filtered out
 `set and not used`, so "compiles clean" was never measured.
+
+## `condvoid-test` — two front-end rules Xaw found
+
+`sys/lib/tests/condvoid-test.c`, 0 failures on gcc. It tests two things:
+- a `void *` conditional arm, the `XawStackAlloc` shape, both ways round;
+- `visible`/`hidden` as ordinary names after `if`, `return` and an operator.
+
+***ITS FIRST RESULT IS WHETHER IT COMPILES***: the old host `6c` refuses
+all three shapes, with the two messages Xaw's own files gave, and the new
+one compiles it. So the PASS lines are the second question, whether what
+compiled is right. `docs/notes/kencc.md` has the mechanisms.
+
+## `xshim-test` gained fonts, keys and the input method
+
+The new cases:
+- `XListFonts("*")` starts with `fixed` and `variable`;
+- a listed XLFD loads;
+- an XLFD that matches nothing is REFUSED rather than substituted;
+- keycode 0xC3 is A-tilde as one Latin-1 byte with no Shift;
+- `XOpenIM`/`XCreateIC` open;
+- `Xutf8LookupString` gives the UTF-8 and answers `XBufferOverflow` rather
+  than split a character.
+
+**44 of 44 headless on the host**, over the libdraw stand-in with a fake
+font tree. On the VM it stays a rio-window test, as before.
+
+*Which machine's fonts exist is a probe, not a rule*, so the first listed
+XLFD's name is printed as `INFO` and only its loading is asserted.
+
+**Its key case was checked against the committed `xs_key.c` through a
+scratch twin**, which failed 2. *A case added with a fix has not been shown
+able to fail until it has run against the code before the fix.*

@@ -84,14 +84,26 @@ xs_cleararea(xs_win *w, int x, int y, unsigned int width, unsigned int height)
 	Rectangle clip;
 	Image *c;
 
+	Image *pm;
+	Rectangle r;
+
 	if((dst = xs_target(w->id, &org, &clip)) == nil)
 		return;
+	r = Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height);
+	/* a background pixmap is tiled from the window's origin, as X tiles it */
+	if(w->bgpix != None && (pm = xs_pixmap_image(w->bgpix)) != nil){
+		replclipr(pm, 1, pm->r);
+		xs_clipbegin(dst, clip);
+		draw(dst, r, pm, nil, Pt(pm->r.min.x + x, pm->r.min.y + y));
+		xs_clipend(dst);
+		replclipr(pm, 0, pm->r);
+		return;
+	}
 	c = xs_ink(dst, w->bg);
 	if(c == nil)
 		return;
 	xs_clipbegin(dst, clip);
-	draw(dst, Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height),
-		c, nil, ZP);
+	draw(dst, r, c, nil, ZP);
 	xs_clipend(dst);
 	freeimage(c);
 }

@@ -461,7 +461,9 @@ friends are not authoritative.
   reassignment sends `MappingNotify`. Plan 9 sends a capital or a control
   character, never a modifier press, so a capital arrives as the letter with
   `ShiftMask` and `^A`-`^Z` as the letter with `ControlMask`.
-  `XLookupString` follows Xlib's case rule and returns UTF-8.
+  `XLookupString` follows Xlib's case rule and returned UTF-8 -- **Latin-1
+  now, see the Xaw section**, which also gives Latin-1 and pool keycodes their
+  keysym in both columns.
 - **Key focus, fixed by the headless run.** Keys went to the focus window
   (the top-level, i.e. Xt's shell). The shell selects no `KeyPress`, so the
   event climbed to the root and was dropped -- *no widget below a shell could
@@ -526,3 +528,189 @@ clock ticks once a second through `XtAppAddTimeOut`, and `j` is shown as
 keycode 106, state 0, through the translation table. Button 1 is reported
 window-relative (36,74). **So the first Xt program on Plan 9 runs** on
 libxshim and libdraw alone, with no widget set yet.
+
+## Xaw (libXaw 1.0.16) and Xmu (1.1.3), native fonts (headless on the host; not yet on 9front)
+
+**Xaw runs on xshim, headless on the build host.** `sys/src/ape/demo/xawdemo`
+has a Form with a Label, three Commands, a radio pair of Toggles and an
+editable AsciiText. A scripted run did all of the following and exited 0:
+- the Count callback fired;
+- the toggles moved the radio group (`count 2 (large)`);
+- a click placed the insertion point in the text;
+- typing `Ã`, `Ж` and `€`, then BackSpace, edited it one character at a time;
+- Copy read the text back through `XtGetValues`;
+- Quit exited.
+
+*Sound for Xaw's and Xt's logic and for the text paths; VOID for real
+drawing and real rio input*, as for xshimxt. **All 134 objects (xshim 46,
+Xmu 44, Xaw 44) compile under the host kencc** (`6c -J -p`), with gcc agreeing.
+
+**Imports, unchanged but for the sites named below**:
+`sys/src/external/xaw` (libXaw 1.0.16) and `sys/src/external/xmu` (libXmu
+1.1.3, sha256 `5bd9d4ed...87a62e`). From libX11 1.8.7 come `RdBitF.c`,
+`GetNrmHint.c`, `StBytes.c`, `GetRGBCMap.c` and `SetRGBCMap.c`.
+`Makefile.*` were dropped. The mkfiles are `sys/src/ape/lib/{xmu,xaw}`, out
+of the default build like `xt`.
+- **Headers**: `X11/Xaw` and `X11/Xmu` are installed. Every non-P public
+  header carries `#pragma lib`, so an Xaw program names no library.
+  `Simple.h` includes `Xmu/Converters.h`, so libXmu always comes along.
+- **`CloseHook.c` builds against upstream's own `CloseHook.h`**
+  (`-I$XMUSRC/include` first). The installed copy drops its `Xlibint.h`,
+  which nothing outside libXmu needs and which CloseHook.c does need, for
+  `XESetCloseDisplay`.
+- **`X11/extensions/shape.h` and `X11/xpm.h` are stand-ins.** SHAPE is
+  absent: `XShapeQueryExtension` answers False and Xaw already handles that.
+  XPM has no reader: `XpmReadFileToPixmap` answers `XpmOpenFailed`, so a
+  bitmap file still loads through `XReadBitmapFile` while an `.xpm` does not.
+
+### Xlib added to xshim for Xaw
+
+The additions, by area:
+- **Drawing**: points, polylines, segments, `XFillPolygon` and `XCopyPlane`
+  (`xs_draw2.c`), and bitmaps from data.
+- **Window operations**: `XReparentWindow`, `XQueryTree`, `XGetInputFocus`,
+  `XGetWindowAttributes`, background pixmaps (tiled by `xs_cleararea`) and
+  border setters.
+- **GC**: the setters (stored; FillTiled draws SOLID, so an insensitive
+  Label does not grey yet).
+- **Properties**: `XRotateWindowProperties`.
+- **Events**: `XPeekIfEvent` and `XWarpPointer`.
+- **Cursors**: glyph and pixmap cursors (ids only).
+- **Font sets** (`xs_fontset.c`) and the extension hooks (`XAddExtension`,
+  `XESetCloseDisplay`, run by `XCloseDisplay`).
+
+### Native fonts (`xs_xlfd.c`, `xs_font.c`, `xs_fontset.c`)
+
+**X font names resolve to `/lib/font/bit` files.** The catalogue is every
+`<family>/*.font`. Height and ascent come from the file's first line; bold
+and italic come from the file name; the family decides mono versus
+proportional. Each file gets a synthesized XLFD:
+`-plan9-<family>-<weight>-<slant>-normal--<px>-<pt>-75-75-<c|p>-0-iso10646-1`.
+
+A request resolves, in order:
+1. a path;
+2. `WxH`;
+3. `fixed`, which is 6x13, else a mono face;
+4. `variable`, which is lucidasans 13;
+5. an XLFD or a pattern, scored on size, weight, slant and family. Aliases
+   are tried first: helvetica can become lucidasans or dejavusans, and times,
+   courier, lucidatypewriter and new century schoolbook have aliases too.
+
+`XListFonts` lists `fixed` and `variable` first. **A name that matches
+nothing is refused**, not substituted; only `fixed` and `variable` fall back,
+to the display's default font. A font's `FONT` property is its XLFD, which is
+how Xaw's text widgets find a name. **A font set is one font**: the first
+base name that loads.
+
+**In the demo run**, `-*-helvetica-bold-r-normal--14-*` came back as
+lucidasans bold and the 12px medium request as typelatin1.7.
+
+### Text encoding: core calls are Latin-1, the locale calls are UTF-8
+
+***THIS WAS WRONG BEFORE XAW AND ONLY XAW COULD SHOW IT.*** xshim had made
+`XDrawString`, `XTextWidth` and `XLookupString` UTF-8. Under X, all three
+are **8-bit, a byte a character**. Xaw's AsciiText measures and paints its
+buffer a byte at a time, so a typed `Ã` was two characters to it, and the
+redraw began **in the middle of the character**. The label looked right only
+because a Label paints the whole string in one call.
+
+The rule now:
+- **The core calls widen a byte to a rune.** Latin-1 is an iso10646 font's
+  first 256 code points.
+- **`XLookupString` gives one Latin-1 byte**, and no text for anything above
+  U+00FF (the keysym is still set), as Xlib does.
+- **The locale's text is UTF-8**, from the `Xmb`/`Xutf8` lookups (`Xwc` gives
+  a wide character) and the font sets.
+- **xshim's default resources set `*international: true`**, so an Xaw text
+  widget runs MultiSrc/MultiSink on font sets and takes any character. That
+  is the site default a UTF-8 X installation sets in its app-defaults.
+  `-xrm '*international: false'` gives the 8-bit mode, which inserts `Ã` as
+  one byte and `Ж` as nothing, as a real server would.
+
+### The input method exists now
+
+`XOpenIM` answered NULL, and Xaw printed `Input Method Open Failed` on every
+start. On a real server Xlib's built-in local IM opens even with no IM server
+running, so a NULL from XOpenIM is a failure in every client's eyes.
+- **The IM is a local one with the Root style only.**
+  `XGetIMValues(XNQueryInputStyle)` returns that one style, and an IC records
+  nothing.
+- **`XGetICValues(XNFilterEvents)` writes 0** rather than leaving the
+  caller's variable unwritten. Any other name is returned as not understood.
+
+**Tk is unaffected.** Its backend defines its own `XOpenIM`/`XCreateIC` and
+does not pull `xs_xlib.o`. That was checked by a simulation of 6l's archive
+pull over Tk's objects (the four xshim objects it loads, before and after,
+are `xs_atom`, `xs_clip`, `xs_gc` and `xs_region`).
+
+### Keyboard: Latin-1 and Unicode capitals kept their case only with Shift
+
+A keycode at 160-255 had an empty second column, so Xlib's case rule supplied
+one. An unshifted lookup then took the LOWER case, and U+00C3 came back as
+U+00E3. The pool keycodes had the same fault, because `XConvertCase` knows
+Unicode case too (U+0416 became U+0436). Both now carry the keysym in both
+columns. `xshim-test.c` asserts it, and its scratch twin failed 2 cases
+against the committed `xs_key.c`.
+
+### VendorShell: a widget set's must win, and 6l has no link order
+
+Xt's `Shell.c` names `vendorShellClassRec` as its shells' superclass, and Xaw
+defines its own, a superset. On Unix the set's copy wins by `-lXaw -lXt` or by
+interposition. **6l scans libraries in the order their `#pragma lib` lines
+first appear**, and a program includes `<X11/Intrinsic.h>` before any widget
+header. So scanning libXt pulled `Shell.o` and then Xt's `Vendor.o`, and Xaw's
+was a redefinition. The host link said exactly that:
+`multiple definition of vendorShellClassRec`.
+
+**The fix uses a 6l property: an object pulled out of an ARCHIVE appends its
+own `#pragma lib` lines to the END of the list** (`6l/obj.c`: `ldobj` ->
+`addlib`, and `loadlib` loops to the growing `libraryp`). Xt's `Vendor.c` is
+now `libXtvendor.a` (`sys/src/ape/lib/xtvendor`), and `Shell.c` carries the
+pragma for it. That library therefore joins the list only when `Shell.o` is
+loaded, after every library the program named, so Xaw's VendorShell is found
+first when Xaw is there and Xt's otherwise.
+- **Build order**: xshim, xt, xtvendor, xmu, xaw. **An Xt-only program
+  (`xshimxt`) now needs libXtvendor.a built too.**
+- **Not measured on 9front.** The 6l reading is from source, and the host
+  harness can only emulate it, by leaving Xt's `Vendor.o` out of the gcc link.
+  *Predicted*: xawdemo links with no `redefinition`, and xshimxt still links.
+  *Refuted by*: `redefinition: vendorShellClassRec` (the appended library is
+  not last), or `undefined: vendorShellClassRec` in xshimxt (library pragmas
+  are not followed).
+
+### LLP64
+
+- **`Actions.c` lost every pointer-sized resource.** Its `set-values()` and
+  `convert()` actions keyed their 8-byte slot on `LONG64`, i.e. on `long`
+  being 8 bytes. That is rightly undefined under kencc while a pointer is 8,
+  so every String resource fell to `bad resource size`. The slot is an
+  `XtArgVal` now (`long long`) and is unguarded.
+- **The other 39 `conversion of pointer to shorter integer` sites are read
+  and benign**: small integers in `XtPointer`s, the `(Window)w` context keys
+  (unique while the heap is below 4 GB, as Xt's own), and comparators over
+  XIDs.
+- **EditresCom.c's `LONG64` arms stay off.** They encode widget ids for the
+  editres wire protocol, which needs an external editres client that does
+  not exist here. Recorded, not fixed.
+
+### Two kencc front-end bugs Xaw found (`sys/lib/tests/condvoid-test.c`)
+
+Both are in `docs/notes/kencc.md`: `c ? (void *)a : (char *)b` typed
+`char *`, and a declared `visible`/`hidden` swallowed in expressions.
+
+### Host harness
+
+`hdl2.c` (scratch) extends the earlier libdraw stand-in:
+- **`openfont` reads the font file's header**, so the XLFD path runs for real
+  against a fake `/lib/font/bit` (`$XS_FONTROOT`).
+- **The script comes from `$XS_SCRIPT`.**
+- **An exhausted script exits 3**, so an idle program is a result and not a
+  timeout.
+
+Two faults of its own, worth knowing:
+- **`xs_xlfd.c` must be compiled with the HOST's headers.** Built against
+  APE's `<dirent.h>` and linked against glibc's `readdir`, the catalogue came
+  back empty and every font failed. *An empty catalogue is the harness until
+  shown otherwise.*
+- **Its `stringn` printed n BYTES where libdraw's n is RUNES**, so correct
+  multibyte drawing printed as garbage.

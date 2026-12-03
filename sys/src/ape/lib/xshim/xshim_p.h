@@ -50,6 +50,7 @@ extern void	xs_event_queue(XEvent *e);
 
 /* the keycode and modifier state a rune arrives as (xs_key.c) */
 extern void	xs_key_fromrune(Rune r, unsigned int *keycode, unsigned int *state);
+extern Rune	xs_keyrune(XKeyEvent *e, KeySym *keysym);
 
 /* the X display clients hold, as opposed to libdraw's (display.c) */
 extern void	*xs_xdisplay(void);
