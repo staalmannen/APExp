@@ -69,6 +69,23 @@ typedef int Status;
 #define ButtonReleaseMask	(1L<<3)
 #define PointerMotionMask	(1L<<6)
 #define ExposureMask		(1L<<15)
+#ifndef EnterWindowMask
+#define EnterWindowMask		(1L<<4)
+#define LeaveWindowMask		(1L<<5)
+#define Button1MotionMask	(1L<<8)
+#define ButtonMotionMask	(1L<<13)
+#define EnterNotify		7
+#define LeaveNotify		8
+#define NotifyNormal		0
+#define NotifyGrab		1
+#define NotifyUngrab		2
+#define NotifyAncestor		0
+#define NotifyVirtual		1
+#define NotifyInferior		2
+#define NotifyNonlinear		3
+#define NotifyNonlinearVirtual	4
+#define Button1Mask		(1<<8)
+#endif
 
 /* event types, with Xlib's numbers */
 #define KeyPress		2
@@ -216,6 +233,25 @@ typedef struct {
 	unsigned int is_hint;
 	Bool same_screen;
 } XMotionEvent;
+
+/* the standard X11 definition, verbatim */
+typedef struct {
+	int type;		/* EnterNotify or LeaveNotify */
+	unsigned long serial;
+	Bool send_event;
+	struct _XDisplay *display;
+	Window window;		/* the window it is reported on */
+	Window root;
+	Window subwindow;	/* the child on the pointer's path, or None */
+	Time time;
+	int x, y;
+	int x_root, y_root;
+	int mode;		/* NotifyNormal, NotifyGrab, NotifyUngrab */
+	int detail;		/* NotifyAncestor ... NotifyNonlinearVirtual */
+	Bool same_screen;
+	Bool focus;
+	unsigned int state;
+} XCrossingEvent;
 
 typedef struct {
 	int type;
@@ -531,6 +567,7 @@ typedef union {
 	XKeyEvent xkey;
 	XButtonEvent xbutton;
 	XMotionEvent xmotion;
+	XCrossingEvent xcrossing;
 	XExposeEvent xexpose;
 	XPropertyEvent xproperty;
 	XSelectionClearEvent xselectionclear;

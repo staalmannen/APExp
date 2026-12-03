@@ -802,6 +802,42 @@ g, r, i.e. little-endian `r8g8b8a8`, the same order `xs_colour`'s
   order is wrong).
 - **Tk**: `xs_gc.c` changed only in a comment.
 
+### Crossing events, the implicit grab, button motion (headless on the host; not yet on 9front)
+
+**xshim generated no EnterNotify or LeaveNotify at all**, so no Xaw
+button ever highlighted on hover. Command's translations start with
+`<Enter>: highlight()` and `<Leave>: reset()`, and the reset is also what
+cancels a press dragged off the button. Two neighbours were missing from
+the same pointer path.
+- **Crossings** (`event.c`, `crossing`): when the deepest window under the
+  pointer changes, events go along the path with X's details. Into a child,
+  the window left gets Inferior and the one entered Ancestor; out to a parent
+  it is the reverse. Between unrelated windows it is Nonlinear, and every
+  window passed through gets Virtual or NonlinearVirtual, with `subwindow`
+  naming the child on the path. Only a window selecting the mask gets one:
+  crossings never propagate. The first event comes in from the root.
+- **The implicit grab**: a press with no other button down grabs the
+  pointer for the window that received it. Until the last release, motion
+  and releases go to that window wherever the pointer is, and only it hears
+  crossings (owner_events False). The release then makes the crossings the
+  grab held back, as X's NotifyUngrab ones, but sent with mode NotifyNormal.
+  *Without it a text selection or scrollbar drag stopped at the widget's
+  edge.*
+- **Motion masks**: motion went only to `PointerMotionMask`. It now goes to
+  `ButtonMotionMask` and `Button1MotionMask`..`Button3MotionMask` while that
+  button is down, which is what Xt's `<Btn1Motion>` selects. Button, motion
+  and crossing events carry `state` (Button1Mask upwards, the buttons down
+  before the event) and `root`.
+- **Measured headless** over xawdemo's Count, from the draw log:
+  - hovering draws the highlight rectangle and leaving erases it;
+  - press, drag off and release draws set then unset and fires NO callback;
+  - a click prints `count 1 (small)`.
+  `xshim-test` cannot feed input (it never blocks), so this run is the
+  measurement.
+- `xshim_types.h` gained `XCrossingEvent` (Xlib's layout) as a member of the
+  union, whose size is fixed by its `pad[24]`, plus guarded constants.
+  Tk's pull is still the same four objects.
+
 ### LLP64
 
 - **`Actions.c` lost every pointer-sized resource.** Its `set-values()` and
