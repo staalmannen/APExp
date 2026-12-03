@@ -122,10 +122,16 @@ typedef struct _XtEventRec *XtEventTable;
 
 typedef struct _XtAppStruct *XtAppContext;
 typedef unsigned long	XtValueMask;
-typedef unsigned long	XtIntervalId;
-typedef unsigned long	XtInputId;
-typedef unsigned long	XtWorkProcId;
-typedef unsigned long	XtSignalId;
+/*
+ * APExp: Xt keeps a POINTER in each of these ids and in XtArgVal (see the
+ * rule below), which upstream gets from `long' because every platform it
+ * supports is LP64 or ILP32.  kencc is LLP64 -- long is 32 bits, a pointer 64
+ * -- so they are `long long' here, wide enough on every architecture.
+ */
+typedef unsigned long long	XtIntervalId;
+typedef unsigned long long	XtInputId;
+typedef unsigned long long	XtWorkProcId;
+typedef unsigned long long	XtSignalId;
 typedef unsigned int	XtGeometryMask;
 typedef unsigned long	XtGCMask;   /* Mask of values that are used by widget*/
 typedef unsigned long	Pixel;	    /* Index into colormap		*/
@@ -157,7 +163,7 @@ typedef int		XtCacheType;
  *
  ****************************************************************/
 typedef char		Boolean;
-typedef long		XtArgVal;
+typedef long long	XtArgVal;	/* APExp: see XtIntervalId */
 typedef unsigned char	XtEnum;
 
 typedef unsigned int	Cardinal;
@@ -269,7 +275,7 @@ typedef void (*XtActionHookProc)(
     Cardinal*		/* num_params */
 );
 
-typedef unsigned long XtBlockHookId;
+typedef unsigned long long XtBlockHookId;	/* APExp: see XtIntervalId */
 
 typedef void (*XtBlockHookProc)(
     XtPointer		/* client_data */

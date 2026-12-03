@@ -70,6 +70,22 @@ XInternAtom(Display *dpy, char *name, Bool only_if_exists)
 	return nnames;
 }
 
+Status
+XInternAtoms(Display *dpy, char **names, int count, Bool only_if_exists,
+	Atom *atoms)
+{
+	int i;
+	Status ok;
+
+	ok = 1;
+	for(i = 0; i < count; i++){
+		atoms[i] = XInternAtom(dpy, names[i], only_if_exists);
+		if(atoms[i] == None)
+			ok = 0;
+	}
+	return ok;
+}
+
 /* the name of an atom, as a copy the caller frees with XFree; nil if unknown */
 char*
 XGetAtomName(Display *dpy, Atom atom)

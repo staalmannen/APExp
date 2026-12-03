@@ -5,6 +5,18 @@
 #include <xshim_types.h>
 
 typedef struct xs_win xs_win;
+typedef struct xs_prop xs_prop;
+
+/* a window property: elements of 1, sizeof(short) or sizeof(long) bytes for
+ * format 8, 16 or 32, as Xlib holds them in client memory */
+struct xs_prop {
+	Atom		name;
+	Atom		type;
+	int		format;
+	unsigned long	nitems;
+	unsigned char	*data;
+	xs_prop		*next;
+};
 struct xs_win {
 	XID		id;
 	xs_win		*parent;
@@ -16,6 +28,7 @@ struct xs_win {
 	int		mapped;
 	unsigned long	bg;		/* background pixel */
 	long		mask;		/* the event mask from XSelectInput */
+	xs_prop		*props;		/* its properties (xs_prop.c) */
 };
 
 /* the root window: the rio window's rectangle, in display coordinates */

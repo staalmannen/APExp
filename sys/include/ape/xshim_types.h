@@ -21,6 +21,8 @@ typedef struct _XRegion *Region;
 
 /* the predefined atoms are 1..68, as in X11 */
 #define XA_LAST_PREDEFINED	((Atom)68)
+#define XA_STRING	((Atom)31)
+#define XA_WM_NAME	((Atom)39)
 typedef int Bool;
 typedef int Status;
 
@@ -30,6 +32,7 @@ typedef int Status;
 
 /* the ids this library hands out */
 #define XSHIM_ROOT	1L
+#define CurrentTime	0L
 #define XSHIM_WINDOW	2L
 
 /* GC functions: only GXcopy is implemented */
@@ -225,6 +228,300 @@ typedef struct {
 	int count;
 } XExposeEvent;
 
+/* property and selection events, verbatim from the standard Xlib.h */
+#define PropertyNotify		28
+#define SelectionClear		29
+#define SelectionRequest	30
+#define SelectionNotify		31
+#define PropertyChangeMask	(1L<<22)
+#define PropertyNewValue	0
+#define PropertyDelete		1
+#define PropModeReplace		0
+#define PropModePrepend		1
+#define PropModeAppend		2
+#define AnyPropertyType		0L
+#define GrabSuccess		0
+#define NoEventMask		0L
+typedef char *XPointer;
+#define QueuedAlready		0
+#define QueuedAfterReading	1
+#define QueuedAfterFlush	2
+
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window window;
+	Atom atom;
+	Time time;
+	int state;		/* NewValue, Deleted */
+} XPropertyEvent;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window window;
+	Atom selection;
+	Time time;
+} XSelectionClearEvent;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window owner;
+	Window requestor;
+	Atom selection;
+	Atom target;
+	Atom property;
+	Time time;
+} XSelectionRequestEvent;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window requestor;
+	Atom selection;
+	Atom target;
+	Atom property;		/* ATOM or None */
+	Time time;
+} XSelectionEvent;
+
+/* XConfigureWindow, verbatim */
+#define CWX		(1<<0)
+#define CWY		(1<<1)
+#define CWWidth		(1<<2)
+#define CWHeight	(1<<3)
+#define CWBorderWidth	(1<<4)
+#define CWSibling	(1<<5)
+#define CWStackMode	(1<<6)
+#define Above		0
+#define Below		1
+typedef struct {
+    int x, y;
+    int width, height;
+    int border_width;
+    Window sibling;
+    int stack_mode;
+} XWindowChanges;
+
+#ifndef DestroyNotify
+#define DestroyNotify	17
+#endif
+#ifndef UnmapNotify
+#define UnmapNotify	18
+#endif
+#ifndef MapNotify
+#define MapNotify	19
+#endif
+#ifndef ConfigureNotify
+#define ConfigureNotify	22
+#endif
+#ifndef StructureNotifyMask
+#define StructureNotifyMask	(1L<<17)
+#endif
+#ifndef SubstructureNotifyMask
+#define SubstructureNotifyMask	(1L<<19)
+#endif
+#ifndef IsUnmapped
+#define IsUnmapped	0
+#endif
+#ifndef IsUnviewable
+#define IsUnviewable	1
+#endif
+#ifndef IsViewable
+#define IsViewable	2
+#endif
+#ifndef InputOutput
+#define InputOutput	1
+#endif
+#ifndef InputOnly
+#define InputOnly	2
+#endif
+#ifndef CopyFromParent
+#define CopyFromParent	0L
+#endif
+#ifndef ParentRelative
+#define ParentRelative	1L
+#endif
+#ifndef CWBackPixmap
+#define CWBackPixmap	(1L<<0)
+#endif
+#ifndef CWBackPixel
+#define CWBackPixel	(1L<<1)
+#endif
+#ifndef CWBorderPixmap
+#define CWBorderPixmap	(1L<<2)
+#endif
+#ifndef CWBorderPixel
+#define CWBorderPixel	(1L<<3)
+#endif
+#ifndef CWBitGravity
+#define CWBitGravity	(1L<<4)
+#endif
+#ifndef CWWinGravity
+#define CWWinGravity	(1L<<5)
+#endif
+#ifndef CWBackingStore
+#define CWBackingStore	(1L<<6)
+#endif
+#ifndef CWBackingPlanes
+#define CWBackingPlanes	(1L<<7)
+#endif
+#ifndef CWBackingPixel
+#define CWBackingPixel	(1L<<8)
+#endif
+#ifndef CWOverrideRedirect
+#define CWOverrideRedirect	(1L<<9)
+#endif
+#ifndef CWSaveUnder
+#define CWSaveUnder	(1L<<10)
+#endif
+#ifndef CWEventMask
+#define CWEventMask	(1L<<11)
+#endif
+#ifndef CWDontPropagate
+#define CWDontPropagate	(1L<<12)
+#endif
+#ifndef CWColormap
+#define CWColormap	(1L<<13)
+#endif
+#ifndef CWCursor
+#define CWCursor	(1L<<14)
+#endif
+
+/* structure events, verbatim */
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window event;
+	Window window;
+} XDestroyWindowEvent;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window event;
+	Window window;
+	Bool from_configure;
+} XUnmapEvent;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window event;
+	Window window;
+	Bool override_redirect;	/* boolean, is override set... */
+} XMapEvent;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window event;
+	Window window;
+	int x, y;
+	int width, height;
+	int border_width;
+	Window above;
+	Bool override_redirect;
+} XConfigureEvent;
+
+/* the keyboard, verbatim */
+typedef XID KeySym;
+typedef unsigned char KeyCode;
+#ifndef NoSymbol
+#define NoSymbol	0L
+#endif
+#ifndef ShiftMask
+#define ShiftMask	(1<<0)
+#endif
+#ifndef LockMask
+#define LockMask	(1<<1)
+#endif
+#ifndef ControlMask
+#define ControlMask	(1<<2)
+#endif
+#ifndef Mod1Mask
+#define Mod1Mask	(1<<3)
+#endif
+#ifndef Mod2Mask
+#define Mod2Mask	(1<<4)
+#endif
+#ifndef Mod3Mask
+#define Mod3Mask	(1<<5)
+#endif
+#ifndef Mod4Mask
+#define Mod4Mask	(1<<6)
+#endif
+#ifndef Mod5Mask
+#define Mod5Mask	(1<<7)
+#endif
+#ifndef KeyRelease
+#define KeyRelease	3
+#endif
+#ifndef KeyReleaseMask
+#define KeyReleaseMask	(1L<<1)
+#endif
+#ifndef MappingNotify
+#define MappingNotify	34
+#endif
+#ifndef MappingModifier
+#define MappingModifier	0
+#endif
+#ifndef MappingKeyboard
+#define MappingKeyboard	1
+#endif
+#ifndef MappingPointer
+#define MappingPointer	2
+#endif
+#ifndef ShiftMapIndex
+#define ShiftMapIndex	0
+#endif
+#ifndef LockMapIndex
+#define LockMapIndex	1
+#endif
+#ifndef ControlMapIndex
+#define ControlMapIndex	2
+#endif
+#ifndef Mod1MapIndex
+#define Mod1MapIndex	3
+#endif
+#ifndef Mod2MapIndex
+#define Mod2MapIndex	4
+#endif
+#ifndef Mod3MapIndex
+#define Mod3MapIndex	5
+#endif
+#ifndef Mod4MapIndex
+#define Mod4MapIndex	6
+#endif
+#ifndef Mod5MapIndex
+#define Mod5MapIndex	7
+#endif
+typedef struct {
+ 	int max_keypermod;	/* The server's max # of keys per modifier */
+ 	KeyCode *modifiermap;	/* An 8 by max_keypermod array of modifiers */
+} XModifierKeymap;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window window;		/* unused */
+	int request;		/* one of MappingModifier, MappingKeyboard,
+				   MappingPointer */
+	int first_keycode;	/* first keycode */
+	int count;		/* defines range of change w. first_keycode*/
+} XMappingEvent;
+
 typedef union {
 	int type;
 	XAnyEvent xany;
@@ -232,6 +529,15 @@ typedef union {
 	XButtonEvent xbutton;
 	XMotionEvent xmotion;
 	XExposeEvent xexpose;
+	XPropertyEvent xproperty;
+	XSelectionClearEvent xselectionclear;
+	XSelectionRequestEvent xselectionrequest;
+	XSelectionEvent xselection;
+	XDestroyWindowEvent xdestroywindow;
+	XUnmapEvent xunmap;
+	XMapEvent xmap;
+	XConfigureEvent xconfigure;
+	XMappingEvent xmapping;
 	long pad[24];
 } XEvent;
 

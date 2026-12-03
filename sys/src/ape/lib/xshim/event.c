@@ -31,7 +31,7 @@ newevent(XEvent *e, int type, xs_win *w)
 {
 	memset(e, 0, sizeof *e);
 	e->type = type;
-	e->xany.display = (struct _XDisplay*)xs_dpy;
+	e->xany.display = xs_xdisplay();
 	e->xany.window = w->id;
 }
 
@@ -64,6 +64,61 @@ xs_event_expose(xs_win *w)
 	enqueue(&xe);
 }
 
+void
+xs_event_property(xs_win *w, Atom atom, int state)
+{
+	XEvent xe;
+
+	if(w == nil || !(w->mask & PropertyChangeMask))
+		return;
+	newevent(&xe, PropertyNotify, w);
+	xe.xproperty.atom = atom;
+	xe.xproperty.time = CurrentTime;
+	xe.xproperty.state = state;
+	enqueue(&xe);
+}
+
+/*
+ * A structure event about w: to w itself if it selects StructureNotifyMask,
+ * and to its parent if that selects SubstructureNotifyMask.  'event' is the
+ * window it is reported to and 'window' the one it is about.
+ */
+void
+xs_event_struct(xs_win *w, int type)
+{
+	XEvent xe;
+	xs_win *to[2];
+	int i;
+
+	if(w == nil)
+		return;
+	to[0] = (w->mask & StructureNotifyMask) ? w : nil;
+	to[1] = (w->parent != nil && (w->parent->mask & SubstructureNotifyMask)) ? w->parent : nil;
+	for(i = 0; i < 2; i++){
+		if(to[i] == nil)
+			continue;
+		newevent(&xe, type, to[i]);
+		/* event and window are the first two Window fields in all four */
+		xe.xconfigure.event = to[i]->id;
+		xe.xconfigure.window = w->id;
+		if(type == ConfigureNotify){
+			xe.xconfigure.x = w->x;
+			xe.xconfigure.y = w->y;
+			xe.xconfigure.width = w->w;
+			xe.xconfigure.height = w->h;
+			xe.xconfigure.border_width = 0;
+			xe.xconfigure.above = (w->prev != nil) ? w->prev->id : None;
+		}
+		enqueue(&xe);
+	}
+}
+
+void
+xs_event_queue(XEvent *e)
+{
+	enqueue(e);
+}
+
 /* after a resize every mapped window needs an Expose */
 static void
 flushexpose(void)
@@ -76,6 +131,26 @@ flushexpose(void)
 	for(w = xs_win_all(); w != nil; w = w->allnext)
 		if(w->mapped && w != xs_win_root())
 			xs_event_expose(w);
+}
+
+/*
+ * The window a key event starts from, by X's rule: the window under the
+ * pointer if that is the focus window or inside it, else the focus window
+ * itself.  Without the first half a key reaches only the top-level (the
+ * shell, under Xt), which selects nothing, and climbs to the root -- so no
+ * widget below the shell would ever see a key.
+ */
+static xs_win*
+keywindow(void)
+{
+	xs_win *f, *p, *a;
+
+	f = xs_win_focus();
+	p = xs_win_at(lastmouse.xy.x, lastmouse.xy.y);
+	for(a = p; a != nil; a = a->parent)
+		if(a == f)
+			return p;
+	return f;
 }
 
 /* read one libdraw event (blocks unless the caller checked first) and queue
@@ -92,10 +167,13 @@ pump(void)
 
 	id = eread(Ekeyboard|Emouse, &ev);
 	if(id & Ekeyboard){
-		w = xs_win_select(xs_win_focus(), KeyPressMask);
+		w = xs_win_select(keywindow(), KeyPressMask);
 		if(w != nil){
 			newevent(&xe, KeyPress, w);
-			xe.xkey.keycode = ev.kbdc;
+			xs_key_fromrune(ev.kbdc, &xe.xkey.keycode, &xe.xkey.state);
+			setpointer(&xe, w, lastmouse.xy);
+			xe.xkey.root = XSHIM_ROOT;
+			xe.xkey.same_screen = True;
 			enqueue(&xe);
 		}
 	}
@@ -137,20 +215,170 @@ XPending(Display *dpy)
 	return qlen;
 }
 
+/* remove entry i of the queue, keeping the order of the rest */
+static void
+dequeue(int i, XEvent *e)
+{
+	int j;
+
+	*e = queue[(qhead + i) % QLEN];
+	for(j = i; j > 0; j--)
+		queue[(qhead + j) % QLEN] = queue[(qhead + j - 1) % QLEN];
+	qhead = (qhead + 1) % QLEN;
+	qlen--;
+}
+
+/* block until the queue holds something */
+static void
+waitevent(void)
+{
+	for(;;){
+		flushexpose();
+		if(qlen > 0)
+			return;
+		pump();
+	}
+}
+
 int
 XNextEvent(Display *dpy, XEvent *e)
 {
 	USED(dpy);
+	waitevent();
+	dequeue(0, e);
+	return 1;
+}
+
+int
+XPeekEvent(Display *dpy, XEvent *e)
+{
+	USED(dpy);
+	waitevent();
+	*e = queue[qhead];
+	return 1;
+}
+
+/*
+ * QueuedAlready counts what is queued; QueuedAfterReading also reads what the
+ * devices have ready; QueuedAfterFlush flushes first, which here is the same.
+ */
+int
+XEventsQueued(Display *dpy, int mode)
+{
+	USED(dpy);
+	flushexpose();
+	if(mode != QueuedAlready)
+		while(qlen < QLEN && ecanread(Ekeyboard|Emouse))
+			pump();
+	return qlen;
+}
+
+/* the event goes back at the head, so it is the next one read */
+int
+XPutBackEvent(Display *dpy, XEvent *e)
+{
+	USED(dpy);
+	if(qlen == QLEN)
+		qlen--;	/* drop the newest, as enqueue would */
+	qhead = (qhead + QLEN - 1) % QLEN;
+	queue[qhead] = *e;
+	qlen++;
+	return 0;
+}
+
+typedef int (*Pred)(void*, XEvent*, XPointer);
+
+/* the first queued event the predicate accepts, from n onwards */
+static int
+match(void *dpy, Pred pred, XPointer arg, int n)
+{
+	int i;
+
+	for(i = n; i < qlen; i++)
+		if((*pred)(dpy, &queue[(qhead + i) % QLEN], arg))
+			return i;
+	return -1;
+}
+
+int
+XIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
+{
+	int i, n;
+
+	USED(dpy);
+	n = 0;
 	for(;;){
 		flushexpose();
-		if(qlen > 0){
-			*e = queue[qhead];
-			qhead = (qhead + 1) % QLEN;
-			qlen--;
-			return 1;
+		i = match(xs_xdisplay(), pred, arg, n);
+		if(i >= 0){
+			dequeue(i, e);
+			return 0;
 		}
+		n = qlen;	/* each event is offered once */
 		pump();
 	}
+}
+
+Bool
+XCheckIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
+{
+	int i;
+
+	USED(dpy);
+	XEventsQueued(dpy, QueuedAfterReading);
+	i = match(xs_xdisplay(), pred, arg, 0);
+	if(i < 0)
+		return False;
+	dequeue(i, e);
+	return True;
+}
+
+/* there is no input method, so nothing is ever filtered */
+Bool
+XFilterEvent(XEvent *e, Window w)
+{
+	USED(e);
+	USED(w);
+	return False;
+}
+
+/*
+ * XSendEvent: the event reaches the destination as X sends it.  An empty mask
+ * means the client that created the window, which here is this one; otherwise
+ * the window (and, with propagate, its ancestors) must select one of the mask's
+ * events.  PointerWindow and InputFocus name the obvious windows; InputFocus
+ * is 1, which is also XSHIM_ROOT, so an event sent to the root goes to the
+ * focus -- harmless while nothing here manages windows.
+ */
+Status
+XSendEvent(Display *dpy, Window w, Bool propagate, long mask, XEvent *e)
+{
+	xs_win *win;
+	XEvent xe;
+
+	USED(dpy);
+	if(w == 0)	/* PointerWindow */
+		win = xs_win_at(lastmouse.xy.x, lastmouse.xy.y);
+	else if(w == 1)	/* InputFocus */
+		win = xs_win_focus();
+	else
+		win = xs_win_find(w);
+	if(win == nil)
+		return 0;
+	if(mask != 0){
+		if(propagate)
+			win = xs_win_select(win, mask);
+		else if(!(win->mask & mask))
+			win = nil;
+		if(win == nil)
+			return 1;	/* sent, and nobody wanted it */
+	}
+	xe = *e;
+	xe.xany.send_event = True;
+	xe.xany.display = xs_xdisplay();
+	xe.xany.window = win->id;
+	enqueue(&xe);
+	return 1;
 }
 
 /* the pointer: its position from the last event, the window under it, and

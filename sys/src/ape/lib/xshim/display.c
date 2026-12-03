@@ -9,6 +9,13 @@ static void	*xs_xdpy;	/* the standard display the macros read */
 
 int	xs_expose;
 
+/* the X display clients hold: events carry it, and callbacks get it */
+void*
+xs_xdisplay(void)
+{
+	return xs_xdpy;
+}
+
 /* xs_newxdisplay and xs_resizexdisplay, xs_xdisplay.c */
 extern void	*xs_newxdisplay(int width, int height);
 extern void	xs_resizexdisplay(void *dpy, int width, int height);
