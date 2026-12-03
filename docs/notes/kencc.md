@@ -3500,3 +3500,45 @@ which is the regression the change would introduce.
 and `Optimizer/dfa_pass.c:556` and `zend_ssa.c:1610` have the same
 shape with counts that are non-negative in practice. *Unmeasured, and
 listed so the next one is recognised rather than re-derived.*
+
+## Two more that Xaw's sources found, both COMPILE errors on correct C
+
+`sys/lib/tests/condvoid-test.c` covers both. It has **0 failures on gcc and
+on the new `6c`, and the old `6c` refuses all three of its shapes**. A
+`6c -S` A/B over 600 libap files is byte-identical, 587 of them with code in
+them, and the ten-backend `--probe` gives the recorded answer.
+
+### `c ? (void *)a : (char *)b` came out `char *`
+
+C99 6.5.15p6: one arm a pointer to void and the other a pointer to an object
+type gives a pointer to VOID. Xaw's `XawStackAlloc` (`Private.h:35`) is
+exactly that, and `TextAction.c:2001` assigns it to an `XawTextPosition *`:
+`incompatible types: "IND LONG" and "IND CHAR" for op "AS"`.
+
+**`com.c`'s OCOND asked `sametype()` first**, which calls `void *` and
+`char *` the same and took the RIGHT arm's type. *So only the void-first
+order failed*, which is why nothing had shown it. The rule now runs before
+`sametype()`. It casts an arm only when its type differs, so code that
+compiled before compiles to the same thing.
+
+### A declared `visible` or `hidden` was swallowed in an expression
+
+`lex.c` drops the unprefixed GNU visibility attributes unless `lasttok`
+marks a declarator position (`indeclname`, which section 2 of the php round
+above widened with `LBOOL`).
+
+***But `lasttok` is set only for identifiers and keywords, never for
+punctuation***, so the `'('`, `'='`, `','` ... entries in `indeclname` are
+DEAD. After `return`, `if` or any operator, `lasttok` is the keyword or the
+last name before it, and the swallow fired. Xaw's `Text.c` has
+`Boolean visible;`, then `if ((visible = ...))` and `return (visible);`:
+`syntax error, last name: visible`.
+
+**The fix asks the symbol, not the token stream: `s->type != T` means the
+name has a declaration in scope**, which no GNU attribute ever has.
+- *Why that is sound*: a GNU attribute is never declared, and a declared name
+  is never an attribute. Block scope is handled for free, because
+  `revertdcl` restores `s->type` on block exit.
+- *What it does NOT fix*: the recorded `visible int g;` at file scope after
+  a function, where `visible` is undeclared and `lasttok` is a stale LNAME.
+  That case is still `not a function`, as before.
