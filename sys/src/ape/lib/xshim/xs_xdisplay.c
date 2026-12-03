@@ -298,6 +298,24 @@ XNextRequest(Display *dpy)
 	return ++((struct _XDisplay*)dpy)->request;
 }
 
+/*
+ * The serial an event carries: the last request the server had processed
+ * when it made the event, which here is the last one issued.  Xt drops a
+ * SelectionClear whose serial is older than the XNextRequest it took the
+ * selection at, so an event stamped 0 is ignored.
+ */
+unsigned long
+xs_serial(void)
+{
+	struct _XDisplay *d;
+
+	d = (struct _XDisplay*)xs_xdisplay();
+	if(d == NULL)
+		return 0;
+	d->last_request_read = d->request;
+	return d->request;
+}
+
 int*
 XListDepths(Display *dpy, int scr, int *count)
 {

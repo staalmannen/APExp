@@ -16,6 +16,7 @@
 #include <string.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
 #include <X11/keysym.h>
 
 static int fails;
@@ -321,6 +322,115 @@ main(void)
 		XFreeGC(dpy, fgc);
 		XFreePixmap(dpy, tile);
 		XFreePixmap(dpy, stip);
+	}
+
+	/*
+	 * S: PRIMARY and CLIPBOARD are rio's snarf buffer.  xs_snarffile is
+	 * pointed at a scratch file so the test leaves the real one alone;
+	 * every event a case causes is already queued when it returns.
+	 */
+	{
+		extern char *xs_snarffile;
+		static char sf[] = "/tmp/xshim-test-snarf";
+		Atom utf8, targets, prop, type, *al;
+		int fmt, got;
+		unsigned long n, after;
+		unsigned char *data;
+		FILE *f;
+		char buf[64];
+		Window req;
+		Atom rprop;
+		unsigned long before;
+
+		xs_snarffile = sf;
+		utf8 = XInternAtom(dpy, "UTF8_STRING", False);
+		targets = XInternAtom(dpy, "TARGETS", False);
+		prop = XInternAtom(dpy, "XSHIM_TEST", False);
+
+		f = fopen(sf, "w");
+		fputs("h\xc3\xa9llo\xe2\x86\x92", f);	/* héllo→ */
+		fclose(f);
+		XConvertSelection(dpy, XA_PRIMARY, utf8, prop, w, CurrentTime);
+		got = XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		check(got && ev.xselection.property == prop,
+			"S1: with no owner, PRIMARY is converted from the snarf buffer");
+		data = NULL;
+		XGetWindowProperty(dpy, w, prop, 0, 64, True, AnyPropertyType, &type, &fmt,
+			&n, &after, &data);
+		check(type == utf8 && fmt == 8 && n == 9 && data != NULL
+			&& memcmp(data, "h\xc3\xa9llo\xe2\x86\x92", 9) == 0,
+			"S2: UTF8_STRING is the snarf buffer's bytes");
+		XFree(data);
+
+		XConvertSelection(dpy, XA_PRIMARY, XA_STRING, prop, w, CurrentTime);
+		XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		data = NULL;
+		XGetWindowProperty(dpy, w, prop, 0, 64, True, AnyPropertyType, &type, &fmt,
+			&n, &after, &data);
+		check(type == XA_STRING && n == 6 && data != NULL
+			&& memcmp(data, "h\xe9llo?", 6) == 0,
+			"S3: STRING is Latin-1, with ? for a rune above 0xFF");
+		XFree(data);
+
+		XConvertSelection(dpy, XA_PRIMARY, targets, prop, w, CurrentTime);
+		XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		data = NULL;
+		XGetWindowProperty(dpy, w, prop, 0, 64, True, AnyPropertyType, &type, &fmt,
+			&n, &after, &data);
+		al = (Atom*)data;
+		check(type == XA_ATOM && fmt == 32 && n == 5 && al != NULL
+			&& al[0] == targets && al[1] == utf8,
+			"S4: TARGETS lists what the snarf buffer converts to");
+		XFree(data);
+
+		XConvertSelection(dpy, XA_PRIMARY, XA_INTEGER, prop, w, CurrentTime);
+		got = XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		check(got && ev.xselection.property == None,
+			"S5: a target the snarf buffer cannot be is refused with None");
+
+		/* copy: taking PRIMARY asks the new owner for it.  Xt notes
+		 * XNextRequest first and drops a SelectionClear older than it */
+		before = XNextRequest(dpy);
+		XSetSelectionOwner(dpy, XA_PRIMARY, w, CurrentTime);
+		got = XCheckTypedWindowEvent(dpy, w, SelectionRequest, &ev);
+		check(got && ev.xselectionrequest.target == utf8
+			&& ev.xselectionrequest.requestor != w,
+			"S6: taking PRIMARY sends the owner a SelectionRequest for UTF8_STRING");
+		if(got){
+			req = ev.xselectionrequest.requestor;
+			rprop = ev.xselectionrequest.property;
+			XChangeProperty(dpy, req, rprop, utf8, 8,
+				PropModeReplace, (unsigned char*)"copied", 6);
+			memset(&ev.xselection, 0, sizeof ev.xselection);
+			ev.xselection.type = SelectionNotify;
+			ev.xselection.requestor = req;
+			ev.xselection.selection = XA_PRIMARY;
+			ev.xselection.target = utf8;
+			ev.xselection.property = rprop;
+			XSendEvent(dpy, req, False, 0, &ev);
+		}
+		memset(buf, 0, sizeof buf);
+		if((f = fopen(sf, "r")) != NULL){
+			fread(buf, 1, sizeof buf - 1, f);
+			fclose(f);
+		}
+		check(strcmp(buf, "copied") == 0, "S7: the owner's answer is written to the snarf buffer, whole");
+		check(!XCheckTypedEvent(dpy, SelectionNotify, &ev),
+			"S8: the answer to xshim's own request is not queued for the program");
+		check(XGetSelectionOwner(dpy, XA_PRIMARY) == w,
+			"S9: the owner keeps PRIMARY while the snarf buffer holds its text");
+
+		/* an outside snarf takes it away */
+		f = fopen(sf, "w");
+		fputs("outside", f);
+		fclose(f);
+		check(XGetSelectionOwner(dpy, XA_PRIMARY) == None,
+			"S10: after a snarf from outside, nothing in the process owns PRIMARY");
+		got = XCheckTypedWindowEvent(dpy, w, SelectionClear, &ev);
+		check(got && ev.xselectionclear.serial >= before,
+			"S11: and the old owner gets a SelectionClear, with a serial Xt will not drop");
+		remove(sf);
+		xs_snarffile = "/dev/snarf";
 	}
 
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");

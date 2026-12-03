@@ -391,7 +391,7 @@ decision rather than a stub, so they are the next batch.
 - **Selections** (`xs_sel.c`): ownership is a table, the protocol is the events:
   `SelectionClear` to an old owner, `SelectionRequest` to the owner, or
   `SelectionNotify` with property `None` when nobody owns it.  rio's snarf
-  buffer is NOT connected yet.
+  buffer is connected now; see *Selections and /dev/snarf* below.
 - **Events** (`event.c`): `XPeekEvent`, `XEventsQueued`, `XPutBackEvent`,
   `XIfEvent`, `XCheckIfEvent`, `XFilterEvent`, `XSendEvent`; Map/Unmap/Destroy/
   ConfigureNotify to `StructureNotifyMask` and to the parent's
@@ -837,6 +837,69 @@ the same pointer path.
 - `xshim_types.h` gained `XCrossingEvent` (Xlib's layout) as a member of the
   union, whose size is fixed by its `pad[24]`, plus guarded constants.
   Tk's pull is still the same four objects.
+
+### Selections and /dev/snarf (headless on the host; not yet on 9front)
+
+PRIMARY and CLIPBOARD both map to rio's snarf buffer. xshim acts as if
+another X client held it. One buffer for both is deliberate: Plan 9 has one,
+Xaw's Text pastes PRIMARY with button 2, and a CLIPBOARD-only bridge would
+leave every Athena program unable to paste from rio.
+
+- **Copy.** When the program takes either selection, `XSetSelectionOwner`
+  queues a `SelectionRequest` for `UTF8_STRING` to the new owner. The
+  requestor is a hidden, unmapped window of xshim's own. The owner answers
+  with `XSendEvent`, which hands that one event to `xs_sel_answer` instead of
+  the queue. The property's bytes go to the snarf buffer. A refusal of
+  `UTF8_STRING` asks again for `STRING`, whose Latin-1 is converted to UTF-8.
+  Taking PRIMARY is what selecting text does in X, so **selecting is
+  snarfing**, as it is between X programs.
+- **Paste.** A conversion of either is answered from the snarf buffer when
+  nothing in the process owns it, or when the buffer no longer holds what
+  xshim last wrote or read. `TARGETS`, `UTF8_STRING`, `STRING`, `TEXT` and
+  `COMPOUND_TEXT` are answered; anything else gets property `None`. `STRING`
+  gets `?` for a rune above 0xFF.
+- **An outside snarf has to reach the owner BEFORE the press that pastes**,
+  because Xt never asks: `XtGetSelectionValue` transfers locally whenever its
+  own `ctx->widget && !ctx->was_disowned`. So `pump` calls `xs_sel_poll` on
+  every button press and key while the process owns one of the two, and a
+  changed buffer queues the old owner's `SelectionClear` ahead of the event.
+  *Answering in `XConvertSelection` alone passed for a pure Xlib requestor
+  and failed for every Xaw paste* — measured: `type type here` with `ABC` in
+  the buffer.
+- **The ownership has to remember the buffer as it was**, because Xt's
+  `XtOwnSelection` calls `XGetSelectionOwner` at once to confirm. With
+  nothing remembered yet, the empty buffer read as an outside snarf, and the
+  new owner was cleared before its answer arrived. *That made copy silently
+  do nothing*: the snarf file stayed empty, which a paste test alone would not
+  have shown.
+- **Every queued event now carries a serial** (`xs_serial`: the last request
+  issued). Xt drops a `SelectionClear` whose serial is older than the
+  `XNextRequest` it took ownership at, so an event stamped 0 was ignored.
+  *That was true of the in-process `SelectionClear` from the start*: a
+  second widget taking PRIMARY never told the first.
+- **Fixed before it shipped**: the snarf write used `OWRITE|OTRUNC`, but
+  `lib/ap/include/libc.h` maps `open` to APE's POSIX `open`, where 16 is not
+  `O_TRUNC`. A shorter copy left the tail of the longer one (`type o→x`).
+  It uses `O_WRONLY|O_TRUNC` now.
+- `XCheckTypedEvent` and `XCheckTypedWindowEvent` were missing and are added.
+  They are ordinary Xlib, and Motif uses both.
+- **Not handled**: Xt's INCR, for a selection above about 256K, is not
+  exported. A selection is never offered to rio in a form other than text.
+
+Measured headless:
+- xawdemo, drag over `type ` in the AsciiText: the snarf file holds `type `.
+- With `héllo→x` in the file, button 2 inserts `héllo→x`, including the
+  arrow, which only `UTF8_STRING` can carry.
+- With the file overwritten with `ABC→` after the copy, button 2 inserts
+  `ABC→`; before the poll it inserted `type `.
+- `xshim-test` S1-S11 give 0 failures. **S11's control fires**: without the
+  serial stamp it is 1 failure.
+
+**Prediction for 9front, with its refutation.** Selecting text in xawdemo,
+then snarf-pasting in a rio window, pastes the selection. Snarfing in rio,
+then button 2 in xawdemo, inserts rio's text. Refuted if the rio paste is
+stale or empty (copy is broken), or xawdemo inserts its own old selection
+(the poll is not reached).
 
 ### LLP64
 

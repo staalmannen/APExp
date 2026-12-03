@@ -63,6 +63,9 @@ extern void	xs_event_struct(xs_win *w, int type);
 
 /* queue an event as it is, for events X delivers whatever the mask (event.c) */
 extern void	xs_event_queue(XEvent *e);
+extern int	xs_sel_answer(Window to, XEvent *e);
+extern void	xs_sel_poll(void);
+extern char	*xs_snarffile;
 
 /* the keycode and modifier state a rune arrives as (xs_key.c) */
 extern void	xs_key_fromrune(Rune r, unsigned int *keycode, unsigned int *state);
@@ -70,6 +73,7 @@ extern Rune	xs_keyrune(XKeyEvent *e, KeySym *keysym);
 
 /* the X display clients hold, as opposed to libdraw's (display.c) */
 extern void	*xs_xdisplay(void);
+extern unsigned long	xs_serial(void);
 
 /* the region and clip functions the GC code calls (xs_region.c, xs_gc.c) */
 extern Region	XCreateRegion(void);

@@ -24,6 +24,8 @@ enqueue(XEvent *e)
 {
 	if(qlen == QLEN)
 		return;
+	if(e->xany.serial == 0)
+		e->xany.serial = xs_serial();
 	queue[(qhead + qlen) % QLEN] = *e;
 	qlen++;
 }
@@ -362,6 +364,9 @@ pump(void)
 	int i, changed, press;
 
 	id = eread(Ekeyboard|Emouse, &ev);
+	/* a paste is a press: an outside snarf has to be seen before it */
+	if((id & Ekeyboard) || ((id & Emouse) && (ev.mouse.buttons & ~lastmouse.buttons)))
+		xs_sel_poll();
 	if(id & Ekeyboard){
 		w = xs_win_select(keywindow(), KeyPressMask);
 		if(w != nil){
@@ -539,6 +544,38 @@ XCheckIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
 	return True;
 }
 
+/* the first queued event of a type, and of a type for a window; never blocks */
+static Bool
+checktyped(Window w, int any, int type, XEvent *e)
+{
+	int i;
+	XEvent *q;
+
+	XEventsQueued(xs_xdisplay(), QueuedAfterReading);
+	for(i = 0; i < qlen; i++){
+		q = &queue[(qhead + i) % QLEN];
+		if(q->type == type && (any || q->xany.window == w)){
+			dequeue(i, e);
+			return True;
+		}
+	}
+	return False;
+}
+
+Bool
+XCheckTypedEvent(Display *dpy, int type, XEvent *e)
+{
+	USED(dpy);
+	return checktyped(None, 1, type, e);
+}
+
+Bool
+XCheckTypedWindowEvent(Display *dpy, Window w, int type, XEvent *e)
+{
+	USED(dpy);
+	return checktyped(w, 0, type, e);
+}
+
 /* there is no input method, so nothing is ever filtered */
 Bool
 XFilterEvent(XEvent *e, Window w)
@@ -583,6 +620,8 @@ XSendEvent(Display *dpy, Window w, Bool propagate, long mask, XEvent *e)
 	xe.xany.send_event = True;
 	xe.xany.display = xs_xdisplay();
 	xe.xany.window = win->id;
+	if(xs_sel_answer(win->id, &xe))
+		return 1;	/* the owner's answer to the snarf bridge */
 	enqueue(&xe);
 	return 1;
 }
