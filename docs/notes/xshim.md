@@ -267,3 +267,126 @@ moves any failing test name is a regression even if the total is unchanged.
 - Built from the synced branch with the window tree and the clip-handle table
   (per the user).  That run therefore also gates the window tree and the clip
   handles, which are not separately recorded.
+
+## Gate: interned atoms and the standard headers (`tmp/tk-runall-xshim5.out` on `main`)
+
+- Run 10:18 on 2026-12-02: Total 10027, Passed 8926, Skipped 924, Failed 177.
+  The 177 failing names are identical to the baseline.
+- Not byte-identical to xshim4, only the same size.  Besides the timestamps,
+  eight error messages inside already-failing tests name window ids one higher
+  (`0x5752` -> `0x5753`, ..., `0x5b1b` -> `0x5b1c`): one extra resource id is
+  allocated early in the run.  Consistent with Tk now getting real atom names
+  back from XGetAtomName.  No test result changed; not investigated further.
+
+## Xt (libXt 1.2.1): imported, compiles, does not link yet
+
+- Upstream sources in `sys/src/external/xt` (from Ubuntu's `libxt_1.2.1.orig.tar.gz`,
+  sha256 `6da1bfa9…dfb33`; x.org was not reachable from the build host).  Build
+  directory `sys/src/ape/lib/xt`, with a hand-answered `config.h` and the
+  generated `StringDefs.c`.  All Xt headers, including the generated
+  `StringDefs.h` and `Shell.h`, are in `sys/include/ape/X11`, as upstream installs
+  them.  Not in the default build.
+- Build choices: no session management (`XT_NO_SM`), no XKB, no threads.
+- Local changes to upstream, each marked `APExp` in the file:
+  - `src/Shell.c`, `SessionSetValues`: `cw`/`nw` were declared inside
+    `#ifndef XT_NO_SM` but used after it, so the file did not compile without
+    session management.
+  - `include/X11/InitialI.h` (both copies) and `src/Shell.c`: `_XtWaitForSomething`'s
+    `drop_lock` was declared and passed only with `XTHREADS`, while the definition
+    and every other caller always have it, so Xt did not compile without threads.
+  - `sys/include/ape/X11/XlibConf.h`: Debian's generated answer turned on
+    `XTHREADS` and `XUSE_MTSAFE_API`; xshim has no thread support, so both are off.
+- Host check: all 55 sources compile with gcc against the APE and X11 headers.
+- **Link: 102 Xlib functions Xt needs are missing from xshim.**  78 are ordinary
+  Xlib calls, 23 are the resource manager (`Xrm*`), and `XmbTextListToTextProperty`:
+    XAddConnectionWatch XAllocNamedColor XAllocSizeHints XChangeProperty 
+    XChangeWindowAttributes XCheckIfEvent XClearArea XConfigureWindow 
+    XConvertCase XConvertSelection XCreateFontCursor XCreateFontSet 
+    XCreatePixmap XDeleteContext XDeleteProperty XDisplayKeycodes XDisplayName 
+    XDisplayOfScreen XEventsQueued XFilterEvent XFindContext XFreeColors 
+    XFreeCursor XFreeFontSet XFreeModifiermap XFreeStringList XGetGCValues 
+    XGetKeyboardMapping XGetModifierMapping XGetSelectionOwner 
+    XGetWindowProperty XGrabButton XGrabKey XGrabKeyboard XGrabPointer 
+    XIconifyWindow XIfEvent XInternAtoms XKeysymToString XListDepths 
+    XLookupColor XMapRaised XMapSubwindows XMatchVisualInfo XMaxRequestSize 
+    XNextRequest XPeekEvent XProcessInternalConnection XPutBackEvent 
+    XQueryColor XQueryFont XRefreshKeyboardMapping XResourceManagerString 
+    XSaveContext XScreenNumberOfScreen XScreenResourceString XSendEvent 
+    XSetCommand XSetErrorHandler XSetLocaleModifiers XSetSelectionOwner 
+    XSetTransientForHint XSetWMHints XSetWMIconName XSetWMName 
+    XSetWMNormalHints XSetWMProperties XStringToKeysym XSupportsLocale 
+    XSynchronize XTranslateCoordinates XUngrabButton XUngrabKey XUngrabKeyboard 
+    XUngrabPointer XUnloadFont XWMGeometry XWithdrawWindow 
+    XmbTextListToTextProperty XrmCombineDatabase XrmCombineFileDatabase 
+    XrmDestroyDatabase XrmEnumerateDatabase XrmGetDatabase XrmGetFileDatabase 
+    XrmGetResource XrmGetStringDatabase XrmInitialize XrmMergeDatabases 
+    XrmParseCommand XrmPermStringToQuark XrmPutLineResource 
+    XrmPutStringResource XrmQGetResource XrmQGetSearchList 
+    XrmQGetSearchResource XrmQPutResource XrmQuarkToString XrmSetDatabase 
+    XrmStringToBindingQuarkList XrmStringToQuark XrmUniqueQuark 
+
+## libX11's resource manager and context manager, imported
+
+- From libX11 1.8.7 (Ubuntu's `libx11_1.8.7.orig.tar.gz`, sha256 `793ebebf…2e20b`),
+  unchanged, in `sys/src/external/x11`: `src/Xrm.c`, `Quarks.c`, `ParseCmd.c`,
+  `Context.c`, `reallocarray.c`, with `src/Xresinternal.h`, `src/locking.h`,
+  `src/reallocarray.h`, `src/xlibi18n/Xlcint.h` and `include/X11/Xlibint.h`.  The
+  public `Xproto.h` and `Xprotostr.h` join the other X11 headers.  libxshim
+  builds them; they need no configuration answers (an empty `config.h`).
+- They provide 33 functions: the 30 `Xrm*` and `XSaveContext`, `XFindContext`,
+  `XDeleteContext`.  This covers the 23 resource-manager functions Xt needs and
+  the three context functions.
+- The one thing they need from the rest of libX11 is `_XrmInitParseInfo`, the
+  locale layer's parsing methods.  `xs_xrm.c` returns NULL, and `Xrm.c` then uses
+  its own single-byte methods: resource files are parsed in the C locale.
+- The display is now the full libX11 `struct _XDisplay` (from the imported
+  `Xlibint.h`), not only its public prefix, because `Xrm.c` and `Context.c` use
+  `db`, `flags`, `context_db` and `free_funcs`.  The public prefix is unchanged,
+  so the macros read the same fields.
+- Host check: every libxshim source and the five imports compile with gcc.  Tk
+  still pulls in only the atom, GC and region objects, with no duplicates.
+
+## Keysyms, and default resources from rio's palette
+
+- Imported unchanged from libX11 1.8.7: `src/StrKeysym.c` (`XStringToKeysym`),
+  `src/KeysymStr.c` (`XKeysymToString`), `src/Key.h`, and `src/util/makekeys.c`.
+  `src/ConvCase.c` is `XConvertCase` and its helper extracted verbatim from
+  `KeyBind.c` (lines 288-764); the rest of `KeyBind.c` is the keyboard-mapping
+  layer, which needs a server and XKB.
+- `sys/src/ape/lib/xshim/ks_tables.h` is GENERATED by libX11's `makekeys` from
+  `keysymdef.h XF86keysym.h Sunkeysym.h DECkeysym.h HPkeysym.h` (the four vendor
+  headers joined the public X11 headers).
+- `XResourceManagerString` returns default resources from stock rio's palette:
+  `*background #FFFFFF`, `*foreground #000000`, `*borderColor` and
+  `*highlightColor #55AAAA` (DGreygreen, the active border), `*selectColor` and
+  `*selectBackground #CCCCCC` (rio's selected text), `*troughColor #9EEEEE`
+  (DPalegreygreen).  Rio's source is not in this tree; the values are rio's
+  `wind.c`/`rio.c` as known, set in one place in `xs_xdisplay.c`.
+- Host test (9 checks, 0 failures): keysym names both ways including a vendor
+  keysym, case conversion for ASCII and Latin-1, and rio's resource string
+  parsed and matched by an Xt-style lookup.
+- Xt's missing functions: 71 of 130 (was 102), counted from the compiled
+  objects' symbol tables.  An earlier count grepped the source for definitions
+  at the start of a line and missed definitions written `char *Name(`.
+- Latent: `StrKeysym.o` and `KeysymStr.o` define `XStringToKeysym` and
+  `XKeysymToString`, which Tk's Plan 9 port also defines.  Tk does not pull those
+  objects today; if it ever needs another symbol from them, the link will report
+  duplicates, and Tk's copies should then go, as `XFree` and `XGetAtomName` did.
+- Still missing for Xt:
+    XAddConnectionWatch XAllocNamedColor XAllocSizeHints XChangeProperty 
+    XChangeWindowAttributes XCheckIfEvent XClearArea XConfigureWindow 
+    XConvertSelection XCreateFontCursor XCreateFontSet XCreatePixmap 
+    XDeleteProperty XDisplayKeycodes XDisplayName XDisplayOfScreen 
+    XEventsQueued XFilterEvent XFreeColors XFreeCursor XFreeFontSet 
+    XFreeModifiermap XFreeStringList XGetGCValues XGetKeyboardMapping 
+    XGetModifierMapping XGetSelectionOwner XGetWindowProperty XGrabButton 
+    XGrabKey XGrabKeyboard XGrabPointer XIconifyWindow XIfEvent XInternAtoms 
+    XListDepths XLookupColor XMapRaised XMapSubwindows XMatchVisualInfo 
+    XMaxRequestSize XNextRequest XPeekEvent XProcessInternalConnection 
+    XPutBackEvent XQueryColor XQueryFont XRefreshKeyboardMapping 
+    XScreenNumberOfScreen XSendEvent XSetCommand XSetErrorHandler 
+    XSetLocaleModifiers XSetSelectionOwner XSetTransientForHint XSetWMHints 
+    XSetWMIconName XSetWMName XSetWMNormalHints XSetWMProperties 
+    XSupportsLocale XSynchronize XTranslateCoordinates XUngrabButton XUngrabKey 
+    XUngrabKeyboard XUngrabPointer XUnloadFont XWMGeometry XWithdrawWindow 
+    XmbTextListToTextProperty 

@@ -30,9 +30,11 @@
  */
 
 /* Threading support? */
-#define XTHREADS 1
+/* APExp: off, libxshim has no thread support (no XInitThreads or XLockDisplay); Debian's generated answer was 1 */
+#undef XTHREADS
 
 /* Use multi-threaded libc functions? */
-#define XUSE_MTSAFE_API 1
+/* APExp: off, for the same reason; with it on Xos_r.h selects reentrant calls in forms APE does not declare */
+#undef XUSE_MTSAFE_API
 
 #endif /* _XLIBCONF_H_ */
