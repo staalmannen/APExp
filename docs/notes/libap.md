@@ -4608,3 +4608,43 @@ download at all; if they list cleanly, then something narrow and
 nameable about this particular stream defeats a path that otherwise
 works, with the four CRC-verified structures already ruled out.
 
+### Section 5b passed, so the listing path works and the sample does not
+
+`xz -lvv` lists both locally made streams — `t1.xz` and `t0.xz`, the
+single-block and the `--block-size=65536` one — and `archive-roundtrip`
+stays at 0 failures. **So the listing path is not broken in general**,
+and the discriminator did its job: it was the cheaper of the two
+outcomes to hope for, and the one that leaves the question open rather
+than handing over a reproducer.
+
+What is left is the difference nobody had named. **t1.xz and t0.xz were
+written by APExp's own `xz`; the sample was written by GNU xz on
+Linux**, and *every section of this script is self to self* — APExp
+writes, APExp reads. Nothing in this tree has ever compared either side
+against a reference implementation. That is the `xz -l` gap one level
+up: **a writer and a reader that share one misunderstanding round-trip
+perfectly for ever**, and no amount of round-tripping can see it.
+
+### What the host already says, before the VM runs anything
+
+GNU xz compressing the same fixed 78-byte input produces
+
+    fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3 | e0 00 ...
+
+and `sample.txt.xz` begins
+
+    fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3 | e0 01 ...
+
+**Identical through all 24 bytes of stream header and block header**,
+diverging only where the LZMA2 payload begins. So the sample is an
+utterly ordinary CRC64 / LZMA2 / 8 MiB-dict stream — the third
+independent line of evidence that the file is not the problem, after
+the four CRC32s and the size identity.
+
+Section 5c is the courier: a fixed input, the tiny stream's `sha1sum`
+and `od`, and the host's own answer recorded in the comment (136 bytes,
+`d9be97b4fd66b8ea7c482ee047b7781c1ff70348`). **If the VM prints that
+hash the writer is cleared in one line**, with nothing to transcribe;
+if it differs, the hex names the field. The fixed input is what makes
+the comparison exact rather than a guess, and the hash is what makes a
+hand-copied dump trustworthy — a mis-read byte changes it.
