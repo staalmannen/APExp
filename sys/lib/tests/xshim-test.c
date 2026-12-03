@@ -16,6 +16,8 @@
 #include <string.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
+#include <X11/xpm.h>
 #include <X11/keysym.h>
 
 static int fails;
@@ -321,6 +323,221 @@ main(void)
 		XFreeGC(dpy, fgc);
 		XFreePixmap(dpy, tile);
 		XFreePixmap(dpy, stip);
+	}
+
+	/*
+	 * P: the XPM reader.  There is no XGetImage, so the pixels are checked
+	 * through what the reader allocated (XpmReturnPixels) against
+	 * XAllocColor of the same colours, which on TrueColor is the colour.
+	 */
+	{
+		static char *icon[] = {
+			"4 3 3 1 1 2",
+			"  c None",
+			"r c red",
+			"b c #0000FF",
+			" rr ",
+			"rbbr",
+			" rr ",
+		};
+		static char pf[] = "/tmp/xshim-test.xpm";
+		XpmAttributes xa;
+		Pixmap pm, mk;
+		XColor red, blue;
+		FILE *f;
+		int r2, okpix;
+		unsigned int i;
+
+		red.red = 0xFFFF; red.green = red.blue = 0;
+		blue.red = blue.green = 0; blue.blue = 0xFFFF;
+		XAllocColor(dpy, XDefaultColormap(dpy, 0), &red);
+		XAllocColor(dpy, XDefaultColormap(dpy, 0), &blue);
+
+		memset(&xa, 0, sizeof xa);
+		xa.valuemask = XpmReturnPixels;
+		r2 = XpmCreatePixmapFromData(dpy, w, icon, &pm, &mk, &xa);
+		check(r2 == XpmSuccess && pm != None,
+			"P1: XpmCreatePixmapFromData reads an XPM array");
+		check(xa.width == 4 && xa.height == 3 && (xa.valuemask & XpmSize),
+			"P2: the size comes back in the attributes");
+		check((xa.valuemask & XpmHotspot) && xa.x_hotspot == 1 && xa.y_hotspot == 2,
+			"P3: and the hot spot from the header's fifth and sixth numbers");
+		check(mk != None, "P4: a None colour gives a mask");
+		okpix = xa.npixels == 2;
+		for(i = 0; okpix && i < xa.npixels; i++)
+			okpix = xa.pixels[i] == (i == 0 ? red.pixel : blue.pixel);
+		check(okpix, "P5: XpmReturnPixels gives the two real colours, None left out");
+		XpmFreeAttributes(&xa);
+		check(xa.pixels == NULL, "P6: XpmFreeAttributes frees them");
+		if(pm != None)
+			XFreePixmap(dpy, pm);
+		if(mk != None)
+			XFreePixmap(dpy, mk);
+
+		/* a file, with comments and a several-word colour name */
+		f = fopen(pf, "w");
+		fputs("/* XPM */\n/* a comment with \"quotes\" in it */\n"
+			"static char *x[] = {\n\"2 2 2 2\",\n"
+			"\"aa c dark slate grey\",\n\"bb s fg c #123456 m black\",\n"
+			"// another\n\"aabb\",\n\"bbaa\"};\n", f);
+		fclose(f);
+		memset(&xa, 0, sizeof xa);
+		r2 = XpmReadFileToPixmap(dpy, w, pf, &pm, &mk, &xa);
+		check(r2 == XpmSuccess && pm != None && mk == None && xa.width == 2,
+			"P7: XpmReadFileToPixmap reads a file; no None, no mask");
+		if(pm != None)
+			XFreePixmap(dpy, pm);
+
+		/* the colour symbol overrides the file's colour */
+		{
+			XpmColorSymbol sym;
+
+			sym.name = "fg";
+			sym.value = NULL;
+			sym.pixel = 0x424242;
+			memset(&xa, 0, sizeof xa);
+			xa.valuemask = XpmColorSymbols | XpmReturnPixels;
+			xa.colorsymbols = &sym;
+			xa.numsymbols = 1;
+			r2 = XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, &xa);
+			check(r2 == XpmSuccess && xa.npixels == 2 && xa.pixels[1] == 0x424242,
+				"P8: XpmColorSymbols replaces a symbolic colour's pixel");
+			XpmFreeAttributes(&xa);
+			if(pm != None)
+				XFreePixmap(dpy, pm);
+		}
+
+		f = fopen(pf, "w");
+		fputs("! XPM2\n1 1 1 1\nx c nosuchcolour m white\nx\n", f);
+		fclose(f);
+		r2 = XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL);
+		check(r2 == XpmColorError && pm != None,
+			"P9: XPM2 reads, and a fallback colour is XpmColorError, not failure");
+		if(pm != None)
+			XFreePixmap(dpy, pm);
+
+		f = fopen(pf, "w");
+		fputs("/* XPM */\n\"2 2 1 1\",\n\"x c red\",\n\"xx\",\n\"x\"\n", f);
+		fclose(f);
+		check(XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL) == XpmFileInvalid
+			&& pm == None, "P10: a short row is XpmFileInvalid");
+		f = fopen(pf, "w");
+		fputs("/* XPM */\n\"1 1 1 1\",\n\"x c nosuchcolour\",\n\"x\"\n", f);
+		fclose(f);
+		check(XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL) == XpmColorFailed,
+			"P11: a colour nothing can parse is XpmColorFailed");
+		remove(pf);
+		check(XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL) == XpmOpenFailed,
+			"P12: a missing file is XpmOpenFailed");
+	}
+
+	/*
+	 * S: PRIMARY and CLIPBOARD are rio's snarf buffer.  xs_snarffile is
+	 * pointed at a scratch file so the test leaves the real one alone;
+	 * every event a case causes is already queued when it returns.
+	 */
+	{
+		extern char *xs_snarffile;
+		static char sf[] = "/tmp/xshim-test-snarf";
+		Atom utf8, targets, prop, type, *al;
+		int fmt, got;
+		unsigned long n, after;
+		unsigned char *data;
+		FILE *f;
+		char buf[64];
+		Window req;
+		Atom rprop;
+		unsigned long before;
+
+		xs_snarffile = sf;
+		utf8 = XInternAtom(dpy, "UTF8_STRING", False);
+		targets = XInternAtom(dpy, "TARGETS", False);
+		prop = XInternAtom(dpy, "XSHIM_TEST", False);
+
+		f = fopen(sf, "w");
+		fputs("h\xc3\xa9llo\xe2\x86\x92", f);	/* héllo→ */
+		fclose(f);
+		XConvertSelection(dpy, XA_PRIMARY, utf8, prop, w, CurrentTime);
+		got = XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		check(got && ev.xselection.property == prop,
+			"S1: with no owner, PRIMARY is converted from the snarf buffer");
+		data = NULL;
+		XGetWindowProperty(dpy, w, prop, 0, 64, True, AnyPropertyType, &type, &fmt,
+			&n, &after, &data);
+		check(type == utf8 && fmt == 8 && n == 9 && data != NULL
+			&& memcmp(data, "h\xc3\xa9llo\xe2\x86\x92", 9) == 0,
+			"S2: UTF8_STRING is the snarf buffer's bytes");
+		XFree(data);
+
+		XConvertSelection(dpy, XA_PRIMARY, XA_STRING, prop, w, CurrentTime);
+		XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		data = NULL;
+		XGetWindowProperty(dpy, w, prop, 0, 64, True, AnyPropertyType, &type, &fmt,
+			&n, &after, &data);
+		check(type == XA_STRING && n == 6 && data != NULL
+			&& memcmp(data, "h\xe9llo?", 6) == 0,
+			"S3: STRING is Latin-1, with ? for a rune above 0xFF");
+		XFree(data);
+
+		XConvertSelection(dpy, XA_PRIMARY, targets, prop, w, CurrentTime);
+		XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		data = NULL;
+		XGetWindowProperty(dpy, w, prop, 0, 64, True, AnyPropertyType, &type, &fmt,
+			&n, &after, &data);
+		al = (Atom*)data;
+		check(type == XA_ATOM && fmt == 32 && n == 5 && al != NULL
+			&& al[0] == targets && al[1] == utf8,
+			"S4: TARGETS lists what the snarf buffer converts to");
+		XFree(data);
+
+		XConvertSelection(dpy, XA_PRIMARY, XA_INTEGER, prop, w, CurrentTime);
+		got = XCheckTypedWindowEvent(dpy, w, SelectionNotify, &ev);
+		check(got && ev.xselection.property == None,
+			"S5: a target the snarf buffer cannot be is refused with None");
+
+		/* copy: taking PRIMARY asks the new owner for it.  Xt notes
+		 * XNextRequest first and drops a SelectionClear older than it */
+		before = XNextRequest(dpy);
+		XSetSelectionOwner(dpy, XA_PRIMARY, w, CurrentTime);
+		got = XCheckTypedWindowEvent(dpy, w, SelectionRequest, &ev);
+		check(got && ev.xselectionrequest.target == utf8
+			&& ev.xselectionrequest.requestor != w,
+			"S6: taking PRIMARY sends the owner a SelectionRequest for UTF8_STRING");
+		if(got){
+			req = ev.xselectionrequest.requestor;
+			rprop = ev.xselectionrequest.property;
+			XChangeProperty(dpy, req, rprop, utf8, 8,
+				PropModeReplace, (unsigned char*)"copied", 6);
+			memset(&ev.xselection, 0, sizeof ev.xselection);
+			ev.xselection.type = SelectionNotify;
+			ev.xselection.requestor = req;
+			ev.xselection.selection = XA_PRIMARY;
+			ev.xselection.target = utf8;
+			ev.xselection.property = rprop;
+			XSendEvent(dpy, req, False, 0, &ev);
+		}
+		memset(buf, 0, sizeof buf);
+		if((f = fopen(sf, "r")) != NULL){
+			fread(buf, 1, sizeof buf - 1, f);
+			fclose(f);
+		}
+		check(strcmp(buf, "copied") == 0, "S7: the owner's answer is written to the snarf buffer, whole");
+		check(!XCheckTypedEvent(dpy, SelectionNotify, &ev),
+			"S8: the answer to xshim's own request is not queued for the program");
+		check(XGetSelectionOwner(dpy, XA_PRIMARY) == w,
+			"S9: the owner keeps PRIMARY while the snarf buffer holds its text");
+
+		/* an outside snarf takes it away */
+		f = fopen(sf, "w");
+		fputs("outside", f);
+		fclose(f);
+		check(XGetSelectionOwner(dpy, XA_PRIMARY) == None,
+			"S10: after a snarf from outside, nothing in the process owns PRIMARY");
+		got = XCheckTypedWindowEvent(dpy, w, SelectionClear, &ev);
+		check(got && ev.xselectionclear.serial >= before,
+			"S11: and the old owner gets a SelectionClear, with a serial Xt will not drop");
+		remove(sf);
+		xs_snarffile = "/dev/snarf";
 	}
 
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");

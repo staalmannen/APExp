@@ -16,12 +16,16 @@
 static XEvent	queue[QLEN];
 static int	qhead, qlen;
 static Mouse	lastmouse;
+static XID	underid;	/* the window the pointer was last reported in */
+static XID	grabid;		/* the implicit grab's window, while a button is down */
 
 static void
 enqueue(XEvent *e)
 {
 	if(qlen == QLEN)
 		return;
+	if(e->xany.serial == 0)
+		e->xany.serial = xs_serial();
 	queue[(qhead + qlen) % QLEN] = *e;
 	qlen++;
 }
@@ -157,6 +161,196 @@ keywindow(void)
 	return f;
 }
 
+/* X's state field: the buttons down before the event, Button1Mask upwards */
+static unsigned int
+bstate(int buttons)
+{
+	return (buttons & 7) * Button1Mask;
+}
+
+static int
+isinside(xs_win *a, xs_win *w)	/* w is a or below it */
+{
+	for(; w != nil; w = w->parent)
+		if(w == a)
+			return 1;
+	return 0;
+}
+
+/* a crossing event on w, unless the grab says otherwise: while a button is
+ * held only the grab window hears about crossings, as X's implicit grab
+ * (owner_events False) has it */
+static void
+cross(int type, xs_win *w, int detail, xs_win *sub, Point p, int buttons)
+{
+	XEvent xe;
+	int rx, ry;
+
+	if(w == nil || !(w->mask & (type == EnterNotify ? EnterWindowMask : LeaveWindowMask)))
+		return;
+	if(grabid != 0 && w->id != grabid)
+		return;
+	newevent(&xe, type, w);
+	xs_win_rel(w, p.x, p.y, &rx, &ry);
+	xe.xcrossing.root = XSHIM_ROOT;
+	xe.xcrossing.subwindow = sub != nil ? sub->id : None;
+	xe.xcrossing.x = rx;
+	xe.xcrossing.y = ry;
+	xe.xcrossing.x_root = p.x;
+	xe.xcrossing.y_root = p.y;
+	xe.xcrossing.mode = NotifyNormal;
+	xe.xcrossing.detail = detail;
+	xe.xcrossing.same_screen = True;
+	xe.xcrossing.focus = isinside(w, xs_win_focus());
+	xe.xcrossing.state = bstate(buttons);
+	enqueue(&xe);
+}
+
+/* the child of a on the way down to w, which is strictly below a */
+static xs_win*
+childtoward(xs_win *a, xs_win *w)
+{
+	for(; w != nil && w->parent != a; w = w->parent)
+		;
+	return w;
+}
+
+/* the windows strictly between top and w, entered top first */
+static void
+entervirtual(xs_win *top, xs_win *w, int detail, Point p, int buttons)
+{
+	xs_win *c;
+
+	for(c = childtoward(top, w); c != nil && c != w; c = childtoward(c, w))
+		cross(EnterNotify, c, detail, childtoward(c, w), p, buttons);
+}
+
+/* the windows strictly between w and top, left from w upwards */
+static void
+leavevirtual(xs_win *w, xs_win *top, int detail, Point p, int buttons)
+{
+	xs_win *c;
+
+	for(c = w->parent; c != nil && c != top; c = c->parent)
+		cross(LeaveNotify, c, detail, childtoward(c, w), p, buttons);
+}
+
+/*
+ * The pointer moved to p: if the deepest window under it is another one,
+ * LeaveNotify and EnterNotify along the path between, with X's details.
+ * Into a child is Inferior for the one left and Ancestor for the one entered,
+ * out to a parent the other way round, and between two unrelated windows
+ * Nonlinear, the windows passed through being Virtual or NonlinearVirtual.
+ */
+static void
+crossing(Point p, int buttons)
+{
+	xs_win *a, *b, *c;
+
+	b = xs_win_at(p.x, p.y);
+	a = underid != 0 ? xs_win_find(underid) : nil;
+	if(a == nil)
+		a = xs_win_root();	/* the first event, or the old window went:
+					 * the pointer comes in from the root */
+	if(b == nil || a == b)
+		return;
+	underid = b->id;
+	if(isinside(a, b)){
+		cross(LeaveNotify, a, NotifyInferior, childtoward(a, b), p, buttons);
+		entervirtual(a, b, NotifyVirtual, p, buttons);
+		cross(EnterNotify, b, NotifyAncestor, nil, p, buttons);
+	}else if(isinside(b, a)){
+		cross(LeaveNotify, a, NotifyAncestor, nil, p, buttons);
+		leavevirtual(a, b, NotifyVirtual, p, buttons);
+		cross(EnterNotify, b, NotifyInferior, childtoward(b, a), p, buttons);
+	}else{
+		for(c = a->parent; c != nil && !isinside(c, b); c = c->parent)
+			;
+		cross(LeaveNotify, a, NotifyNonlinear, nil, p, buttons);
+		leavevirtual(a, c, NotifyNonlinearVirtual, p, buttons);
+		entervirtual(c, b, NotifyNonlinearVirtual, p, buttons);
+		cross(EnterNotify, b, NotifyNonlinear, nil, p, buttons);
+	}
+}
+
+/*
+ * A press with no other button down starts X's implicit grab on the window
+ * that receives it: until the last button is released, motion and releases
+ * go to that window, wherever the pointer is.  That is what lets a drag
+ * that leaves a widget -- a text selection, a scrollbar -- keep going.
+ */
+static void
+buttonevent(Point p, int i, int press, int before)
+{
+	XEvent xe;
+	xs_win *w;
+
+	if(!press && grabid != 0 && (w = xs_win_find(grabid)) != nil){
+		if(!(w->mask & ButtonReleaseMask))
+			w = nil;
+	}else
+		w = xs_win_select(xs_win_at(p.x, p.y),
+			press ? ButtonPressMask : ButtonReleaseMask);
+	if(press && before == 0)
+		grabid = w != nil ? w->id : 0;
+	if(w != nil){
+		newevent(&xe, press ? ButtonPress : ButtonRelease, w);
+		setpointer(&xe, w, p);
+		xe.xbutton.root = XSHIM_ROOT;
+		xe.xbutton.same_screen = True;
+		xe.xbutton.state = bstate(before);
+		xe.xbutton.button = i + 1;
+		enqueue(&xe);
+	}
+	if(!press && (before & ~(1<<i)) == 0 && grabid != 0){
+		/* the grab ends where the pointer is: the crossings it held back
+		 * are made as if the pointer moved from the grab window to here,
+		 * which is what X's NotifyUngrab events say (sent here with
+		 * NotifyNormal) */
+		underid = grabid;
+		grabid = 0;
+		crossing(p, 0);
+	}
+}
+
+/* the motion mask a window needs for this event: any motion, or motion with
+ * a button down (ButtonMotion), or with that button (Button1Motion..) */
+static long
+motionmask(int buttons)
+{
+	long m;
+	int i;
+
+	m = PointerMotionMask;
+	if(buttons & 7)
+		m |= ButtonMotionMask;
+	for(i = 0; i < 3; i++)
+		if(buttons & (1<<i))
+			m |= Button1MotionMask << i;
+	return m;
+}
+
+static void
+motion(Point p, int buttons)
+{
+	XEvent xe;
+	xs_win *w;
+	long m;
+
+	m = motionmask(buttons);
+	if(grabid != 0 && (w = xs_win_find(grabid)) != nil){
+		if(!(w->mask & m))
+			return;
+	}else if((w = xs_win_select(xs_win_at(p.x, p.y), m)) == nil)
+		return;
+	newevent(&xe, MotionNotify, w);
+	setpointer(&xe, w, p);
+	xe.xmotion.root = XSHIM_ROOT;
+	xe.xmotion.same_screen = True;
+	xe.xmotion.state = bstate(buttons);
+	enqueue(&xe);
+}
+
 /* read one libdraw event (blocks unless the caller checked first) and queue
  * the X events it implies */
 static void
@@ -170,6 +364,9 @@ pump(void)
 	int i, changed, press;
 
 	id = eread(Ekeyboard|Emouse, &ev);
+	/* a paste is a press: an outside snarf has to be seen before it */
+	if((id & Ekeyboard) || ((id & Emouse) && (ev.mouse.buttons & ~lastmouse.buttons)))
+		xs_sel_poll();
 	if(id & Ekeyboard){
 		w = xs_win_select(keywindow(), KeyPressMask);
 		if(w != nil){
@@ -184,27 +381,16 @@ pump(void)
 	if(id & Emouse){
 		p = ev.mouse.xy;
 		changed = ev.mouse.buttons ^ lastmouse.buttons;
+		crossing(p, lastmouse.buttons);
 		/* Plan 9 button bits 0,1,2 are X buttons 1,2,3; the wheel is not mapped */
 		for(i = 0; i < 3; i++)
 			if(changed & (1<<i)){
 				press = (ev.mouse.buttons & (1<<i)) != 0;
-				w = xs_win_select(xs_win_at(p.x, p.y),
-					press ? ButtonPressMask : ButtonReleaseMask);
-				if(w != nil){
-					newevent(&xe, press ? ButtonPress : ButtonRelease, w);
-					setpointer(&xe, w, p);
-					xe.xbutton.button = i + 1;
-					enqueue(&xe);
-				}
+				buttonevent(p, i, press, lastmouse.buttons);
+				lastmouse.buttons ^= 1<<i;
 			}
-		if(!eqpt(p, lastmouse.xy)){
-			w = xs_win_select(xs_win_at(p.x, p.y), PointerMotionMask);
-			if(w != nil){
-				newevent(&xe, MotionNotify, w);
-				setpointer(&xe, w, p);
-				enqueue(&xe);
-			}
-		}
+		if(!eqpt(p, lastmouse.xy))
+			motion(p, ev.mouse.buttons);
 		lastmouse = ev.mouse;
 		xs_cursor_track(p);
 	}
@@ -358,6 +544,38 @@ XCheckIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
 	return True;
 }
 
+/* the first queued event of a type, and of a type for a window; never blocks */
+static Bool
+checktyped(Window w, int any, int type, XEvent *e)
+{
+	int i;
+	XEvent *q;
+
+	XEventsQueued(xs_xdisplay(), QueuedAfterReading);
+	for(i = 0; i < qlen; i++){
+		q = &queue[(qhead + i) % QLEN];
+		if(q->type == type && (any || q->xany.window == w)){
+			dequeue(i, e);
+			return True;
+		}
+	}
+	return False;
+}
+
+Bool
+XCheckTypedEvent(Display *dpy, int type, XEvent *e)
+{
+	USED(dpy);
+	return checktyped(None, 1, type, e);
+}
+
+Bool
+XCheckTypedWindowEvent(Display *dpy, Window w, int type, XEvent *e)
+{
+	USED(dpy);
+	return checktyped(w, 0, type, e);
+}
+
 /* there is no input method, so nothing is ever filtered */
 Bool
 XFilterEvent(XEvent *e, Window w)
@@ -402,6 +620,8 @@ XSendEvent(Display *dpy, Window w, Bool propagate, long mask, XEvent *e)
 	xe.xany.send_event = True;
 	xe.xany.display = xs_xdisplay();
 	xe.xany.window = win->id;
+	if(xs_sel_answer(win->id, &xe))
+		return 1;	/* the owner's answer to the snarf bridge */
 	enqueue(&xe);
 	return 1;
 }

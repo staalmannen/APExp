@@ -19,6 +19,7 @@ xs_xdisplay(void)
 /* xs_newxdisplay and xs_resizexdisplay, xs_xdisplay.c */
 extern void	*xs_newxdisplay(int width, int height);
 extern void	xs_resizexdisplay(void *dpy, int width, int height);
+extern void	xs_defaultgc(void *dpy);
 
 /* the extension close hooks, xs_xlib.c */
 extern void	xs_closehooks(void *dpy);
@@ -35,6 +36,7 @@ XOpenDisplay(char *name)
 	einit(Ekeyboard|Emouse);
 	xs_dpy = display;
 	xs_xdpy = xs_newxdisplay(Dx(screen->r), Dy(screen->r));
+	xs_defaultgc(xs_xdpy);
 	return (Display*)xs_xdpy;
 }
 

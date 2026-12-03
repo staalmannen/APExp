@@ -117,6 +117,22 @@ xs_newxdisplay(int width, int height)
 	return d;
 }
 
+/*
+ * The screen's default GC, which DefaultGC names: made once the display is
+ * open, since a GC needs a drawable.  X's defaults (foreground 0,
+ * background 1), as the server's would be.
+ */
+void
+xs_defaultgc(void *dpy)
+{
+	struct _XDisplay *d;
+
+	d = dpy;
+	if(d == NULL || d->screens == NULL || d->screens[0].default_gc != NULL)
+		return;
+	d->screens[0].default_gc = XCreateGC((Display*)d, d->screens[0].root, 0, NULL);
+}
+
 /* rio resized the window: the screen's size follows it */
 void
 xs_resizexdisplay(void *dpy, int width, int height)
@@ -216,6 +232,60 @@ XDefaultRootWindow(Display *dpy)
 	return ScreenOfDisplay(dpy, DefaultScreen(dpy))->root;
 }
 
+Screen*
+XDefaultScreenOfDisplay(Display *dpy)
+{
+	return ScreenOfDisplay(dpy, DefaultScreen(dpy));
+}
+
+Colormap
+XDefaultColormap(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->cmap;
+}
+
+Colormap
+XDefaultColormapOfScreen(Screen *s)
+{
+	return s->cmap;
+}
+
+int
+XDefaultDepth(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->root_depth;
+}
+
+int
+XDefaultDepthOfScreen(Screen *s)
+{
+	return s->root_depth;
+}
+
+Visual*
+XDefaultVisual(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->root_visual;
+}
+
+Visual*
+XDefaultVisualOfScreen(Screen *s)
+{
+	return s->root_visual;
+}
+
+GC
+XDefaultGC(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->default_gc;
+}
+
+GC
+XDefaultGCOfScreen(Screen *s)
+{
+	return s->default_gc;
+}
+
 int
 XDisplayWidth(Display *dpy, int scr)
 {
@@ -296,6 +366,24 @@ unsigned long
 XNextRequest(Display *dpy)
 {
 	return ++((struct _XDisplay*)dpy)->request;
+}
+
+/*
+ * The serial an event carries: the last request the server had processed
+ * when it made the event, which here is the last one issued.  Xt drops a
+ * SelectionClear whose serial is older than the XNextRequest it took the
+ * selection at, so an event stamped 0 is ignored.
+ */
+unsigned long
+xs_serial(void)
+{
+	struct _XDisplay *d;
+
+	d = (struct _XDisplay*)xs_xdisplay();
+	if(d == NULL)
+		return 0;
+	d->last_request_read = d->request;
+	return d->request;
 }
 
 int*

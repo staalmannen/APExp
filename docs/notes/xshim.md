@@ -391,7 +391,7 @@ decision rather than a stub, so they are the next batch.
 - **Selections** (`xs_sel.c`): ownership is a table, the protocol is the events:
   `SelectionClear` to an old owner, `SelectionRequest` to the owner, or
   `SelectionNotify` with property `None` when nobody owns it.  rio's snarf
-  buffer is NOT connected yet.
+  buffer is connected now; see *Selections and /dev/snarf* below.
 - **Events** (`event.c`): `XPeekEvent`, `XEventsQueued`, `XPutBackEvent`,
   `XIfEvent`, `XCheckIfEvent`, `XFilterEvent`, `XSendEvent`; Map/Unmap/Destroy/
   ConfigureNotify to `StructureNotifyMask` and to the parent's
@@ -801,6 +801,139 @@ g, r, i.e. little-endian `r8g8b8a8`, the same order `xs_colour`'s
   path was not taken), or invisible or wrongly coloured text (the RGBA byte
   order is wrong).
 - **Tk**: `xs_gc.c` changed only in a comment.
+
+### Crossing events, the implicit grab, button motion (headless on the host; not yet on 9front)
+
+**xshim generated no EnterNotify or LeaveNotify at all**, so no Xaw
+button ever highlighted on hover. Command's translations start with
+`<Enter>: highlight()` and `<Leave>: reset()`, and the reset is also what
+cancels a press dragged off the button. Two neighbours were missing from
+the same pointer path.
+- **Crossings** (`event.c`, `crossing`): when the deepest window under the
+  pointer changes, events go along the path with X's details. Into a child,
+  the window left gets Inferior and the one entered Ancestor; out to a parent
+  it is the reverse. Between unrelated windows it is Nonlinear, and every
+  window passed through gets Virtual or NonlinearVirtual, with `subwindow`
+  naming the child on the path. Only a window selecting the mask gets one:
+  crossings never propagate. The first event comes in from the root.
+- **The implicit grab**: a press with no other button down grabs the
+  pointer for the window that received it. Until the last release, motion
+  and releases go to that window wherever the pointer is, and only it hears
+  crossings (owner_events False). The release then makes the crossings the
+  grab held back, as X's NotifyUngrab ones, but sent with mode NotifyNormal.
+  *Without it a text selection or scrollbar drag stopped at the widget's
+  edge.*
+- **Motion masks**: motion went only to `PointerMotionMask`. It now goes to
+  `ButtonMotionMask` and `Button1MotionMask`..`Button3MotionMask` while that
+  button is down, which is what Xt's `<Btn1Motion>` selects. Button, motion
+  and crossing events carry `state` (Button1Mask upwards, the buttons down
+  before the event) and `root`.
+- **Measured headless** over xawdemo's Count, from the draw log:
+  - hovering draws the highlight rectangle and leaving erases it;
+  - press, drag off and release draws set then unset and fires NO callback;
+  - a click prints `count 1 (small)`.
+  `xshim-test` cannot feed input (it never blocks), so this run is the
+  measurement.
+- `xshim_types.h` gained `XCrossingEvent` (Xlib's layout) as a member of the
+  union, whose size is fixed by its `pad[24]`, plus guarded constants.
+  Tk's pull is still the same four objects.
+
+### Selections and /dev/snarf (headless on the host; not yet on 9front)
+
+PRIMARY and CLIPBOARD both map to rio's snarf buffer. xshim acts as if
+another X client held it. One buffer for both is deliberate: Plan 9 has one,
+Xaw's Text pastes PRIMARY with button 2, and a CLIPBOARD-only bridge would
+leave every Athena program unable to paste from rio.
+
+- **Copy.** When the program takes either selection, `XSetSelectionOwner`
+  queues a `SelectionRequest` for `UTF8_STRING` to the new owner. The
+  requestor is a hidden, unmapped window of xshim's own. The owner answers
+  with `XSendEvent`, which hands that one event to `xs_sel_answer` instead of
+  the queue. The property's bytes go to the snarf buffer. A refusal of
+  `UTF8_STRING` asks again for `STRING`, whose Latin-1 is converted to UTF-8.
+  Taking PRIMARY is what selecting text does in X, so **selecting is
+  snarfing**, as it is between X programs.
+- **Paste.** A conversion of either is answered from the snarf buffer when
+  nothing in the process owns it, or when the buffer no longer holds what
+  xshim last wrote or read. `TARGETS`, `UTF8_STRING`, `STRING`, `TEXT` and
+  `COMPOUND_TEXT` are answered; anything else gets property `None`. `STRING`
+  gets `?` for a rune above 0xFF.
+- **An outside snarf has to reach the owner BEFORE the press that pastes**,
+  because Xt never asks: `XtGetSelectionValue` transfers locally whenever its
+  own `ctx->widget && !ctx->was_disowned`. So `pump` calls `xs_sel_poll` on
+  every button press and key while the process owns one of the two, and a
+  changed buffer queues the old owner's `SelectionClear` ahead of the event.
+  *Answering in `XConvertSelection` alone passed for a pure Xlib requestor
+  and failed for every Xaw paste* — measured: `type type here` with `ABC` in
+  the buffer.
+- **The ownership has to remember the buffer as it was**, because Xt's
+  `XtOwnSelection` calls `XGetSelectionOwner` at once to confirm. With
+  nothing remembered yet, the empty buffer read as an outside snarf, and the
+  new owner was cleared before its answer arrived. *That made copy silently
+  do nothing*: the snarf file stayed empty, which a paste test alone would not
+  have shown.
+- **Every queued event now carries a serial** (`xs_serial`: the last request
+  issued). Xt drops a `SelectionClear` whose serial is older than the
+  `XNextRequest` it took ownership at, so an event stamped 0 was ignored.
+  *That was true of the in-process `SelectionClear` from the start*: a
+  second widget taking PRIMARY never told the first.
+- **Fixed before it shipped**: the snarf write used `OWRITE|OTRUNC`, but
+  `lib/ap/include/libc.h` maps `open` to APE's POSIX `open`, where 16 is not
+  `O_TRUNC`. A shorter copy left the tail of the longer one (`type o→x`).
+  It uses `O_WRONLY|O_TRUNC` now.
+- `XCheckTypedEvent` and `XCheckTypedWindowEvent` were missing and are added.
+  They are ordinary Xlib, and Motif uses both.
+- **Not handled**: Xt's INCR, for a selection above about 256K, is not
+  exported. A selection is never offered to rio in a form other than text.
+
+Measured headless:
+- xawdemo, drag over `type ` in the AsciiText: the snarf file holds `type `.
+- With `héllo→x` in the file, button 2 inserts `héllo→x`, including the
+  arrow, which only `UTF8_STRING` can carry.
+- With the file overwritten with `ABC→` after the copy, button 2 inserts
+  `ABC→`; before the poll it inserted `type `.
+- `xshim-test` S1-S11 give 0 failures. **S11's control fires**: without the
+  serial stamp it is 1 failure.
+
+**Prediction for 9front, with its refutation.** Selecting text in xawdemo,
+then snarf-pasting in a rio window, pastes the selection. Snarfing in rio,
+then button 2 in xawdemo, inserts rio's text. Refuted if the rio paste is
+stale or empty (copy is broken), or xawdemo inserts its own old selection
+(the poll is not reached).
+
+### XPM (`xs_xpm.c`), and the `XDefault*` functions (headless on the host; not yet on 9front)
+
+`XpmReadFileToPixmap` used to answer `XpmOpenFailed`. It is a real reader
+now, written for xshim rather than imported: libXpm is mostly the writer and
+the XImage paths.
+- **Formats.** XPM3 (the C array, with `/* */` and `//` comments skipped
+  and `\"` unescaped) and XPM2 (`! XPM2`, then bare lines). Also
+  `XpmCreatePixmapFromData`, the form an embedded icon takes.
+- **Colours.** The keys are `c`, `g4`, `g` and `m`, tried in that order. A
+  value may be several words (`c dark slate grey`). A fallback colour
+  returns `XpmColorError`, as libXpm does; that is a warning, so the pixmap
+  is still made. `None` is transparent and gives a depth-1 mask. With
+  `XpmColorSymbols`, an `s` name gives the caller's pixel or value.
+- **Attributes returned:** width, height, the hot spot, cpp, ncolors, and
+  with `XpmReturnPixels` the allocated pixels, which `XpmFreeAttributes`
+  frees.
+- **Pixels are painted as runs of one colour**, a rectangle each, because
+  there is no `XPutImage`. The mask gets the same runs with pixel 1.
+- **Limits:** 4096 on a side, cpp at most 8, a 64MB file. There is no writer
+  and no XImage interface.
+
+`xshim-test` P1-P12 give 0 failures. **All twelve passed on the first run,
+so the pixels were read separately**: the host harness's
+`XS_DRAWLOG=all` logs draws into pixmaps too. For the 4x3 icon it shows the
+mask cleared to 0, then each of the five runs painted in its colour in the
+pixmap and with 1 in the mask, with the four transparent corners never
+touched.
+
+The test also found **`XDefaultColormap` missing**, and with it the other
+eight `XDefault*` function forms Xlib.h declares; the macros were all
+there. They are in `xs_xdisplay.c` now. **`default_gc` had never been
+set**, so the `DefaultGC` macro answered NULL. `XOpenDisplay` now makes it
+with X's defaults (foreground 0, background 1).
 
 ### LLP64
 

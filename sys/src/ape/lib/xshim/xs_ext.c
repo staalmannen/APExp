@@ -1,14 +1,13 @@
 #include <X11/Xlibint.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/shape.h>
-#include <X11/xpm.h>
 #include <stdlib.h>
 
 #define UNUSED(x)	if(x){}else{}
 
 /*
- * The two extension interfaces Xaw and Xmu link against, both written for
- * xshim (the headers say why each answers as it does).
+ * SHAPE, which Xaw and Xmu link against, written for xshim (the header says
+ * why it answers as it does).  XPM is xs_xpm.c.
  *
  * SHAPE is absent: xshim's windows are rectangles.  XShapeQueryExtension says
  * so, and the calls that would change a shape leave the rectangle alone.
@@ -76,41 +75,4 @@ XShapeInputSelected(Display *dpy, Window w)
 {
 	UNUSED(dpy); UNUSED(w);
 	return 0;
-}
-
-/*
- * XPM: there is no reader yet, so a file cannot be opened as one -- a real
- * failure, reported as XpmOpenFailed, which the caller handles (Xaw's
- * Pixmap.c draws without the pixmap and says which resource failed).
- */
-int
-XpmReadFileToPixmap(Display *dpy, Drawable d, const char *file, Pixmap *pix,
-	Pixmap *mask, XpmAttributes *attr)
-{
-	UNUSED(dpy); UNUSED(d); UNUSED(file); UNUSED(attr);
-	if(pix != NULL)
-		*pix = None;
-	if(mask != NULL)
-		*mask = None;
-	return XpmOpenFailed;
-}
-
-void
-XpmFreeAttributes(XpmAttributes *attr)
-{
-	UNUSED(attr);
-}
-
-char*
-XpmGetErrorString(int code)
-{
-	switch(code){
-	case XpmSuccess:	return "XpmSuccess";
-	case XpmColorError:	return "XpmColorError";
-	case XpmOpenFailed:	return "XpmOpenFailed";
-	case XpmFileInvalid:	return "XpmFileInvalid";
-	case XpmNoMemory:	return "XpmNoMemory";
-	case XpmColorFailed:	return "XpmColorFailed";
-	}
-	return "Invalid XpmError";
 }

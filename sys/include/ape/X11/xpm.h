@@ -5,9 +5,9 @@
  * it has, and stops there -- a client is compiled against this header, so
  * nothing depends on the members it lacks.
  *
- * XpmReadFileToPixmap answers XpmOpenFailed: xshim has no XPM reader yet.
- * That is a real failure, not a pretended success, so a caller falls back
- * (Xaw's Pixmap.c reports the resource and draws without the pixmap).
+ * The reader is xshim's own (xs_xpm.c): XPM3 and XPM2, from a file or from
+ * the C array, into a pixmap and a depth-1 mask.  There is no writer and no
+ * XImage interface.
  */
 #ifndef _APEXP_XPM_H_
 #define _APEXP_XPM_H_
@@ -88,6 +88,7 @@ typedef struct {
 _XFUNCPROTOBEGIN
 
 extern int	XpmReadFileToPixmap(Display*, Drawable, const char*, Pixmap*, Pixmap*, XpmAttributes*);
+extern int	XpmCreatePixmapFromData(Display*, Drawable, char**, Pixmap*, Pixmap*, XpmAttributes*);
 extern void	XpmFreeAttributes(XpmAttributes*);
 extern char	*XpmGetErrorString(int);
 
