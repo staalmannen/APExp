@@ -160,7 +160,7 @@ XtDeleteFromAppContext(Display *d, register XtAppContext app)
 #else
     if ((ConnectionNumber(d) + 1) == app->fds.nfds)
         app->fds.nfds--;
-    else                        /* Unnecessary, just to be fool-proof */
+    else if (ConnectionNumber(d) >= 0)  /* APExp: xshim's display has none */
         FD_CLR(ConnectionNumber(d), &app->fds.rmask);
 #endif
 }
@@ -567,7 +567,7 @@ _XtDestroyAppContexts(void)
     XtAppContext apps[8];
     XtAppContext *pApps;
 
-    pApps =
+    pApps = (XtAppContext *)    /* APExp: kencc refuses char * here */
         XtStackAlloc(sizeof(XtAppContext) * (size_t) _XtAppDestroyCount, apps);
 
     for (i = ii = 0; i < _XtAppDestroyCount; i++) {

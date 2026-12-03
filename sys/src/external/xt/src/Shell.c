@@ -1003,10 +1003,10 @@ _XtShellColormap(Widget widget, int closure, XrmValue *value)
 static void
 _XtShellAncestorSensitive(Widget widget, int closure, XrmValue *value)
 {
-    static Boolean true = True;
+    static Boolean is_true = True;  /* APExp: `true' is a keyword in kencc (C23) */
 
     if (widget->core.parent == NULL)
-        value->addr = (XPointer) (&true);
+        value->addr = (XPointer) (&is_true);
     else
         _XtCopyFromParent(widget, closure, value);
 }

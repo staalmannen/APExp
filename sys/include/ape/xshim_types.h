@@ -434,6 +434,94 @@ typedef struct {
 	Bool override_redirect;
 } XConfigureEvent;
 
+/* the keyboard, verbatim */
+typedef XID KeySym;
+typedef unsigned char KeyCode;
+#ifndef NoSymbol
+#define NoSymbol	0L
+#endif
+#ifndef ShiftMask
+#define ShiftMask	(1<<0)
+#endif
+#ifndef LockMask
+#define LockMask	(1<<1)
+#endif
+#ifndef ControlMask
+#define ControlMask	(1<<2)
+#endif
+#ifndef Mod1Mask
+#define Mod1Mask	(1<<3)
+#endif
+#ifndef Mod2Mask
+#define Mod2Mask	(1<<4)
+#endif
+#ifndef Mod3Mask
+#define Mod3Mask	(1<<5)
+#endif
+#ifndef Mod4Mask
+#define Mod4Mask	(1<<6)
+#endif
+#ifndef Mod5Mask
+#define Mod5Mask	(1<<7)
+#endif
+#ifndef KeyRelease
+#define KeyRelease	3
+#endif
+#ifndef KeyReleaseMask
+#define KeyReleaseMask	(1L<<1)
+#endif
+#ifndef MappingNotify
+#define MappingNotify	34
+#endif
+#ifndef MappingModifier
+#define MappingModifier	0
+#endif
+#ifndef MappingKeyboard
+#define MappingKeyboard	1
+#endif
+#ifndef MappingPointer
+#define MappingPointer	2
+#endif
+#ifndef ShiftMapIndex
+#define ShiftMapIndex	0
+#endif
+#ifndef LockMapIndex
+#define LockMapIndex	1
+#endif
+#ifndef ControlMapIndex
+#define ControlMapIndex	2
+#endif
+#ifndef Mod1MapIndex
+#define Mod1MapIndex	3
+#endif
+#ifndef Mod2MapIndex
+#define Mod2MapIndex	4
+#endif
+#ifndef Mod3MapIndex
+#define Mod3MapIndex	5
+#endif
+#ifndef Mod4MapIndex
+#define Mod4MapIndex	6
+#endif
+#ifndef Mod5MapIndex
+#define Mod5MapIndex	7
+#endif
+typedef struct {
+ 	int max_keypermod;	/* The server's max # of keys per modifier */
+ 	KeyCode *modifiermap;	/* An 8 by max_keypermod array of modifiers */
+} XModifierKeymap;
+typedef struct {
+	int type;
+	unsigned long serial;	/* # of last request processed by server */
+	Bool send_event;	/* true if this came from a SendEvent request */
+	struct _XDisplay *display;	/* Display the event was read from */
+	Window window;		/* unused */
+	int request;		/* one of MappingModifier, MappingKeyboard,
+				   MappingPointer */
+	int first_keycode;	/* first keycode */
+	int count;		/* defines range of change w. first_keycode*/
+} XMappingEvent;
+
 typedef union {
 	int type;
 	XAnyEvent xany;
@@ -449,6 +537,7 @@ typedef union {
 	XUnmapEvent xunmap;
 	XMapEvent xmap;
 	XConfigureEvent xconfigure;
+	XMappingEvent xmapping;
 	long pad[24];
 } XEvent;
 

@@ -1,0 +1,284 @@
+#include <u.h>
+#include <libc.h>
+#include <draw.h>
+#include <keyboard.h>
+#include "xshim_p.h"
+#include <X11/keysym.h>
+
+/*
+ * The keyboard.  Plan 9 delivers runes, not key presses, so the keyboard
+ * this presents is a table built for runes: a keycode per character, with
+ * two keysyms (unshifted, shifted), and the modifier a rune implies set in
+ * the event's state -- ShiftMask for a capital, ControlMask for a control
+ * character.  What a keycode stands for:
+ *
+ *	32-126	ASCII, keysym = character; 'a'-'z' carry their capital as
+ *		the shifted keysym, so a capital is its letter plus ShiftMask
+ *	160-255	Latin-1, keysym = character
+ *	8-25, 127, 128-139
+ *		the special keys below, from Plan 9's <keyboard.h> names
+ *	26-31, 140-159
+ *		assigned on demand to any other rune, as a Unicode keysym,
+ *		round robin; a reassignment sends MappingNotify, as a server
+ *		does when the keyboard changes, so Xt rereads the table
+ *
+ * Modifier keys appear in the table and the modifier map (Shift_L, Control_L,
+ * Alt_L as Mod1), although with runes no key press for them ever arrives.
+ */
+
+enum {
+	MINKEY	= 8,
+	MAXKEY	= 255,
+	PER	= 2,	/* keysyms per keycode */
+};
+
+static KeySym	map[MAXKEY+1][PER];
+static int	ready;
+
+static struct {
+	Rune	r;
+	int	kc;
+	KeySym	ks;
+} specials[] = {
+	{ 0x08,		8,	XK_BackSpace },
+	{ '\t',		9,	XK_Tab },
+	{ '\n',		10,	XK_Return },
+	{ '\r',		10,	XK_Return },
+	{ 0x1B,		11,	XK_Escape },
+	{ Kup,		13,	XK_Up },
+	{ Kdown,	14,	XK_Down },
+	{ Kleft,	15,	XK_Left },
+	{ Kright,	16,	XK_Right },
+	{ Khome,	17,	XK_Home },
+	{ Kend,		18,	XK_End },
+	{ Kpgup,	19,	XK_Prior },
+	{ Kpgdown,	20,	XK_Next },
+	{ Kins,		21,	XK_Insert },
+	{ Kprint,	22,	XK_Print },
+	{ Kshift,	23,	XK_Shift_L },
+	{ Kctl,		24,	XK_Control_L },
+	{ Kalt,		25,	XK_Alt_L },
+	{ 0x7F,		127,	XK_Delete },
+};
+
+#define FKEY	128	/* F1 is keycode 128, F12 139 */
+
+static int	pool[] = { 26, 27, 28, 29, 30, 31,
+	140, 141, 142, 143, 144, 145, 146, 147, 148, 149,
+	150, 151, 152, 153, 154, 155, 156, 157, 158, 159 };
+static int	poolnext;
+
+static void
+setup(void)
+{
+	int c, i;
+
+	if(ready)
+		return;
+	ready = 1;
+	for(c = 32; c <= 126; c++)
+		map[c][0] = c;
+	for(c = 'a'; c <= 'z'; c++)
+		map[c][1] = c - 'a' + 'A';
+	for(c = 160; c <= 255; c++)
+		map[c][0] = c;
+	for(i = 0; i < nelem(specials); i++)
+		map[specials[i].kc][0] = specials[i].ks;
+	for(i = 0; i < 12; i++)
+		map[FKEY + i][0] = XK_F1 + i;
+}
+
+static void
+mappingnotify(int kc)
+{
+	XEvent xe;
+
+	memset(&xe, 0, sizeof xe);
+	xe.xmapping.type = MappingNotify;
+	xe.xmapping.display = xs_xdisplay();
+	xe.xmapping.window = None;
+	xe.xmapping.request = MappingKeyboard;
+	xe.xmapping.first_keycode = kc;
+	xe.xmapping.count = 1;
+	xs_event_queue(&xe);
+}
+
+/* the keycode and modifier state a rune arrives as */
+void
+xs_key_fromrune(Rune r, unsigned int *keycode, unsigned int *state)
+{
+	int i, kc;
+	KeySym ks;
+
+	setup();
+	*state = 0;
+	for(i = 0; i < nelem(specials); i++)
+		if(specials[i].r == r){
+			*keycode = specials[i].kc;
+			return;
+		}
+	if(r >= KF+1 && r <= KF+12){
+		*keycode = FKEY + r - (KF+1);
+		return;
+	}
+	if(r >= 'A' && r <= 'Z'){
+		*keycode = r - 'A' + 'a';
+		*state = ShiftMask;
+		return;
+	}
+	if(r >= 1 && r <= 26){	/* the ones not special above: ^A to ^Z */
+		*keycode = r - 1 + 'a';
+		*state = ControlMask;
+		return;
+	}
+	if((r >= 32 && r <= 126) || (r >= 160 && r <= 255)){
+		*keycode = r;
+		return;
+	}
+	/* anything else: a Unicode keysym on a pool keycode */
+	ks = 0x01000000 | r;
+	for(i = 0; i < nelem(pool); i++)
+		if(map[pool[i]][0] == ks){
+			*keycode = pool[i];
+			return;
+		}
+	kc = pool[poolnext];
+	poolnext = (poolnext + 1) % nelem(pool);
+	map[kc][0] = ks;
+	map[kc][1] = NoSymbol;
+	mappingnotify(kc);
+	*keycode = kc;
+}
+
+int
+XDisplayKeycodes(Display *dpy, int *min, int *max)
+{
+	USED(dpy);
+	*min = MINKEY;
+	*max = MAXKEY;
+	return 1;
+}
+
+/* the keysyms of count keycodes from first, PER each, in an array for XFree */
+KeySym*
+XGetKeyboardMapping(Display *dpy, KeyCode first, int count, int *per)
+{
+	KeySym *ks;
+	int i, j;
+
+	USED(dpy);
+	setup();
+	*per = PER;
+	if(first < MINKEY || count <= 0 || first + count - 1 > MAXKEY)
+		return nil;
+	ks = malloc(count * PER * sizeof *ks);
+	if(ks == nil)
+		return nil;
+	for(i = 0; i < count; i++)
+		for(j = 0; j < PER; j++)
+			ks[i*PER + j] = map[first + i][j];
+	return ks;
+}
+
+/* Shift, Lock, Control, Mod1..Mod5, one key each at most */
+XModifierKeymap*
+XGetModifierMapping(Display *dpy)
+{
+	XModifierKeymap *m;
+
+	USED(dpy);
+	m = malloc(sizeof *m);
+	if(m == nil)
+		return nil;
+	m->max_keypermod = 1;
+	m->modifiermap = mallocz(8, 1);
+	if(m->modifiermap == nil){
+		free(m);
+		return nil;
+	}
+	m->modifiermap[ShiftMapIndex] = 23;
+	m->modifiermap[ControlMapIndex] = 24;
+	m->modifiermap[Mod1MapIndex] = 25;
+	return m;
+}
+
+int
+XFreeModifiermap(XModifierKeymap *m)
+{
+	if(m != nil){
+		free(m->modifiermap);
+		free(m);
+	}
+	return 1;
+}
+
+/* the table is read live by XGetKeyboardMapping, so there is nothing to refresh */
+int
+XRefreshKeyboardMapping(XMappingEvent *e)
+{
+	USED(e);
+	return 1;
+}
+
+/* X's case rule for a keycode's two keysyms (Xlib, KeyBind.c) */
+extern void	XConvertCase(KeySym, KeySym*, KeySym*);
+
+static KeySym
+lookup(unsigned int keycode, unsigned int state)
+{
+	KeySym lo, up, k0, k1;
+
+	setup();
+	if(keycode < MINKEY || keycode > MAXKEY)
+		return NoSymbol;
+	k0 = map[keycode][0];
+	k1 = map[keycode][1];
+	if(k1 == NoSymbol){
+		XConvertCase(k0, &lo, &up);
+		k0 = lo;
+		k1 = up;
+	}
+	return (state & ShiftMask) ? k1 : k0;
+}
+
+/*
+ * The keysym and the text of a key event.  The text of a character keysym is
+ * the character, in UTF-8 (Plan 9's text, and what a Unicode keysym needs),
+ * with Control applied to letters; the special keys that are characters
+ * (BackSpace, Tab, Return, Escape, Delete) give theirs.  There is no compose
+ * processing, so the status argument is not used.
+ */
+int
+XLookupString(XKeyEvent *e, char *buf, int nbuf, KeySym *keysym, void *status)
+{
+	KeySym ks;
+	Rune r;
+	char tmp[UTFmax];
+	int n;
+
+	USED(status);
+	ks = lookup(e->keycode, e->state);
+	if(keysym != nil)
+		*keysym = ks;
+	r = 0;
+	if(ks >= 0x20 && ks <= 0xFF && ks != 0x7F)
+		r = ks;
+	else if((ks & 0xFF000000) == 0x01000000)
+		r = ks & 0xFFFFFF;
+	else switch(ks){
+	case XK_BackSpace:	r = 0x08; break;
+	case XK_Tab:		r = '\t'; break;
+	case XK_Return:		r = '\r'; break;
+	case XK_Escape:		r = 0x1B; break;
+	case XK_Delete:		r = 0x7F; break;
+	}
+	if(r == 0)
+		return 0;
+	if((e->state & ControlMask) && ((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == '@'))
+		r &= 0x1F;
+	n = runetochar(tmp, &r);
+	if(n > nbuf)
+		return 0;
+	memmove(buf, tmp, n);
+	return n;
+}

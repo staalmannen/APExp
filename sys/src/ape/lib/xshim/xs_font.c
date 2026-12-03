@@ -117,21 +117,22 @@ XDrawString(Display *dpy, Drawable d, GC gc, int x, int y, char *s, int n)
 	Font *f;
 	Image *c;
 	Point org, p;
+	Image *dst;
 	Rectangle clip;
 
 	USED(dpy);
-	if(!xs_target(d, &org, &clip))
+	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
 	f = fontof(gc->font);
 	if(f == nil)
 		return 0;
-	c = xs_colour(gc->foreground);
+	c = xs_ink(dst, gc->foreground);
 	if(c == nil)
 		return 0;
 	p = Pt(org.x + x, org.y + y - f->ascent);
-	xs_clipbegin(clip);
-	stringn(screen, p, c, ZP, f, s, n);
-	xs_clipend();
+	xs_clipbegin(dst, clip);
+	stringn(dst, p, c, ZP, f, s, n);
+	xs_clipend(dst);
 	freeimage(c);
 	return 1;
 }

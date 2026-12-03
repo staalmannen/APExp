@@ -133,6 +133,26 @@ flushexpose(void)
 			xs_event_expose(w);
 }
 
+/*
+ * The window a key event starts from, by X's rule: the window under the
+ * pointer if that is the focus window or inside it, else the focus window
+ * itself.  Without the first half a key reaches only the top-level (the
+ * shell, under Xt), which selects nothing, and climbs to the root -- so no
+ * widget below the shell would ever see a key.
+ */
+static xs_win*
+keywindow(void)
+{
+	xs_win *f, *p, *a;
+
+	f = xs_win_focus();
+	p = xs_win_at(lastmouse.xy.x, lastmouse.xy.y);
+	for(a = p; a != nil; a = a->parent)
+		if(a == f)
+			return p;
+	return f;
+}
+
 /* read one libdraw event (blocks unless the caller checked first) and queue
  * the X events it implies */
 static void
@@ -147,10 +167,13 @@ pump(void)
 
 	id = eread(Ekeyboard|Emouse, &ev);
 	if(id & Ekeyboard){
-		w = xs_win_select(xs_win_focus(), KeyPressMask);
+		w = xs_win_select(keywindow(), KeyPressMask);
 		if(w != nil){
 			newevent(&xe, KeyPress, w);
-			xe.xkey.keycode = ev.kbdc;
+			xs_key_fromrune(ev.kbdc, &xe.xkey.keycode, &xe.xkey.state);
+			setpointer(&xe, w, lastmouse.xy);
+			xe.xkey.root = XSHIM_ROOT;
+			xe.xkey.same_screen = True;
 			enqueue(&xe);
 		}
 	}

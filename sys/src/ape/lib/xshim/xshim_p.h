@@ -16,13 +16,20 @@ extern int	xs_expose;
 /* a 1x1 image of a TrueColor pixel, from draw.c; the caller frees it */
 extern Image	*xs_colour(unsigned long pixel);
 
-/* where a drawable is: its absolute origin, and the rectangle its drawing may
- * reach (empty when unmapped).  Returns 0 if it is not a window. */
-extern int	xs_target(Drawable d, Point *org, Rectangle *clip);
+/* where a drawable is: the image it is drawn on (screen for a window, its own
+ * for a pixmap), its origin there, and the rectangle its drawing may reach
+ * (empty for an unmapped window).  nil if d is neither. */
+extern Image	*xs_target(Drawable d, Point *org, Rectangle *clip);
 
-/* clip all drawing on the window to c, and back to the whole window */
-extern void	xs_clipbegin(Rectangle c);
-extern void	xs_clipend(void);
+/* the source image for a pixel on dst, which may be a depth-1 pixmap (draw.c) */
+extern Image	*xs_ink(Image *dst, unsigned long pixel);
+
+/* the image behind a pixmap id, or nil if d is not a pixmap (xs_pixmap.c) */
+extern Image	*xs_pixmap_image(Drawable d);
+
+/* clip all drawing on dst to c, and back to the whole of dst */
+extern void	xs_clipbegin(Image *dst, Rectangle c);
+extern void	xs_clipend(Image *dst);
 
 /* clear w to its background pixel (draw.c) */
 extern void	xs_clearwin(xs_win *w);
@@ -40,6 +47,9 @@ extern void	xs_event_struct(xs_win *w, int type);
 
 /* queue an event as it is, for events X delivers whatever the mask (event.c) */
 extern void	xs_event_queue(XEvent *e);
+
+/* the keycode and modifier state a rune arrives as (xs_key.c) */
+extern void	xs_key_fromrune(Rune r, unsigned int *keycode, unsigned int *state);
 
 /* the X display clients hold, as opposed to libdraw's (display.c) */
 extern void	*xs_xdisplay(void);
