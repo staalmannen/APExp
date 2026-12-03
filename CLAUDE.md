@@ -288,6 +288,10 @@ the answer rather than the rule. **The version marker matters more
 here than usual**: the OLD library's ENOSYS is a legitimate output of
 the NEW one under `strict`, so a stale libap looks exactly like a
 working `strict` run),
+`fcntllock-test` (**TWO RUNS** like `statvfs-test`: record locks
+are ACCEPTED AND NOT ENFORCED by default, `APEXP_FCNTLLOCK=strict`
+restores EINVAL; they used to refuse everything, and NetHack read
+that as "somebody holds `perm`"),
 `fsync-test` (**a stub that answers
 FAILURE is not one that answers NOTHING TO DO** — and its section 2 is
 there because section 0 passes for an `fsync` that returns 0 to
@@ -325,7 +329,7 @@ so a test built from a fresh pull can run days-old library code and say
 nothing. `_sock_listenmark`, `_execmark`, `_ttymark`, `_getcwdmark`,
 `_printfmark`, `_dupmark`, `_dotdirmark`, `_tempmark`, `_fdinfomark`,
 `_umaskmark`, `_bufmark`, `_rdevmark`, `_selregmark`, `_pthreadmark`,
-`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark` each make the test **fail to LINK** against a libap
+`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark`, `_fcntllockmark` each make the test **fail to LINK** against a libap
 predating its fix. The idiom has paid thirteen times; bump one when a file changes in a way a test must see — and
 it matters most where the bug's whole symptom is that nothing is
 printed.
