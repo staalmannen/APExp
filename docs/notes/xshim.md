@@ -497,7 +497,7 @@ friends are not authoritative.
   bits). It is unique only while the heap stays below 4 GB.
 - **Demo**: `sys/src/ape/demo/xshimxt`, Xt with no widget set.
 
-## First 9front run of xshimxt: Xt's resource overlay (fixed, awaiting rerun)
+## First 9front run of xshimxt: Xt's resource overlay (fixed, CONFIRMED on 9front)
 
 `./6.out` died at once with `fault read addr=0x3c00000001 pc=0x3c00000001`,
 a jump through two 32-bit values read as one pointer. **The cause is
@@ -520,3 +520,9 @@ The other `sizeof(long)` sites in Xt (`Resources.c`, `Varargs.c`,
 `Selection.c`) dispatch on size and fall through to pointer-sized arms, so
 they stay correct under LLP64. Selection's format-32 element is
 `sizeof(long)` = 4, which is what `xs_prop.c` stores.
+
+**Confirmed on 9front after a clean rebuild of libXt.** The window draws, the
+clock ticks once a second through `XtAppAddTimeOut`, and `j` is shown as
+keycode 106, state 0, through the translation table. Button 1 is reported
+window-relative (36,74). **So the first Xt program on Plan 9 runs** on
+libxshim and libdraw alone, with no widget set yet.
