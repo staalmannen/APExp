@@ -232,7 +232,7 @@ moves any failing test name is a regression even if the total is unchanged.
   libdraw's top-of-text point.
 - Pointer (`event.c`): `XQueryPointer` reports the last position the event loop
   has seen, so it is only as fresh as the last event the program has taken.
-- Demo: `sys/src/ape/cmd/xshimclock`, an analogue clock that uses only the Xlib
+- Demo: `sys/src/ape/demo/xshimclock`, an analogue clock that uses only the Xlib
   API.  It is not in the default build; build it by hand after `libxshim.a`.
 - `xshim-test.c` gains checks for the arc, font and text calls.
 
@@ -430,3 +430,69 @@ decision rather than a stub, so they are the next batch.
   although Tk's Plan 9 layer defines about thirty of the functions added here,
   none is in an object Tk pulls.  So this batch should not move the Tk gate;
   a gate run is still the confirmation.
+
+## Colours, pixmaps, keys; Xt runs (headless on the host; not yet on 9front)
+
+**Xt links with nothing missing, and the whole stack runs headless on the
+build host.** Xt, xshim and the `xshimxt` demo were built with gcc against a
+libdraw stand-in that draws nothing, logs text and feeds scripted events.
+The run gave: start-up and resources; realize and the shell's geometry
+handshake; Expose; the 1 s `XtAppAddTimeOut` tick; key translations for `a`,
+Shift-`A` (state 0x1), `^C` (keysym `c`, state 0x4), `€` (a pool keycode,
+keysym `U20AC`) and Up; `<Btn1Down>` at the right window-relative position;
+and `q` leaving the main loop with exit 0. *Sound for Xt's logic, VOID for
+drawing and for real rio input* -- the stand-in's values for `Kup` and its
+friends are not authoritative.
+
+- **Colours** (`xs_color.c`, X headers only): Tk's `xcolors.c` name table and
+  `XParseColor`, copied with credit, plus `XAllocColor`, `XAllocNamedColor`,
+  `XLookupColor`, `XQueryColor(s)`, `XFreeColors` and `XCreate/FreeColormap`
+  on the one TrueColor visual. The pixel is `0xRRGGBB`.
+- **Pixmaps** (`xs_pixmap.c`): ids `0x40000000+n`, backed by libdraw images
+  (RGB24, or GREY1 at depth 1). `xs_target` returns the `Image*` to draw on --
+  the screen for a window, the image itself for a pixmap -- so every drawing
+  call works on both; `xs_ink` makes depth-1 pixel 1 white. `XCopyArea` copies
+  between any pair.
+- **Keyboard** (`xs_key.c`): keycodes 8-255. ASCII sits at its own code, with
+  the capital as the shifted keysym. Latin-1 is at 160-255, then BackSpace,
+  Tab, Return, Escape, the arrows, Home/End/Prior/Next/Insert/Print, the
+  modifiers (Shift 23, Control 24, Mod1 25), Delete and F1-F12. Every other
+  rune is given a slot from a round-robin pool (26-31, 140-159), and a
+  reassignment sends `MappingNotify`. Plan 9 sends a capital or a control
+  character, never a modifier press, so a capital arrives as the letter with
+  `ShiftMask` and `^A`-`^Z` as the letter with `ControlMask`.
+  `XLookupString` follows Xlib's case rule and returns UTF-8.
+- **Key focus, fixed by the headless run.** Keys went to the focus window
+  (the top-level, i.e. Xt's shell). The shell selects no `KeyPress`, so the
+  event climbed to the root and was dropped -- *no widget below a shell could
+  ever have seen a key*. X's rule is now applied: start from the window under
+  the pointer when it is the focus window or inside it, else from the focus
+  window. **This is now pointer-focus within the client**: rio is
+  click-to-type, so a key typed while the pointer is outside the X window
+  reaches only the shell. Xt's `XtSetKeyboardFocus` is the remedy for an
+  application that wants otherwise.
+- **Xt patches** (`sys/src/external/xt/src`):
+  - `NextEvent.c`: the display has no descriptor (`ConnectionNumber` is -1),
+    so the wait runs in 10 ms `select` slices, calling `XEventsQueued` between
+    slices (`DpyIoWait`). The `FD_SET`/`FD_CLR` calls are guarded against -1.
+  - `Shell.c`: renames a `static Boolean true` (`true` is a C23 keyword in
+    kencc).
+  - `Display.c`: adds one cast that kencc demanded.
+  - `Intrinsic.h`: **the timer, input, work-proc, signal and block-hook ids
+    are `unsigned long long`, and so is `XtArgVal`**, because Xt stores
+    pointers in them and `long` is 32 bits under kencc. The installed copy
+    carries `#pragma lib` for `libXt.a`.
+- **Headers**: `X11/SM` and `X11/ICE` are copied from libSM 1.2.3 and libICE
+  1.0.10, because `Shell.h` includes `SMlib.h` unconditionally. *gcc had been
+  finding the host's copies*, and only kencc showed they were missing.
+- **The host harness's own fault, worth knowing before reusing it**: APE's
+  `va_list` is kencc's `char*`. A gcc build against APE headers therefore
+  hands glibc's `vsnprintf` the wrong type, and Xt crashed in `XtAsprintf`.
+  Putting a `stdarg_arch.h` that includes gcc's own `stdarg.h` ahead of the APE
+  headers fixes it. *A crash in a varargs function is the harness until shown
+  otherwise.*
+- **Remaining benign kencc warnings in Xt**: small integers round-tripped
+  through pointers, and hashes. One is not benign in principle:
+  `EventUtil.c` uses a widget pointer as an `XContext` key (`(Window) w`, 32
+  bits). It is unique only while the heap stays below 4 GB.
+- **Demo**: `sys/src/ape/demo/xshimxt`, Xt with no widget set.
