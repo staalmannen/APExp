@@ -1,4 +1,4 @@
-#include <X11/Xlib.h>
+#include <X11/Xlibint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,16 +12,48 @@
 
 #define XS_ROOT	1UL
 
+/*
+ * The default X resources, from stock rio's palette, so Xt, Xaw and Motif
+ * programs look like rio's own windows.  Rio's source is not in this tree;
+ * the values are rio's as set in rio/wind.c and rio/rio.c:
+ *	text background		white			cols[BACK]
+ *	text			black			cols[TEXT]
+ *	selected text		#CCCCCC			cols[HIGH]
+ *	active border		DGreygreen #55AAAA	titlecol
+ *	inactive border		DPalegreygreen #9EEEEE	lighttitlecol
+ * Check them against /sys/src/cmd/rio on the machine; this is the only place
+ * they are set.  A theme-aware rio would replace this string at open time.
+ */
+static char rio_resources[] =
+	"*background:\t#FFFFFF\n"
+	"*foreground:\t#000000\n"
+	"*borderColor:\t#55AAAA\n"
+	"*highlightColor:\t#55AAAA\n"
+	"*selectColor:\t#CCCCCC\n"
+	"*selectBackground:\t#CCCCCC\n"
+	"*selectForeground:\t#000000\n"
+	"*troughColor:\t#9EEEEE\n";
+
 void*
 xs_newxdisplay(int width, int height)
 {
-	_XPrivDisplay d;
+	struct _XDisplay *d;
 	Screen *s;
 
-	/* the display's fields are reached through _XPrivDisplay, as the macros do */
+	/*
+	 * The full libX11 display structure (imported Xlibint.h), not only its
+	 * public prefix: the resource manager and the context manager, imported
+	 * from libX11, use db, flags, context_db and free_funcs.
+	 */
 	d = calloc(1, sizeof *d);
 	s = calloc(1, sizeof *s);
 	if(d == NULL || s == NULL){
+		free(d);
+		free(s);
+		return NULL;
+	}
+	d->free_funcs = calloc(1, sizeof(_XFreeFuncRec));
+	if(d->free_funcs == NULL){
 		free(d);
 		free(s);
 		return NULL;
@@ -43,6 +75,8 @@ xs_newxdisplay(int width, int height)
 	d->proto_major_version = 11;
 	d->proto_minor_version = 0;
 	d->fd = -1;
+	d->max_request_size = 65535;
+	d->xdefaults = rio_resources;
 	return d;
 }
 
@@ -50,7 +84,7 @@ xs_newxdisplay(int width, int height)
 void
 xs_resizexdisplay(void *dpy, int width, int height)
 {
-	_XPrivDisplay d;
+	struct _XDisplay *d;
 
 	d = dpy;
 	if(d == NULL || d->screens == NULL)
@@ -89,7 +123,7 @@ xs_fontfid(void *fs)
 int
 XDefaultScreen(Display *dpy)
 {
-	return ((_XPrivDisplay)dpy)->default_screen;
+	return ((struct _XDisplay*)dpy)->default_screen;
 }
 
 Window
@@ -120,4 +154,19 @@ unsigned long
 XWhitePixel(Display *dpy, int scr)
 {
 	return ScreenOfDisplay(dpy, scr)->white_pixel;
+}
+
+/* the resource string Xt reads at start-up: rio's palette (see above) */
+char*
+XResourceManagerString(Display *dpy)
+{
+	return ((struct _XDisplay*)dpy)->xdefaults;
+}
+
+/* there is one screen, and its resources are the display's */
+char*
+XScreenResourceString(Screen *screen)
+{
+	(void)screen;
+	return NULL;
 }

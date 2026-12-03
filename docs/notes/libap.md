@@ -4560,3 +4560,102 @@ relinked curl*, because only libap had been rebuilt: curl decides at
 COMPILE time whether to call `fcntl`, so a relink against the fixed
 library could not reach it. Anything else linking `libcurl.a` -- php's
 `ext/curl` -- needs its curl objects rebuilt and itself relinked too.
+=======
+### The xz sample is exonerated by its own checksums
+
+`xz -lvv sample.txt.xz` answers `Compressed data is corrupt` as well,
+and that is the datum that settles it — because **`xz --list` never
+reads the compressed payload.** Measured on the build host rather than
+assumed: take a valid 96-byte xz file, flip one bit at offset 40 (well
+inside the payload), and `xz -t` answers `Compressed data is corrupt`
+with status 1 while **`xz -lvv` on the same file prints its entire
+detail table and exits 0**. So a damaged payload cannot produce that
+message from `-l`.
+
+And the container is intact, worked out by hand from 380 bytes of
+`od -An -tx1`:
+
+| structure | body | stored CRC32 | computed |
+|---|---|---|---|
+| stream header | `00 04` | `46b4d6e6` | match |
+| block header | `02 00 21 01 16 00 00 00` | `a3e52f74` | match |
+| index | `00 01 d7 02 d8 03 00 00` | `57088405` | match |
+| stream footer | `02 00 00 00 00 04` | `fb67c4b1` | match |
+
+Four for four, the two copies of the stream flags agree, and the
+index's own arithmetic closes on the file size: one block, unpadded
+343, uncompressed 472, so `12 + 344 + 12 + 12 = 380`, which is the
+length. Check type 0x04 is CRC64, filter 0x21 is LZMA2, props 0x16 is
+an 8 MiB dictionary — an entirely ordinary stream, not truncated and
+not another format wearing an `.xz` name.
+
+*Four independent checksums and one size identity are what turn "the
+download may be bad" from a live hypothesis into a refuted one*, and
+they cost one `od` and no rebuild. The transcription risk that usually
+makes a hand-read dump worthless is absent here for the same reason:
+a mis-read byte in any of those four fields would have broken its
+checksum.
+
+### What it points at, and the gap that hid it
+
+One mechanism covers both symptoms. The decode path parses the stream
+header, the block header and then the index and footer before and
+after the payload, so a mis-parse of any of those yields
+`LZMA_DATA_ERROR` from `unxz` and from `-l` alike.
+
+**Nothing in this tree had ever run `xz -l`.** Every section of
+`archive-roundtrip` compresses, decompresses and compares bytes, and
+the lz4 sections do the same, so an entire subcommand went unmeasured
+and `unxz` round-tripping 2.5MB said nothing about it. *A capability
+nothing exercises is not a capability anything has measured.*
+
+Section 5b closes it and **counts rather than reports**: a stream this
+tree's own `xz` wrote and its own `unxz` read back byte-identically in
+the section above MUST be listable. That is also the discriminator for
+what remains — if `$tmp/t1.xz` and `$tmp/t0.xz` fail to list, the
+listing path is broken for every file and the reproducer needs no
+download at all; if they list cleanly, then something narrow and
+nameable about this particular stream defeats a path that otherwise
+works, with the four CRC-verified structures already ruled out.
+
+### Section 5b passed, so the listing path works and the sample does not
+
+`xz -lvv` lists both locally made streams — `t1.xz` and `t0.xz`, the
+single-block and the `--block-size=65536` one — and `archive-roundtrip`
+stays at 0 failures. **So the listing path is not broken in general**,
+and the discriminator did its job: it was the cheaper of the two
+outcomes to hope for, and the one that leaves the question open rather
+than handing over a reproducer.
+
+What is left is the difference nobody had named. **t1.xz and t0.xz were
+written by APExp's own `xz`; the sample was written by GNU xz on
+Linux**, and *every section of this script is self to self* — APExp
+writes, APExp reads. Nothing in this tree has ever compared either side
+against a reference implementation. That is the `xz -l` gap one level
+up: **a writer and a reader that share one misunderstanding round-trip
+perfectly for ever**, and no amount of round-tripping can see it.
+
+### What the host already says, before the VM runs anything
+
+GNU xz compressing the same fixed 78-byte input produces
+
+    fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3 | e0 00 ...
+
+and `sample.txt.xz` begins
+
+    fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3 | e0 01 ...
+
+**Identical through all 24 bytes of stream header and block header**,
+diverging only where the LZMA2 payload begins. So the sample is an
+utterly ordinary CRC64 / LZMA2 / 8 MiB-dict stream — the third
+independent line of evidence that the file is not the problem, after
+the four CRC32s and the size identity.
+
+Section 5c is the courier: a fixed input, the tiny stream's `sha1sum`
+and `od`, and the host's own answer recorded in the comment (136 bytes,
+`d9be97b4fd66b8ea7c482ee047b7781c1ff70348`). **If the VM prints that
+hash the writer is cleared in one line**, with nothing to transcribe;
+if it differs, the hex names the field. The fixed input is what makes
+the comparison exact rather than a guess, and the hash is what makes a
+hand-copied dump trustworthy — a mis-read byte changes it.
+

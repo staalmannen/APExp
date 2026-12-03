@@ -10,6 +10,15 @@ OFILES=\
 	xs_gc.$O\
 	xs_win.$O\
 	xs_xdisplay.$O\
+	xs_xrm.$O\
+	Xrm.$O\
+	Quarks.$O\
+	ParseCmd.$O\
+	Context.$O\
+	reallocarray.$O\
+	StrKeysym.$O\
+	KeysymStr.$O\
+	ConvCase.$O\
 	xs_clip.$O\
 	draw.$O\
 	event.$O\
@@ -33,8 +42,15 @@ UPDATE=\
 
 <$APEXPROOT/sys/src/cmd/mksyslib
 
-CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_PLAN9_SOURCE -I../ap/include
+# the resource manager and the context manager are libX11's, imported unchanged
+X11SRC=$APEXPROOT/sys/src/external/x11
+
+CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_PLAN9_SOURCE -I../ap/include -DHAVE_CONFIG_H -I. -I$X11SRC/src -I$X11SRC/src/xlibi18n -I$X11SRC/include -I$X11SRC/include/X11 -I$APEXPROOT/sys/include/ape/X11
 
 # every object includes the private header, so it is a prerequisite;
 # the recipe is mksyslib's own %.$O rule, not a second one
 $OFILES: xshim_p.h
+
+# the imported libX11 sources live in the import, so that directory is named here
+%.$O: $X11SRC/src/%.c
+	$CC $CFLAGS -o $stem.$O $prereq
