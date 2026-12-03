@@ -17,6 +17,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
+#include <X11/xpm.h>
 #include <X11/keysym.h>
 
 static int fails;
@@ -322,6 +323,112 @@ main(void)
 		XFreeGC(dpy, fgc);
 		XFreePixmap(dpy, tile);
 		XFreePixmap(dpy, stip);
+	}
+
+	/*
+	 * P: the XPM reader.  There is no XGetImage, so the pixels are checked
+	 * through what the reader allocated (XpmReturnPixels) against
+	 * XAllocColor of the same colours, which on TrueColor is the colour.
+	 */
+	{
+		static char *icon[] = {
+			"4 3 3 1 1 2",
+			"  c None",
+			"r c red",
+			"b c #0000FF",
+			" rr ",
+			"rbbr",
+			" rr ",
+		};
+		static char pf[] = "/tmp/xshim-test.xpm";
+		XpmAttributes xa;
+		Pixmap pm, mk;
+		XColor red, blue;
+		FILE *f;
+		int r2, okpix;
+		unsigned int i;
+
+		red.red = 0xFFFF; red.green = red.blue = 0;
+		blue.red = blue.green = 0; blue.blue = 0xFFFF;
+		XAllocColor(dpy, XDefaultColormap(dpy, 0), &red);
+		XAllocColor(dpy, XDefaultColormap(dpy, 0), &blue);
+
+		memset(&xa, 0, sizeof xa);
+		xa.valuemask = XpmReturnPixels;
+		r2 = XpmCreatePixmapFromData(dpy, w, icon, &pm, &mk, &xa);
+		check(r2 == XpmSuccess && pm != None,
+			"P1: XpmCreatePixmapFromData reads an XPM array");
+		check(xa.width == 4 && xa.height == 3 && (xa.valuemask & XpmSize),
+			"P2: the size comes back in the attributes");
+		check((xa.valuemask & XpmHotspot) && xa.x_hotspot == 1 && xa.y_hotspot == 2,
+			"P3: and the hot spot from the header's fifth and sixth numbers");
+		check(mk != None, "P4: a None colour gives a mask");
+		okpix = xa.npixels == 2;
+		for(i = 0; okpix && i < xa.npixels; i++)
+			okpix = xa.pixels[i] == (i == 0 ? red.pixel : blue.pixel);
+		check(okpix, "P5: XpmReturnPixels gives the two real colours, None left out");
+		XpmFreeAttributes(&xa);
+		check(xa.pixels == NULL, "P6: XpmFreeAttributes frees them");
+		if(pm != None)
+			XFreePixmap(dpy, pm);
+		if(mk != None)
+			XFreePixmap(dpy, mk);
+
+		/* a file, with comments and a several-word colour name */
+		f = fopen(pf, "w");
+		fputs("/* XPM */\n/* a comment with \"quotes\" in it */\n"
+			"static char *x[] = {\n\"2 2 2 2\",\n"
+			"\"aa c dark slate grey\",\n\"bb s fg c #123456 m black\",\n"
+			"// another\n\"aabb\",\n\"bbaa\"};\n", f);
+		fclose(f);
+		memset(&xa, 0, sizeof xa);
+		r2 = XpmReadFileToPixmap(dpy, w, pf, &pm, &mk, &xa);
+		check(r2 == XpmSuccess && pm != None && mk == None && xa.width == 2,
+			"P7: XpmReadFileToPixmap reads a file; no None, no mask");
+		if(pm != None)
+			XFreePixmap(dpy, pm);
+
+		/* the colour symbol overrides the file's colour */
+		{
+			XpmColorSymbol sym;
+
+			sym.name = "fg";
+			sym.value = NULL;
+			sym.pixel = 0x424242;
+			memset(&xa, 0, sizeof xa);
+			xa.valuemask = XpmColorSymbols | XpmReturnPixels;
+			xa.colorsymbols = &sym;
+			xa.numsymbols = 1;
+			r2 = XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, &xa);
+			check(r2 == XpmSuccess && xa.npixels == 2 && xa.pixels[1] == 0x424242,
+				"P8: XpmColorSymbols replaces a symbolic colour's pixel");
+			XpmFreeAttributes(&xa);
+			if(pm != None)
+				XFreePixmap(dpy, pm);
+		}
+
+		f = fopen(pf, "w");
+		fputs("! XPM2\n1 1 1 1\nx c nosuchcolour m white\nx\n", f);
+		fclose(f);
+		r2 = XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL);
+		check(r2 == XpmColorError && pm != None,
+			"P9: XPM2 reads, and a fallback colour is XpmColorError, not failure");
+		if(pm != None)
+			XFreePixmap(dpy, pm);
+
+		f = fopen(pf, "w");
+		fputs("/* XPM */\n\"2 2 1 1\",\n\"x c red\",\n\"xx\",\n\"x\"\n", f);
+		fclose(f);
+		check(XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL) == XpmFileInvalid
+			&& pm == None, "P10: a short row is XpmFileInvalid");
+		f = fopen(pf, "w");
+		fputs("/* XPM */\n\"1 1 1 1\",\n\"x c nosuchcolour\",\n\"x\"\n", f);
+		fclose(f);
+		check(XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL) == XpmColorFailed,
+			"P11: a colour nothing can parse is XpmColorFailed");
+		remove(pf);
+		check(XpmReadFileToPixmap(dpy, w, pf, &pm, NULL, NULL) == XpmOpenFailed,
+			"P12: a missing file is XpmOpenFailed");
 	}
 
 	/*

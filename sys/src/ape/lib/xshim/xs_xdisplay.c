@@ -117,6 +117,22 @@ xs_newxdisplay(int width, int height)
 	return d;
 }
 
+/*
+ * The screen's default GC, which DefaultGC names: made once the display is
+ * open, since a GC needs a drawable.  X's defaults (foreground 0,
+ * background 1), as the server's would be.
+ */
+void
+xs_defaultgc(void *dpy)
+{
+	struct _XDisplay *d;
+
+	d = dpy;
+	if(d == NULL || d->screens == NULL || d->screens[0].default_gc != NULL)
+		return;
+	d->screens[0].default_gc = XCreateGC((Display*)d, d->screens[0].root, 0, NULL);
+}
+
 /* rio resized the window: the screen's size follows it */
 void
 xs_resizexdisplay(void *dpy, int width, int height)
@@ -214,6 +230,60 @@ Window
 XDefaultRootWindow(Display *dpy)
 {
 	return ScreenOfDisplay(dpy, DefaultScreen(dpy))->root;
+}
+
+Screen*
+XDefaultScreenOfDisplay(Display *dpy)
+{
+	return ScreenOfDisplay(dpy, DefaultScreen(dpy));
+}
+
+Colormap
+XDefaultColormap(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->cmap;
+}
+
+Colormap
+XDefaultColormapOfScreen(Screen *s)
+{
+	return s->cmap;
+}
+
+int
+XDefaultDepth(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->root_depth;
+}
+
+int
+XDefaultDepthOfScreen(Screen *s)
+{
+	return s->root_depth;
+}
+
+Visual*
+XDefaultVisual(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->root_visual;
+}
+
+Visual*
+XDefaultVisualOfScreen(Screen *s)
+{
+	return s->root_visual;
+}
+
+GC
+XDefaultGC(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr)->default_gc;
+}
+
+GC
+XDefaultGCOfScreen(Screen *s)
+{
+	return s->default_gc;
 }
 
 int

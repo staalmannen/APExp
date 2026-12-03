@@ -47,6 +47,7 @@ OFILES=\
 	xs_fontset.$O\
 	xs_xlib.$O\
 	xs_ext.$O\
+	xs_xpm.$O\
 	RdBitF.$O\
 	GetNrmHint.$O\
 	StBytes.$O\

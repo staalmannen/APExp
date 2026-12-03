@@ -901,6 +901,40 @@ then button 2 in xawdemo, inserts rio's text. Refuted if the rio paste is
 stale or empty (copy is broken), or xawdemo inserts its own old selection
 (the poll is not reached).
 
+### XPM (`xs_xpm.c`), and the `XDefault*` functions (headless on the host; not yet on 9front)
+
+`XpmReadFileToPixmap` used to answer `XpmOpenFailed`. It is a real reader
+now, written for xshim rather than imported: libXpm is mostly the writer and
+the XImage paths.
+- **Formats.** XPM3 (the C array, with `/* */` and `//` comments skipped
+  and `\"` unescaped) and XPM2 (`! XPM2`, then bare lines). Also
+  `XpmCreatePixmapFromData`, the form an embedded icon takes.
+- **Colours.** The keys are `c`, `g4`, `g` and `m`, tried in that order. A
+  value may be several words (`c dark slate grey`). A fallback colour
+  returns `XpmColorError`, as libXpm does; that is a warning, so the pixmap
+  is still made. `None` is transparent and gives a depth-1 mask. With
+  `XpmColorSymbols`, an `s` name gives the caller's pixel or value.
+- **Attributes returned:** width, height, the hot spot, cpp, ncolors, and
+  with `XpmReturnPixels` the allocated pixels, which `XpmFreeAttributes`
+  frees.
+- **Pixels are painted as runs of one colour**, a rectangle each, because
+  there is no `XPutImage`. The mask gets the same runs with pixel 1.
+- **Limits:** 4096 on a side, cpp at most 8, a 64MB file. There is no writer
+  and no XImage interface.
+
+`xshim-test` P1-P12 give 0 failures. **All twelve passed on the first run,
+so the pixels were read separately**: the host harness's
+`XS_DRAWLOG=all` logs draws into pixmaps too. For the 4x3 icon it shows the
+mask cleared to 0, then each of the five runs painted in its colour in the
+pixmap and with 1 in the mask, with the four transparent corners never
+touched.
+
+The test also found **`XDefaultColormap` missing**, and with it the other
+eight `XDefault*` function forms Xlib.h declares; the macros were all
+there. They are in `xs_xdisplay.c` now. **`default_gc` had never been
+set**, so the `DefaultGC` macro answered NULL. `XOpenDisplay` now makes it
+with X's defaults (foreground 0, background 1).
+
 ### LLP64
 
 - **`Actions.c` lost every pointer-sized resource.** Its `set-values()` and
