@@ -677,6 +677,18 @@ first when Xaw is there and Xt's otherwise.
   *Refuted by*: `redefinition: vendorShellClassRec` (the appended library is
   not last), or `undefined: vendorShellClassRec` in xshimxt (library pragmas
   are not followed).
+- ***THE FIRST 9front LINK GAVE THAT SHAPE*** -- `multiple initialization`
+  for `vendorShellClassRec` and `vendorShellWidgetClass`. The DATA 6l
+  printed was XAW's (`XawVendorShellRealize`, `XawVendorShellExtResize`), so
+  Xt's copy had been loaded first. **The leading reading is not the ordering
+  but a STALE MEMBER**: `ar` keeps members by name, so a `libXt.a` built
+  before `Vendor.$O` left `OFILES` still holds it, neither `clean` nor
+  `install` removes it, and it is pulled with `Shell.$O` while libXt is
+  scanned. *This tree's own rule about renamed sources, one directory
+  over.* `lib/xt/mkfile` now runs `ar d $LIB Vendor.$O` before every archive
+  update. **Unconfirmed**: `ar t libXt.a` before the fix would have said
+  so. If the error survives a rebuild with no Vendor member in libXt.a,
+  the ordering reading above is refuted.
 
 ### LLP64
 
