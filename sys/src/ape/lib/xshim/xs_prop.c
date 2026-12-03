@@ -199,3 +199,51 @@ _XGetHostname(char *buf, int maxlen)
 	buf[n] = 0;
 	return n;
 }
+
+/*
+ * XRotateWindowProperties: the value of names[i] moves to
+ * names[(i + npositions) mod n].  Every name must already be a property of
+ * the window, or nothing changes (BadMatch), as the protocol says.  Xlib's cut
+ * buffers (XRotateBuffers, StBytes.c) are its one common caller.
+ */
+int
+XRotateWindowProperties(Display *dpy, Window w, Atom *names, int n, int npositions)
+{
+	xs_win *win;
+	xs_prop **p, tmp;
+	int i, j, k;
+
+	USED(dpy);
+	win = xs_win_find(w);
+	if(win == nil || n <= 0)
+		return 0;
+	p = malloc(n * sizeof *p);
+	if(p == nil)
+		return 0;
+	for(i = 0; i < n; i++)
+		if((p[i] = findprop(win, names[i], nil)) == nil){
+			free(p);
+			return 0;
+		}
+	k = npositions % n;
+	if(k < 0)
+		k += n;
+	/* k single steps, each moving every value up one place */
+	for(j = 0; j < k; j++){
+		tmp = *p[n - 1];
+		for(i = n - 1; i > 0; i--){
+			p[i]->type = p[i - 1]->type;
+			p[i]->format = p[i - 1]->format;
+			p[i]->nitems = p[i - 1]->nitems;
+			p[i]->data = p[i - 1]->data;
+		}
+		p[0]->type = tmp.type;
+		p[0]->format = tmp.format;
+		p[0]->nitems = tmp.nitems;
+		p[0]->data = tmp.data;
+	}
+	for(i = 0; i < n; i++)
+		xs_event_property(win, names[i], PropertyNewValue);
+	free(p);
+	return 1;
+}

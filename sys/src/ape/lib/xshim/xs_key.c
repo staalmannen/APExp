@@ -14,13 +14,17 @@
  *
  *	32-126	ASCII, keysym = character; 'a'-'z' carry their capital as
  *		the shifted keysym, so a capital is its letter plus ShiftMask
- *	160-255	Latin-1, keysym = character
+ *	160-255	Latin-1, keysym = character in BOTH columns, so case comes
+ *		from the rune and not from Shift: with the second column
+ *		empty Xlib's case rule supplied one, and an unshifted
+ *		U+00C3 looked up as its lower case, U+00E3
  *	8-25, 127, 128-139
  *		the special keys below, from Plan 9's <keyboard.h> names
  *	26-31, 140-159
  *		assigned on demand to any other rune, as a Unicode keysym,
- *		round robin; a reassignment sends MappingNotify, as a server
- *		does when the keyboard changes, so Xt rereads the table
+ *		round robin, again in both columns (XConvertCase knows
+ *		Unicode case too); a reassignment sends MappingNotify, as a
+ *		server does when the keyboard changes, so Xt rereads the table
  *
  * Modifier keys appear in the table and the modifier map (Shift_L, Control_L,
  * Alt_L as Mod1), although with runes no key press for them ever arrives.
@@ -81,7 +85,7 @@ setup(void)
 	for(c = 'a'; c <= 'z'; c++)
 		map[c][1] = c - 'a' + 'A';
 	for(c = 160; c <= 255; c++)
-		map[c][0] = c;
+		map[c][0] = map[c][1] = c;
 	for(i = 0; i < nelem(specials); i++)
 		map[specials[i].kc][0] = specials[i].ks;
 	for(i = 0; i < 12; i++)
@@ -145,7 +149,7 @@ xs_key_fromrune(Rune r, unsigned int *keycode, unsigned int *state)
 	kc = pool[poolnext];
 	poolnext = (poolnext + 1) % nelem(pool);
 	map[kc][0] = ks;
-	map[kc][1] = NoSymbol;
+	map[kc][1] = ks;
 	mappingnotify(kc);
 	*keycode = kc;
 }
@@ -242,21 +246,18 @@ lookup(unsigned int keycode, unsigned int state)
 }
 
 /*
- * The keysym and the text of a key event.  The text of a character keysym is
- * the character, in UTF-8 (Plan 9's text, and what a Unicode keysym needs),
+ * The keysym and the character of a key event.  The character of a character
+ * keysym is the keysym's own (Latin-1, or the code point of a Unicode keysym),
  * with Control applied to letters; the special keys that are characters
- * (BackSpace, Tab, Return, Escape, Delete) give theirs.  There is no compose
- * processing, so the status argument is not used.
+ * (BackSpace, Tab, Return, Escape, Delete) give theirs; anything else is 0.
+ * There is no compose processing: Plan 9's keyboard has composed already.
  */
-int
-XLookupString(XKeyEvent *e, char *buf, int nbuf, KeySym *keysym, void *status)
+Rune
+xs_keyrune(XKeyEvent *e, KeySym *keysym)
 {
 	KeySym ks;
 	Rune r;
-	char tmp[UTFmax];
-	int n;
 
-	USED(status);
 	ks = lookup(e->keycode, e->state);
 	if(keysym != nil)
 		*keysym = ks;
@@ -272,13 +273,28 @@ XLookupString(XKeyEvent *e, char *buf, int nbuf, KeySym *keysym, void *status)
 	case XK_Escape:		r = 0x1B; break;
 	case XK_Delete:		r = 0x7F; break;
 	}
-	if(r == 0)
-		return 0;
 	if((e->state & ControlMask) && ((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == '@'))
 		r &= 0x1F;
-	n = runetochar(tmp, &r);
-	if(n > nbuf)
+	return r;
+}
+
+/*
+ * XLookupString's text is LATIN-1, one byte, as Xlib's is: a character
+ * outside it gives its keysym and no text.  It was UTF-8 here until Xaw's
+ * AsciiText, which counts a byte as a character (see xs_font.c's core text
+ * calls); Unicode comes from XmbLookupString and friends (xs_xlib.c), which
+ * is what Xaw's international mode reads with.  The status argument is not
+ * used.
+ */
+int
+XLookupString(XKeyEvent *e, char *buf, int nbuf, KeySym *keysym, void *status)
+{
+	Rune r;
+
+	USED(status);
+	r = xs_keyrune(e, keysym);
+	if(r == 0 || r > 0xFF || nbuf < 1)
 		return 0;
-	memmove(buf, tmp, n);
-	return n;
+	buf[0] = r;
+	return 1;
 }

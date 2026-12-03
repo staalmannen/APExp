@@ -20,6 +20,9 @@ xs_xdisplay(void)
 extern void	*xs_newxdisplay(int width, int height);
 extern void	xs_resizexdisplay(void *dpy, int width, int height);
 
+/* the extension close hooks, xs_xlib.c */
+extern void	xs_closehooks(void *dpy);
+
 Display*
 XOpenDisplay(char *name)
 {
@@ -40,6 +43,8 @@ XCloseDisplay(Display *dpy)
 {
 	USED(dpy);
 	if(xs_dpy != nil){
+		/* the hooks see the display still open, as libX11's do */
+		xs_closehooks(xs_xdpy);
 		closedisplay(xs_dpy);
 		xs_dpy = nil;
 		xs_xdpy = nil;
@@ -58,12 +63,6 @@ eresized(int new)
 		xs_resizexdisplay(xs_xdpy, Dx(screen->r), Dy(screen->r));
 	xs_expose = 1;
 }
-
-
-
-
-
-
 
 int
 XFlush(Display *dpy)

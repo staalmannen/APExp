@@ -248,6 +248,11 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`condvoid-test`** (two front-end rules Xaw's sources found: a `void *`
+conditional arm typed as the OTHER arm's `char *`, and a DECLARED
+`visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
+operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
+old compiler refuses the file*, so the first result is whether it compiles).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not
 `pcc` — and has to be: APE's `<stdbool.h>` `#define`s `true`/`false`, so
 a TU that INCLUDES that header never reaches kencc's own C23 keywords.

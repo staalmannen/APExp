@@ -41,6 +41,16 @@ OFILES=\
 	ParseGeom.$O\
 	TextToStr.$O\
 	StrToText.$O\
+	xs_draw2.$O\
+	xs_xlfd.$O\
+	xs_fontset.$O\
+	xs_xlib.$O\
+	xs_ext.$O\
+	RdBitF.$O\
+	GetNrmHint.$O\
+	StBytes.$O\
+	GetRGBCMap.$O\
+	SetRGBCMap.$O\
 
 # the public API is the standard X11 headers in sys/include/ape/X11; the shared
 # types the library uses are xshim_types.h

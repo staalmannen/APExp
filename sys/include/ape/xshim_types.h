@@ -344,6 +344,9 @@ typedef struct {
 #ifndef CopyFromParent
 #define CopyFromParent	0L
 #endif
+#ifndef RevertToPointerRoot
+#define RevertToPointerRoot	1
+#endif
 #ifndef ParentRelative
 #define ParentRelative	1L
 #endif

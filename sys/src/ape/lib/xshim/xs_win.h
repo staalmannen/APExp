@@ -29,6 +29,8 @@ struct xs_win {
 	unsigned long	bg;		/* background pixel */
 	long		mask;		/* the event mask from XSelectInput */
 	xs_prop		*props;		/* its properties (xs_prop.c) */
+	Pixmap		bgpix;		/* the background pixmap, or None: tiled
+					 * instead of bg when set (draw.c) */
 };
 
 /* the root window: the rio window's rectangle, in display coordinates */
@@ -47,3 +49,5 @@ extern void	xs_win_rel(xs_win *w, int ax, int ay, int *rx, int *ry);
 extern xs_win*	xs_win_select(xs_win *w, long bit);
 extern xs_win*	xs_win_focus(void);
 extern void	xs_win_setfocus(xs_win *w);
+/* move w to be the topmost child of p, at (x,y) in it */
+extern void	xs_win_reparent(xs_win *w, xs_win *p, int x, int y);

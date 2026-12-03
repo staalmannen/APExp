@@ -12,6 +12,16 @@
  * needs its own declaration */
 int	XConfigureWindow(Display*, Window, unsigned int, XWindowChanges*);
 
+/*
+ * A background pixmap: None and ParentRelative (1) both mean "no pixmap"
+ * here, the pixel then being used; a real pixmap is tiled by xs_cleararea.
+ */
+static Pixmap
+bgpixmap(Pixmap p)
+{
+	return p == ParentRelative ? None : p;
+}
+
 Window
 XCreateSimpleWindow(Display *dpy, Window parent, int x, int y,
 	unsigned int width, unsigned int height, unsigned int border_width,
@@ -56,6 +66,8 @@ XCreateWindow(Display *dpy, Window parent, int x, int y, unsigned int width,
 	if(p == nil)
 		return None;
 	c = xs_win_create(p, x, y, width, height, bg, mask);
+	if(c != nil && attributes != nil && (valuemask & CWBackPixmap))
+		c->bgpix = bgpixmap(attributes->background_pixmap);
 	return c != nil ? c->id : None;
 }
 
@@ -265,6 +277,133 @@ XSetWindowBackground(Display *dpy, Window w, unsigned long pixel)
 	if(c == nil)
 		return 0;
 	c->bg = pixel;
+	c->bgpix = None;
+	return 1;
+}
+
+int
+XSetWindowBackgroundPixmap(Display *dpy, Window w, Pixmap p)
+{
+	xs_win *c;
+
+	USED(dpy);
+	c = xs_win_find(w);
+	if(c == nil)
+		return 0;
+	c->bgpix = bgpixmap(p);
+	return 1;
+}
+
+/*
+ * Borders: every window here has border width 0 (XGetGeometry says so), so a
+ * border's colour or pixmap has nothing to be drawn on.  Accepted, not stored.
+ */
+int
+XSetWindowBorder(Display *dpy, Window w, unsigned long pixel)
+{
+	USED(dpy);
+	USED(pixel);
+	return xs_win_find(w) != nil;
+}
+
+int
+XSetWindowBorderPixmap(Display *dpy, Window w, Pixmap p)
+{
+	USED(dpy);
+	USED(p);
+	return xs_win_find(w) != nil;
+}
+
+/* a window keeps its mapped state across a reparent, as X does; it is
+ * redrawn where it now is */
+int
+XReparentWindow(Display *dpy, Window w, Window parent, int x, int y)
+{
+	xs_win *c, *p;
+
+	USED(dpy);
+	c = xs_win_find(w);
+	p = xs_win_find(parent);
+	if(c == nil || p == nil)
+		return 0;
+	xs_win_reparent(c, p, x, y);
+	if(c->parent != p)
+		return 0;	/* p was c or inside it: BadMatch */
+	xs_event_expose(c);
+	return 1;
+}
+
+/* the root, the parent, and the children bottom first, as X lists them */
+Status
+XQueryTree(Display *dpy, Window w, Window *root, Window *parent,
+	Window **children, unsigned int *nchildren)
+{
+	xs_win *c, *k;
+	Window *v;
+	unsigned int n;
+
+	USED(dpy);
+	*children = nil;
+	*nchildren = 0;
+	c = xs_win_find(w);
+	if(c == nil)
+		return 0;
+	*root = XSHIM_ROOT;
+	*parent = c->parent != nil ? c->parent->id : None;
+	n = 0;
+	for(k = c->first; k != nil; k = k->next)
+		n++;
+	if(n == 0)
+		return 1;
+	v = malloc(n * sizeof *v);
+	if(v == nil)
+		return 0;
+	n = 0;
+	for(k = c->first; k != nil; k = k->next)
+		v[n++] = k->id;
+	*children = v;
+	*nchildren = n;
+	return 1;
+}
+
+/* the focus is a window (the root when none was set); it reverts to the root */
+int
+XGetInputFocus(Display *dpy, Window *focus, int *revert_to)
+{
+	xs_win *f;
+
+	USED(dpy);
+	f = xs_win_focus();
+	*focus = f != nil ? f->id : XSHIM_ROOT;
+	*revert_to = RevertToPointerRoot;
+	return 1;
+}
+
+/*
+ * What XGetWindowAttributes (xs_xlib.c, which has Xlib.h's structure) needs
+ * from the tree: 0 if w is not a window.
+ */
+int
+xs_winattrs(Window w, int *x, int *y, unsigned int *width, unsigned int *height,
+	int *mapped, int *viewable, long *mask, Window *parent)
+{
+	xs_win *c, *a;
+
+	c = xs_win_find(w);
+	if(c == nil)
+		return 0;
+	*x = c->x;
+	*y = c->y;
+	*width = c->w;
+	*height = c->h;
+	*mask = c->mask;
+	*parent = c->parent != nil ? c->parent->id : None;
+	*mapped = c->mapped;
+	/* viewable: mapped, and so is every ancestor */
+	*viewable = 1;
+	for(a = c; a != nil; a = a->parent)
+		if(!a->mapped)
+			*viewable = 0;
 	return 1;
 }
 
@@ -358,8 +497,12 @@ XChangeWindowAttributes(Display *dpy, Window w, unsigned long valuemask,
 	c = xs_win_find(w);
 	if(c == nil)
 		return 0;
-	if(valuemask & CWBackPixel)
+	if(valuemask & CWBackPixel){
 		c->bg = a->background_pixel;
+		c->bgpix = None;	/* the later of the two wins, as in X */
+	}
+	if(valuemask & CWBackPixmap)
+		c->bgpix = bgpixmap(a->background_pixmap);
 	if(valuemask & CWEventMask)
 		c->mask = a->event_mask;
 	return 1;

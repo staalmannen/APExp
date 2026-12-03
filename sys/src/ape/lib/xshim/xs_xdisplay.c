@@ -1,5 +1,6 @@
 #include <X11/Xlibint.h>
 #include <X11/Xutil.h>
+#include <X11/Xatom.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,6 +14,9 @@
  * so its names never meet libdraw's Display or Font.  The root window is id 1,
  * as in xs_win.c.
  */
+
+/* the display clients hold (display.c) */
+extern void	*xs_xdisplay(void);
 
 #define XS_ROOT	1UL
 #define XS_COLORMAP	0x20000001UL	/* outside the window id range */
@@ -51,7 +55,12 @@ static char rio_resources[] =
 	"*selectColor:\t#CCCCCC\n"
 	"*selectBackground:\t#CCCCCC\n"
 	"*selectForeground:\t#000000\n"
-	"*troughColor:\t#9EEEEE\n";
+	"*troughColor:\t#9EEEEE\n"
+	/* Xaw's text widgets in their Unicode mode (MultiSrc/MultiSink, font
+	 * sets, XwcLookupString): the 8-bit mode is Latin-1, as on any X
+	 * server, and Plan 9's text is UTF-8 -- so this is the site default a
+	 * UTF-8 X installation sets in its app-defaults */
+	"*international:\ttrue\n";
 
 void*
 xs_newxdisplay(int width, int height)
@@ -123,11 +132,16 @@ xs_resizexdisplay(void *dpy, int width, int height)
 	d->screens[0].mheight = height * 254 / 960;
 }
 
-/* a font, with the standard layout; the metrics the shim knows are filled in */
+/*
+ * A font, with the standard layout; the metrics the shim knows are filled in.
+ * Its one property is FONT, the XLFD it resolved to (xs_xlfd.c), which is how
+ * Xaw's text widgets find a font's name; nil leaves it without properties.
+ */
 void*
-xs_newfont(XID fid, int ascent, int descent, int width)
+xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd)
 {
 	XFontStruct *fs;
+	XFontProp *fp;
 
 	fs = calloc(1, sizeof *fs);
 	if(fs == NULL)
@@ -143,7 +157,41 @@ xs_newfont(XID fid, int ascent, int descent, int width)
 	fs->max_bounds.width = width;
 	fs->max_bounds.rbearing = width;
 	fs->min_bounds = fs->max_bounds;
+	if(xlfd != NULL && xs_xdisplay() != NULL && (fp = calloc(1, sizeof *fp)) != NULL){
+		fp->name = XA_FONT;
+		fp->card32 = XInternAtom(xs_xdisplay(), xlfd, False);
+		fs->properties = fp;
+		fs->n_properties = 1;
+	}
 	return fs;
+}
+
+Bool
+XGetFontProperty(XFontStruct *fs, Atom atom, unsigned long *value)
+{
+	int i;
+
+	if(fs == NULL)
+		return False;
+	for(i = 0; i < fs->n_properties; i++)
+		if(fs->properties[i].name == atom){
+			*value = fs->properties[i].card32;
+			return True;
+		}
+	return False;
+}
+
+/* the structure and its properties, made by xs_newfont (xs_font.c's XFreeFont) */
+void
+xs_freefontstruct(void *v)
+{
+	XFontStruct *fs;
+
+	fs = v;
+	if(fs == NULL)
+		return;
+	free(fs->properties);
+	free(fs);
 }
 
 XID
