@@ -179,6 +179,7 @@ int
 xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 	int n, int image)
 {
+	xs_cliplist cl;
 	Font *f;
 	Image *c, *bg, *dst;
 	Point org, torg, p;
@@ -202,20 +203,21 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 	if(c == nil)
 		return 0;
 	p = Pt(org.x + x, org.y + y - f->ascent);
-	xs_clipbegin(dst, clip);
-	if(image){
-		w = runes != nil ? runestringnwidth(f, runes, n) : stringnwidth(f, s, n);
-		bg = xs_ink(dst, gc->background);
-		if(bg != nil){
-			draw(dst, Rect(p.x, p.y, p.x + w, p.y + f->height), bg, nil, ZP);
-			freeimage(bg);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl)){
+		if(image){
+			w = runes != nil ? runestringnwidth(f, runes, n) : stringnwidth(f, s, n);
+			bg = xs_ink(dst, gc->background);
+			if(bg != nil){
+				draw(dst, Rect(p.x, p.y, p.x + w, p.y + f->height), bg, nil, ZP);
+				freeimage(bg);
+			}
 		}
+		if(runes != nil)
+			runestringn(dst, p, c, xs_gcsp(c, p, torg), f, runes, n);
+		else
+			stringn(dst, p, c, xs_gcsp(c, p, torg), f, s, n);
 	}
-	if(runes != nil)
-		runestringn(dst, p, c, xs_gcsp(c, p, torg), f, runes, n);
-	else
-		stringn(dst, p, c, xs_gcsp(c, p, torg), f, s, n);
-	xs_clipend(dst);
 	xs_gcdone(c, how);
 	return 1;
 }

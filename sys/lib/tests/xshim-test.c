@@ -326,6 +326,166 @@ main(void)
 	}
 
 	/*
+	 * I and K: XGetImage reads back what was drawn, so drawing can be
+	 * checked by its pixels.  K is clipping: a window's drawing stops at
+	 * its children and at siblings stacked above it, as ClipByChildren
+	 * says, and goes through them under IncludeInferiors.
+	 */
+	{
+		Window par, kid, low, high;
+		GC kg;
+		XImage *im, *pi;
+		Pixmap pm, bm;
+		XRectangle cr;
+		unsigned long got;
+
+		par = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 0, 60, 60, 0, 0, 0xFFFFFF);
+		kid = XCreateSimpleWindow(dpy, par, 10, 10, 20, 20, 0, 0, 0x00FF00);
+		XMapWindow(dpy, kid);
+		XMapRaised(dpy, par);
+		kg = XCreateGC(dpy, par, 0, NULL);
+
+		XSetForeground(dpy, kg, 0xFF0000);
+		XFillRectangle(dpy, par, kg, 0, 0, 60, 60);
+		im = XGetImage(dpy, par, 0, 0, 60, 60, AllPlanes, ZPixmap);
+		check(im != NULL && im->width == 60 && im->depth == 24,
+			"I1: XGetImage of a window gives a 60x60 depth-24 image");
+		check(im != NULL && (XGetPixel(im, 5, 5) & 0xFFFFFF) == 0xFF0000,
+			"I2: and the pixel drawn there");
+		got = im != NULL ? XGetPixel(im, 15, 15) & 0xFFFFFF : 0;
+		check(got == 0x00FF00, "K1: a fill on the parent leaves its child alone");
+		if(got != 0x00FF00)
+			printf("	the child's pixel reads %06lx\n", got);
+		if(im != NULL)
+			XDestroyImage(im);
+
+		XSetSubwindowMode(dpy, kg, IncludeInferiors);
+		XSetForeground(dpy, kg, 0x0000FF);
+		XFillRectangle(dpy, par, kg, 0, 0, 60, 60);
+		XSetSubwindowMode(dpy, kg, ClipByChildren);
+		im = XGetImage(dpy, par, 15, 15, 1, 1, AllPlanes, ZPixmap);
+		check(im != NULL && (XGetPixel(im, 0, 0) & 0xFFFFFF) == 0x0000FF,
+			"K2: IncludeInferiors draws through the child");
+		if(im != NULL)
+			XDestroyImage(im);
+
+		XClearWindow(dpy, kid);
+		XClearWindow(dpy, par);
+		im = XGetImage(dpy, par, 0, 0, 60, 60, AllPlanes, ZPixmap);
+		check(im != NULL && (XGetPixel(im, 5, 5) & 0xFFFFFF) == 0xFFFFFF
+			&& (XGetPixel(im, 15, 15) & 0xFFFFFF) == 0x00FF00,
+			"K3: clearing the parent repaints its own background and not the child");
+		if(im != NULL)
+			XDestroyImage(im);
+
+		low = XCreateSimpleWindow(dpy, par, 35, 35, 20, 20, 0, 0, 0xFFFF00);
+		high = XCreateSimpleWindow(dpy, par, 45, 45, 10, 10, 0, 0, 0xFF00FF);
+		XMapWindow(dpy, low);
+		XMapWindow(dpy, high);
+		XSetForeground(dpy, kg, 0x000000);
+		XFillRectangle(dpy, low, kg, 0, 0, 20, 20);
+		im = XGetImage(dpy, par, 0, 0, 60, 60, AllPlanes, ZPixmap);
+		check(im != NULL && (XGetPixel(im, 37, 37) & 0xFFFFFF) == 0x000000
+			&& (XGetPixel(im, 50, 50) & 0xFFFFFF) == 0xFF00FF,
+			"K4: a lower sibling's drawing stops at the sibling above it");
+		if(im != NULL)
+			XDestroyImage(im);
+
+		cr.x = 2; cr.y = 2; cr.width = 3; cr.height = 3;
+		XSetClipRectangles(dpy, kg, 0, 0, &cr, 1, Unsorted);
+		XSetForeground(dpy, kg, 0x123456);
+		XFillRectangle(dpy, par, kg, 0, 0, 10, 10);
+		XSetClipMask(dpy, kg, None);
+		im = XGetImage(dpy, par, 0, 0, 10, 10, AllPlanes, ZPixmap);
+		check(im != NULL && (XGetPixel(im, 3, 3) & 0xFFFFFF) == 0x123456
+			&& (XGetPixel(im, 1, 1) & 0xFFFFFF) == 0xFFFFFF
+			&& (XGetPixel(im, 6, 6) & 0xFFFFFF) == 0xFFFFFF,
+			"K5: the GC's clip rectangles limit a fill");
+		if(im != NULL)
+			XDestroyImage(im);
+
+		/* XPutImage to a pixmap, read back */
+		pm = XCreatePixmap(dpy, par, 4, 4, 24);
+		im = XGetImage(dpy, par, 0, 0, 4, 4, AllPlanes, ZPixmap);
+		if(im != NULL){
+			XPutPixel(im, 1, 2, 0xABCDEF);
+			XPutImage(dpy, pm, kg, im, 0, 0, 0, 0, 4, 4);
+			pi = XGetImage(dpy, pm, 0, 0, 4, 4, AllPlanes, ZPixmap);
+			check(pi != NULL && (XGetPixel(pi, 1, 2) & 0xFFFFFF) == 0xABCDEF
+				&& (XGetPixel(pi, 0, 0) & 0xFFFFFF) == (XGetPixel(im, 0, 0) & 0xFFFFFF),
+				"I3: XPutImage to a pixmap reads back the same pixels");
+			if(pi != NULL)
+				XDestroyImage(pi);
+			XDestroyImage(im);
+		}else
+			check(0, "I3: XPutImage to a pixmap reads back the same pixels");
+		XFreePixmap(dpy, pm);
+
+		/* a bitmap: XYBitmap drawn in the GC's colours, and read as bits */
+		{
+			static char bits[] = { 0x05 };	/* LSB first: 1,0,1,0 */
+			bm = XCreateBitmapFromData(dpy, par, bits, 4, 1);
+			im = XGetImage(dpy, bm, 0, 0, 4, 1, 1, XYPixmap);
+			check(im != NULL && im->depth == 1 && XGetPixel(im, 0, 0) == 1
+				&& XGetPixel(im, 1, 0) == 0 && XGetPixel(im, 2, 0) == 1,
+				"I4: a bitmap reads back as its bits");
+			if(im != NULL){
+				XSetForeground(dpy, kg, 0x00FFFF);
+				XSetBackground(dpy, kg, 0x800000);
+				XPutImage(dpy, par, kg, im, 0, 0, 20, 40, 4, 1);
+				XDestroyImage(im);
+				im = XGetImage(dpy, par, 20, 40, 4, 1, AllPlanes, ZPixmap);
+				check(im != NULL && (XGetPixel(im, 0, 0) & 0xFFFFFF) == 0x00FFFF
+					&& (XGetPixel(im, 1, 0) & 0xFFFFFF) == 0x800000,
+					"I5: a depth-1 image is put in the GC's foreground and background");
+				if(im != NULL)
+					XDestroyImage(im);
+			}
+			XFreePixmap(dpy, bm);
+		}
+		check(XGetImage(dpy, par, 50, 50, 20, 20, AllPlanes, ZPixmap) == NULL,
+			"I6: a rectangle outside the window is refused");
+
+		/* the fill styles, measured: a 2x1 stipple of 1,0 */
+		{
+			static char st[] = { 0x01 };
+			Pixmap sp;
+
+			sp = XCreateBitmapFromData(dpy, par, st, 2, 1);
+			XClearWindow(dpy, par);
+			XSetForeground(dpy, kg, 0xFF0000);
+			XSetBackground(dpy, kg, 0x0000FF);
+			XSetStipple(dpy, kg, sp);
+			XSetTSOrigin(dpy, kg, 0, 0);
+			XSetFillStyle(dpy, kg, FillStippled);
+			XFillRectangle(dpy, par, kg, 0, 0, 4, 1);
+			XSetFillStyle(dpy, kg, FillOpaqueStippled);
+			XFillRectangle(dpy, par, kg, 0, 1, 4, 1);
+			XSetFillStyle(dpy, kg, FillSolid);
+			im = XGetImage(dpy, par, 0, 0, 4, 2, AllPlanes, ZPixmap);
+			check(im != NULL && (XGetPixel(im, 0, 0) & 0xFFFFFF) == 0xFF0000
+				&& (XGetPixel(im, 1, 0) & 0xFFFFFF) == 0xFFFFFF
+				&& (XGetPixel(im, 2, 0) & 0xFFFFFF) == 0xFF0000,
+				"I7: FillStippled is the foreground where the stipple is 1 and untouched where 0");
+			check(im != NULL && (XGetPixel(im, 0, 1) & 0xFFFFFF) == 0xFF0000
+				&& (XGetPixel(im, 1, 1) & 0xFFFFFF) == 0x0000FF,
+				"I8: FillOpaqueStippled puts the background where it is 0");
+			if(im != NULL){
+				if(!((XGetPixel(im, 1, 0) & 0xFFFFFF) == 0xFFFFFF))
+					printf("	row 0 reads %06lx %06lx\n", XGetPixel(im, 0, 0) & 0xFFFFFF,
+						XGetPixel(im, 1, 0) & 0xFFFFFF);
+				XDestroyImage(im);
+			}
+			XFreePixmap(dpy, sp);
+		}
+
+		XFreeGC(dpy, kg);
+		XDestroyWindow(dpy, par);
+		while(XPending(dpy) > 0)
+			XNextEvent(dpy, &ev);
+	}
+
+	/*
 	 * P: the XPM reader.  There is no XGetImage, so the pixels are checked
 	 * through what the reader allocated (XpmReturnPixels) against
 	 * XAllocColor of the same colours, which on TrueColor is the colour.
