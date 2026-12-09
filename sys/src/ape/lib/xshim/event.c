@@ -30,6 +30,36 @@ enqueue(XEvent *e)
 	qlen++;
 }
 
+/*
+ * Time.  An X server stamps events with its clock in milliseconds, and
+ * clients compare the stamps: Motif's _XmIsEventUnique takes an event with
+ * the serial and time of one it has seen for the same event delivered twice,
+ * so with every time 0 the click on a posted menu's item was dropped as a
+ * repeat of the click that posted it.  The clock is nsec() from the first
+ * call, never running backwards; each device event gets a time later than
+ * the one before, as events from real devices do, and every X event made from
+ * it shares that time, as X's do.
+ */
+static Time	evtime;
+
+static Time
+xs_time(void)
+{
+	static vlong t0;
+	static Time last;
+	vlong n;
+	Time t;
+
+	n = nsec();
+	if(t0 == 0)
+		t0 = n - 1000000;	/* so the first time is 1, not CurrentTime */
+	t = (Time)((n - t0) / 1000000);
+	if(t < last)
+		t = last;
+	last = t;
+	return t;
+}
+
 static void
 newevent(XEvent *e, int type, xs_win *w)
 {
@@ -37,6 +67,17 @@ newevent(XEvent *e, int type, xs_win *w)
 	e->type = type;
 	e->xany.display = xs_xdisplay();
 	e->xany.window = w->id;
+	switch(type){
+	case KeyPress:
+	case KeyRelease:
+	case ButtonPress:
+	case ButtonRelease:
+	case MotionNotify:
+	case EnterNotify:
+	case LeaveNotify:	/* time is at the same offset in all of these */
+		e->xkey.time = evtime != 0 ? evtime : xs_time();
+		break;
+	}
 }
 
 /* the pointer fields of a button or motion event, relative to w */
@@ -48,8 +89,9 @@ setpointer(XEvent *e, xs_win *w, Point p)
 	xs_win_rel(w, p.x, p.y, &rx, &ry);
 	e->xbutton.x = rx;
 	e->xbutton.y = ry;
-	e->xbutton.x_root = p.x;
-	e->xbutton.y_root = p.y;
+	xs_win_rel(xs_win_root(), p.x, p.y, &rx, &ry);
+	e->xbutton.x_root = rx;	/* from the root window's origin, as X has it */
+	e->xbutton.y_root = ry;
 }
 
 void
@@ -84,7 +126,7 @@ xs_event_property(xs_win *w, Atom atom, int state)
 		return;
 	newevent(&xe, PropertyNotify, w);
 	xe.xproperty.atom = atom;
-	xe.xproperty.time = CurrentTime;
+	xe.xproperty.time = xs_time();	/* when it changed: Motif reads the server time so */
 	xe.xproperty.state = state;
 	enqueue(&xe);
 }
@@ -196,8 +238,9 @@ cross(int type, xs_win *w, int detail, xs_win *sub, Point p, int buttons)
 	xe.xcrossing.subwindow = sub != nil ? sub->id : None;
 	xe.xcrossing.x = rx;
 	xe.xcrossing.y = ry;
-	xe.xcrossing.x_root = p.x;
-	xe.xcrossing.y_root = p.y;
+	xs_win_rel(xs_win_root(), p.x, p.y, &rx, &ry);
+	xe.xcrossing.x_root = rx;
+	xe.xcrossing.y_root = ry;
 	xe.xcrossing.mode = NotifyNormal;
 	xe.xcrossing.detail = detail;
 	xe.xcrossing.same_screen = True;
@@ -362,8 +405,11 @@ pump(void)
 	xs_win *w;
 	ulong id;
 	int i, changed, press;
+	Time t;
 
 	id = eread(Ekeyboard|Emouse, &ev);
+	t = xs_time();
+	evtime = t > evtime ? t : evtime + 1;
 	/* a paste is a press: an outside snarf has to be seen before it */
 	if((id & Ekeyboard) || ((id & Emouse) && (ev.mouse.buttons & ~lastmouse.buttons)))
 		xs_sel_poll();
@@ -576,6 +622,215 @@ XCheckTypedWindowEvent(Display *dpy, Window w, int type, XEvent *e)
 	return checktyped(w, 0, type, e);
 }
 
+/*
+ * The masked forms: an event matches when its type is one the mask selects,
+ * as libX11's _Xevent_to_mask has it.  Types no mask selects (ClientMessage,
+ * the selection events, MappingNotify) never match, which is X's rule too:
+ * they reach a client only through XNextEvent and the typed calls.
+ */
+/* the event names xshim_types.h does not carry, with X.h's values */
+#ifndef Button2MotionMask
+#define Button2MotionMask	(1L<<9)
+#endif
+#ifndef Button3MotionMask
+#define Button3MotionMask	(1L<<10)
+#endif
+#ifndef Button4MotionMask
+#define Button4MotionMask	(1L<<11)
+#endif
+#ifndef Button5MotionMask
+#define Button5MotionMask	(1L<<12)
+#endif
+#ifndef CirculateNotify
+#define CirculateNotify	26
+#endif
+#ifndef CirculateRequest
+#define CirculateRequest	27
+#endif
+#ifndef ColormapChangeMask
+#define ColormapChangeMask	(1L<<23)
+#endif
+#ifndef ColormapNotify
+#define ColormapNotify	32
+#endif
+#ifndef ConfigureRequest
+#define ConfigureRequest	23
+#endif
+#ifndef CreateNotify
+#define CreateNotify	16
+#endif
+#ifndef FocusChangeMask
+#define FocusChangeMask	(1L<<21)
+#endif
+#ifndef FocusIn
+#define FocusIn	9
+#endif
+#ifndef FocusOut
+#define FocusOut	10
+#endif
+#ifndef GraphicsExpose
+#define GraphicsExpose	13
+#endif
+#ifndef GravityNotify
+#define GravityNotify	24
+#endif
+#ifndef KeymapNotify
+#define KeymapNotify	11
+#endif
+#ifndef KeymapStateMask
+#define KeymapStateMask	(1L<<14)
+#endif
+#ifndef MapRequest
+#define MapRequest	20
+#endif
+#ifndef NoExpose
+#define NoExpose	14
+#endif
+#ifndef PointerMotionHintMask
+#define PointerMotionHintMask	(1L<<7)
+#endif
+#ifndef ReparentNotify
+#define ReparentNotify	21
+#endif
+#ifndef ResizeRedirectMask
+#define ResizeRedirectMask	(1L<<18)
+#endif
+#ifndef ResizeRequest
+#define ResizeRequest	25
+#endif
+#ifndef SubstructureRedirectMask
+#define SubstructureRedirectMask	(1L<<20)
+#endif
+#ifndef VisibilityChangeMask
+#define VisibilityChangeMask	(1L<<16)
+#endif
+#ifndef VisibilityNotify
+#define VisibilityNotify	15
+#endif
+
+static long
+typemask(int type)
+{
+	enum { SN = StructureNotifyMask|SubstructureNotifyMask };
+
+	switch(type){
+	case KeyPress:		return KeyPressMask;
+	case KeyRelease:	return KeyReleaseMask;
+	case ButtonPress:	return ButtonPressMask;
+	case ButtonRelease:	return ButtonReleaseMask;
+	case MotionNotify:	return PointerMotionMask|PointerMotionHintMask|
+					Button1MotionMask|Button2MotionMask|
+					Button3MotionMask|Button4MotionMask|
+					Button5MotionMask|ButtonMotionMask;
+	case EnterNotify:	return EnterWindowMask;
+	case LeaveNotify:	return LeaveWindowMask;
+	case FocusIn:
+	case FocusOut:		return FocusChangeMask;
+	case KeymapNotify:	return KeymapStateMask;
+	case Expose:
+	case GraphicsExpose:
+	case NoExpose:		return ExposureMask;
+	case VisibilityNotify:	return VisibilityChangeMask;
+	case CreateNotify:	return SubstructureNotifyMask;
+	case DestroyNotify:
+	case UnmapNotify:
+	case MapNotify:
+	case ReparentNotify:
+	case ConfigureNotify:
+	case GravityNotify:
+	case CirculateNotify:	return SN;
+	case MapRequest:
+	case ConfigureRequest:
+	case CirculateRequest:	return SubstructureRedirectMask;
+	case ResizeRequest:	return ResizeRedirectMask;
+	case PropertyNotify:	return PropertyChangeMask;
+	case ColormapNotify:	return ColormapChangeMask;
+	}
+	return 0;
+}
+
+/* the first queued event the mask selects, for w unless any; never blocks */
+static int
+findmasked(Window w, int any, long mask)
+{
+	int i;
+	XEvent *q;
+
+	for(i = 0; i < qlen; i++){
+		q = &queue[(qhead + i) % QLEN];
+		if((typemask(q->type) & mask) && (any || q->xany.window == w))
+			return i;
+	}
+	return -1;
+}
+
+static void
+waitmasked(Window w, int any, long mask, XEvent *e)
+{
+	int i;
+
+	for(;;){
+		flushexpose();
+		if((i = findmasked(w, any, mask)) >= 0){
+			dequeue(i, e);
+			return;
+		}
+		pump();
+	}
+}
+
+static Bool
+checkmasked(Window w, int any, long mask, XEvent *e)
+{
+	int i;
+
+	XEventsQueued(xs_xdisplay(), QueuedAfterReading);
+	if((i = findmasked(w, any, mask)) < 0)
+		return False;
+	dequeue(i, e);
+	return True;
+}
+
+int
+XMaskEvent(Display *dpy, long mask, XEvent *e)
+{
+	USED(dpy);
+	waitmasked(None, 1, mask, e);
+	return 0;
+}
+
+int
+XWindowEvent(Display *dpy, Window w, long mask, XEvent *e)
+{
+	USED(dpy);
+	waitmasked(w, 0, mask, e);
+	return 0;
+}
+
+Bool
+XCheckMaskEvent(Display *dpy, long mask, XEvent *e)
+{
+	USED(dpy);
+	return checkmasked(None, 1, mask, e);
+}
+
+Bool
+XCheckWindowEvent(Display *dpy, Window w, long mask, XEvent *e)
+{
+	USED(dpy);
+	return checkmasked(w, 0, mask, e);
+}
+
+/* nothing is ever grabbed or frozen, so there is nothing to release */
+int
+XAllowEvents(Display *dpy, int mode, Time t)
+{
+	USED(dpy);
+	USED(mode);
+	USED(t);
+	return 1;
+}
+
 /* there is no input method, so nothing is ever filtered */
 Bool
 XFilterEvent(XEvent *e, Window w)
@@ -641,10 +896,11 @@ XQueryPointer(Display *dpy, Window w, Window *root, Window *child,
 	wn = xs_win_find(w);
 	if(root != nil)
 		*root = XSHIM_ROOT;
+	xs_win_rel(xs_win_root(), p.x, p.y, &rx, &ry);
 	if(root_x != nil)
-		*root_x = p.x;
+		*root_x = rx;
 	if(root_y != nil)
-		*root_y = p.y;
+		*root_y = ry;
 	target = xs_win_at(p.x, p.y);
 	if(child != nil){
 		*child = None;

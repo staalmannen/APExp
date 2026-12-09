@@ -942,3 +942,245 @@ out:
 	free(w);
 	return r;
 }
+
+/*
+ * Motif's set: the screen accessors behind the macros, the colormap calls a
+ * TrueColor screen answers trivially, text extents from the font's own
+ * ascent and descent, and the output-method calls answered as "no output
+ * method", which Motif's Text takes as no vertical text.
+ */
+Screen*
+XScreenOfDisplay(Display *dpy, int scr)
+{
+	return ScreenOfDisplay(dpy, scr);
+}
+
+int
+XScreenCount(Display *dpy)
+{
+	return ScreenCount(dpy);
+}
+
+int
+XWidthOfScreen(Screen *s)
+{
+	return WidthOfScreen(s);
+}
+
+int
+XHeightOfScreen(Screen *s)
+{
+	return HeightOfScreen(s);
+}
+
+/* the last request issued, which is the last one "processed": nothing waits */
+unsigned long
+XLastKnownRequestProcessed(Display *dpy)
+{
+	return ((struct _XDisplay*)dpy)->request;
+}
+
+/* libdraw cursors are 16x16 and nothing else */
+Status
+XQueryBestCursor(Display *dpy, Drawable d, unsigned int w, unsigned int h,
+	unsigned int *rw, unsigned int *rh)
+{
+	UNUSED(dpy);
+	UNUSED(d);
+	UNUSED(w);
+	UNUSED(h);
+	*rw = 16;
+	*rh = 16;
+	return 1;
+}
+
+int
+XStoreColor(Display *dpy, Colormap cmap, XColor *def)
+{
+	return XStoreColors(dpy, cmap, def, 1);
+}
+
+/* one colormap, always installed */
+int
+XInstallColormap(Display *dpy, Colormap cmap)
+{
+	UNUSED(dpy);
+	UNUSED(cmap);
+	return 1;
+}
+
+Colormap*
+XListInstalledColormaps(Display *dpy, Window w, int *n)
+{
+	Colormap *c;
+
+	UNUSED(w);
+	*n = 0;
+	c = malloc(sizeof *c);
+	if(c == NULL)
+		return NULL;
+	c[0] = DefaultColormap(dpy, DefaultScreen(dpy));
+	*n = 1;
+	return c;
+}
+
+/* WM_COLORMAP_WINDOWS, a list of windows, kept as a property like X keeps it */
+Status
+XSetWMColormapWindows(Display *dpy, Window w, Window *wins, int count)
+{
+	Atom prop;
+
+	prop = XInternAtom(dpy, "WM_COLORMAP_WINDOWS", False);
+	if(prop == None)
+		return 0;
+	XChangeProperty(dpy, w, prop, XA_WINDOW, 32, PropModeReplace,
+		(unsigned char*)wins, count);
+	return 1;
+}
+
+Status
+XGetWMColormapWindows(Display *dpy, Window w, Window **wins, int *count)
+{
+	Atom prop, type;
+	int format;
+	unsigned long n, after;
+	unsigned char *data;
+
+	*wins = NULL;
+	*count = 0;
+	prop = XInternAtom(dpy, "WM_COLORMAP_WINDOWS", True);
+	if(prop == None)
+		return 0;
+	data = NULL;
+	if(XGetWindowProperty(dpy, w, prop, 0, 1000000, False, XA_WINDOW, &type,
+	    &format, &n, &after, &data) != Success || type != XA_WINDOW
+	    || format != 32){
+		if(data != NULL)
+			XFree(data);
+		return 0;
+	}
+	*wins = (Window*)data;
+	*count = (int)n;
+	return 1;
+}
+
+static void
+textext(XFontStruct *fs, int width, int *dir, int *asc, int *desc,
+	XCharStruct *all)
+{
+	*dir = FontLeftToRight;
+	*asc = fs != NULL ? fs->ascent : 0;
+	*desc = fs != NULL ? fs->descent : 0;
+	all->lbearing = 0;
+	all->rbearing = width;
+	all->width = width;
+	all->ascent = *asc;
+	all->descent = *desc;
+	all->attributes = 0;
+}
+
+int
+XTextExtents(XFontStruct *fs, _Xconst char *s, int n, int *dir, int *asc,
+	int *desc, XCharStruct *all)
+{
+	textext(fs, XTextWidth(fs, (char*)s, n), dir, asc, desc, all);
+	return 1;
+}
+
+int
+XTextExtents16(XFontStruct *fs, _Xconst XChar2b *s, int n, int *dir,
+	int *asc, int *desc, XCharStruct *all)
+{
+	textext(fs, XTextWidth16(fs, (XChar2b*)s, n), dir, asc, desc, all);
+	return 1;
+}
+
+/* there is no input method, so nothing is ever left uncommitted */
+char*
+XmbResetIC(XIC ic)
+{
+	UNUSED(ic);
+	return NULL;
+}
+
+/* no output method: Motif then never asks for vertical text */
+XOM
+XOMOfOC(XOC oc)
+{
+	UNUSED(oc);
+	return NULL;
+}
+
+char*
+XGetOMValues(XOM om, ...)
+{
+	va_list a;
+	char *name;
+
+	UNUSED(om);
+	va_start(a, om);
+	name = va_arg(a, char*);
+	va_end(a);
+	return name != NULL ? name : "";
+}
+
+/* orientation is the one value asked for, and it is always left to right */
+char*
+XGetOCValues(XOC oc, ...)
+{
+	va_list a;
+	char *name;
+	XOrientation *o;
+
+	UNUSED(oc);
+	va_start(a, oc);
+	while((name = va_arg(a, char*)) != NULL){
+		if(strcmp(name, XNOrientation) != 0){
+			va_end(a);
+			return name;
+		}
+		o = va_arg(a, XOrientation*);
+		*o = XOMOrientation_LTR_TTB;
+	}
+	va_end(a);
+	return NULL;
+}
+
+/* only the orientation it already has can be set */
+char*
+XSetOCValues(XOC oc, ...)
+{
+	va_list a;
+	char *name;
+	int o;
+
+	UNUSED(oc);
+	va_start(a, oc);
+	while((name = va_arg(a, char*)) != NULL){
+		if(strcmp(name, XNOrientation) != 0){
+			va_end(a);
+			return name;
+		}
+		o = va_arg(a, int);
+		if(o != XOMOrientation_LTR_TTB){
+			va_end(a);
+			return name;
+		}
+	}
+	va_end(a);
+	return NULL;
+}
+
+/* regions are kept as bounding boxes (xs_region.c), so equal boxes are equal */
+Bool
+XEqualRegion(Region a, Region b)
+{
+	XRectangle ra, rb;
+
+	if(XEmptyRegion(a) || XEmptyRegion(b))
+		return XEmptyRegion(a) && XEmptyRegion(b);
+	XClipBox(a, &ra);
+	XClipBox(b, &rb);
+	return ra.x == rb.x && ra.y == rb.y && ra.width == rb.width
+		&& ra.height == rb.height;
+}

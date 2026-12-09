@@ -154,6 +154,40 @@ xs_key_fromrune(Rune r, unsigned int *keycode, unsigned int *state)
 	*keycode = kc;
 }
 
+/* the first keycode carrying the keysym in either column, or 0 */
+KeyCode
+XKeysymToKeycode(Display *dpy, KeySym ks)
+{
+	int kc, j;
+
+	USED(dpy);
+	setup();
+	if(ks == NoSymbol)
+		return 0;
+	for(kc = MINKEY; kc <= MAXKEY; kc++)
+		for(j = 0; j < PER; j++)
+			if(map[kc][j] == ks)
+				return kc;
+	return 0;
+}
+
+/* the keysym in column index of a keycode, or NoSymbol: the inverse of the above */
+KeySym
+XKeycodeToKeysym(Display *dpy, unsigned int kc, int index)
+{
+	USED(dpy);
+	setup();
+	if(kc < MINKEY || kc > MAXKEY || index < 0 || index >= PER)
+		return NoSymbol;
+	return map[kc][index];
+}
+
+KeySym
+XLookupKeysym(XKeyEvent *e, int index)
+{
+	return XKeycodeToKeysym(e->display, e->keycode, index);
+}
+
 int
 XDisplayKeycodes(Display *dpy, int *min, int *max)
 {

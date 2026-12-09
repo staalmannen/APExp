@@ -2827,6 +2827,9 @@ silent:
   the pid are what worked.
 - **itcl** — done. 10 failures, all upstream or Tcl 9's, two settled at
   source, none ours.
+- **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
+  xmdemo) and neither has run on 9front; out of the default build.
+  `docs/notes/xshim.md` has the build order and what each found in xshim.
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE

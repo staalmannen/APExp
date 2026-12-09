@@ -700,6 +700,65 @@ main(void)
 		xs_snarffile = "/dev/snarf";
 	}
 
+	/*
+	 * M: what Motif found.  Each case fails against the xshim before it:
+	 * M1/M2 closed the display on the first XCloseDisplay (Motif's DragBS.c
+	 * opens and closes a second connection), M3 reported x_root in SCREEN
+	 * coordinates, M4-M6 had no masked-event calls, M7 no XKeysymToKeycode,
+	 * and M8 stamped every event with time 0, which Motif's
+	 * _XmIsEventUnique reads as a duplicate of the last.
+	 */
+	{
+		Display *third;
+		Window mw, rw, cw;
+		int rx, ry, wx, wy;
+		unsigned int mask;
+		XEvent e, got;
+		Time t1, t2;
+		KeyCode kc;
+
+		third = XOpenDisplay(NULL);
+		check(third == dpy && XCloseDisplay(third), "M1: a third XOpenDisplay is the same display, and closes");
+		mw = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 10, 20, 30, 30, 0, 0, 0);
+		memset(&e, 0, sizeof e);
+		e.xclient.type = ClientMessage;
+		e.xclient.format = 32;
+		XSendEvent(dpy, mw, False, 0, &e);
+		memset(&got, 0, sizeof got);
+		check(XCheckTypedWindowEvent(dpy, mw, ClientMessage, &got) && got.xany.display == dpy,
+			"M2: after closing one of several opens, events still carry the display");
+
+		XQueryPointer(dpy, mw, &rw, &cw, &rx, &ry, &wx, &wy, &mask);
+		check(rx - wx == 10 && ry - wy == 20,
+			"M3: XQueryPointer's root coordinates are relative to the root window, not the screen");
+
+		memset(&e, 0, sizeof e);
+		e.xkey.type = KeyPress;
+		e.xkey.display = dpy;
+		e.xkey.window = mw;
+		XPutBackEvent(dpy, &e);
+		check(!XCheckMaskEvent(dpy, ButtonPressMask, &got), "M4: XCheckMaskEvent passes over an event of another mask");
+		check(XCheckWindowEvent(dpy, mw, KeyPressMask, &got) && got.type == KeyPress && got.xkey.window == mw,
+			"M5: XCheckWindowEvent takes the KeyPress for its window and mask");
+		e.xclient.type = ClientMessage;
+		e.xclient.window = mw;
+		XPutBackEvent(dpy, &e);
+		check(!XCheckMaskEvent(dpy, ~0L, &got) && XCheckTypedEvent(dpy, ClientMessage, &got),
+			"M6: a ClientMessage has no mask, so no mask selects it, and it stays queued");
+
+		kc = XKeysymToKeycode(dpy, XK_a);
+		check(kc != 0 && XKeycodeToKeysym(dpy, kc, 0) == XK_a && XKeysymToKeycode(dpy, 0x12345678) == 0,
+			"M7: XKeysymToKeycode finds a keysym's code, and answers 0 for one it has not got");
+
+		XSelectInput(dpy, mw, PropertyChangeMask);
+		XChangeProperty(dpy, mw, XA_WM_NAME, XA_STRING, 8, PropModeReplace, (unsigned char*)"a", 1);
+		t1 = XCheckTypedWindowEvent(dpy, mw, PropertyNotify, &got) ? got.xproperty.time : 0;
+		XChangeProperty(dpy, mw, XA_WM_NAME, XA_STRING, 8, PropModeReplace, (unsigned char*)"b", 1);
+		t2 = XCheckTypedWindowEvent(dpy, mw, PropertyNotify, &got) ? got.xproperty.time : 0;
+		check(t1 != 0 && t2 >= t1, "M8: events carry a real, non-decreasing server time");
+		XDestroyWindow(dpy, mw);
+	}
+
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");
 
 	/* nothing has been typed or moved yet, so nothing should be queued;
