@@ -1829,3 +1829,74 @@ finding is fixed, so the tree cannot show it. `--control` re-reads the
 header, **refuses to run if `lstat` is not currently const** -- since
 then it could not distinguish anything -- and compares the pre-fix
 spelling against the oracle. It fires.
+
+## `lzmacrc-xcheck.{c,sh}` — the one whose control printed the VM's own bytes
+
+**From** the xz half of the archivers item: every correctly made `.xz`
+file answered `Compressed data is corrupt` while APExp's own
+round-tripped. The field had already been named by
+`archive-roundtrip` section 5c — a FIXED 78-byte input compressed on
+the VM, the bytes dumped, and the stream-header CRC32 came back
+`00 00 ff ff` where it must be `e6 d6 b4 46` — so what this instrument
+had to settle was the MECHANISM, and it did it on the build host in
+one command.
+
+**Why the host is sound here with no reservation.** A CRC is a pure
+function of its input. No ABI, no `long` width, no struct layout, no
+`sizeof` enters the answer, so the usual *sound for compile-time
+questions, void at run time* bargain (`hostkencc`, `edgbaked-xcheck`)
+does not apply: a wrong answer on the host is a wrong answer on the
+VM. This is the shape the main notes mean by "reach for a cross-check
+whenever the thing being tested is a pure function of its input", and
+it is the clearest case in the tree.
+
+**The subject is the real source, with nothing extracted.** The script
+compiles `liblzma/check/crc32_small.c`, `crc64_small.c`,
+`crc32_fast.c` and `crc64_fast.c` with gcc, and **derives
+`INCLUDES`/`DEFS` from `sys/src/ape/lib/lzma/mkfile` with sed**, with
+a gate if a variable comes back unexpanded — `php-mirror.sh`'s rule,
+since a harness carrying its own copy of a flag set measures the copy.
+
+	small (config as it was):  crc32=ffffffff  crc64=ffffffffffffffff
+	fast:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+	want:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+
+**There IS an oracle and it is not a second liblzma.** `"123456789"`
+is the published check vector for both algorithms, and the xz
+stream-header constant is a third datum nobody here chose. Python's
+`zlib.crc32` agrees with the first and third independently — which is
+how section 5's longer cases were sized, and ***two of the three
+values I wrote down by hand were wrong and the oracle refuted both
+before the file shipped***: the 64- and 63-byte `0x01` cases. *That is
+the "check a new test against gcc first" rule, one layer down: check
+the expected VALUES against something that already knows them.*
+
+**It gates on WHICH ARM the mkfile selects**, which is a different
+question from the arithmetic. Upstream's `check/Makefile.inc` is an
+either/or on `COND_SMALL`; this tree listed both, so `lzma_crc32` had
+**two definitions in one archive** and the first member won the link.
+Both listed is a FAIL in its own right, with no compiling at all.
+
+**Its control replays the pre-fix build** — `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR`
+forced back on over the `_small` sources, whose
+`__attribute__((__constructor__))` is commented out in this tree — and
+it reads the DIAGNOSTIC rather than the status, demanding sections 1a,
+3a and 3b by name (`cxxlib-host.sh --instantiate`'s lesson: a control
+that fires for the wrong reason is worse than one that does not fire).
+***It prints `(got 0xffff0000; the bytes an xz file would carry are
+00 00 ff ff)`*** — the VM's own four bytes, reproduced on the host.
+**An absence of failures says only that something changed; a control
+that reproduces the observed bytes identifies the bug.**
+
+**Section 3 adds no coverage and that is deliberate.** Section 2
+already fails for a zero table; section 3 names the SHAPE — a zero
+table makes the answer `~(~0 >> 8n)`, a function of the LENGTH alone,
+`0xFFFF0000` at two bytes and `0xFFFFFFFF` at four or more — so a
+future regression reports *the table was never initialised* instead of
+*CRC32 is wrong*. **Attribution, not detection.**
+
+**The recorded control value is 11 failures, every assertion in the
+file.** The prediction written down first was 7, on the reasoning that
+section 4b's two-piece CRC64 identity would hold trivially for a
+constant answer. It does not — the seed is folded in — and the number
+here is the measured one.

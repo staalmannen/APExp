@@ -3597,3 +3597,134 @@ unset `BIN` and `eccp`'s `$O`. `tail -c 16` went the same way — Plan 9
 spells it `-16c` and the union may resolve `tail` to GNU's — so the
 tail dump is `xd -1x $f | tail -2`.
 
+
+### And xz's half was a CRC32 computed from an all-zero table
+
+**The lz4 half is closed above. This is the xz half, and the finding
+is not in xz at all: it is in a hand-answered `config.h` claiming a
+capability kencc has not got.**
+
+`sys/src/external/xz/src/liblzma/check/crc32_small.c` fills
+`lzma_crc32_table` in `crc32_init()`, and upstream gets that function
+run one of two ways:
+
+	//#ifdef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR
+	//__attribute__((__constructor__))
+	//#endif
+	static void crc32_init(void) { ... }
+
+	#ifndef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR
+	extern void lzma_crc32_init(void) { mythread_once(crc32_init); }
+	#endif
+
+**Both lines are commented out in this tree** — kencc swallows
+`__attribute__` whole, so the constructor could never have run — and
+`config.h:161` nonetheless said
+
+	#define HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR 1
+
+which compiles out the fallback call as well. *So the table was filled
+by a function nothing called, and stayed all zeros for the life of the
+process.* The person who commented out the attribute did not flip the
+answer, and nothing in the tree reads both files at once.
+
+**This is the hand-answered-capability family for the fifth time**
+(after clisp's `mprotect`, `vfork` and `VALID_FILENAME_CHAR`, and
+php's `HAVE_STATVFS`), and the sharpest instance yet: the two halves
+of one question are in two files, and each is locally consistent.
+
+#### The symptom was a CRC that depended only on the LENGTH
+
+liblzma's small loop is
+
+	crc = ~0; for each byte: crc = table[(crc^b)&0xFF] ^ (crc>>8);
+	return ~crc;
+
+With a zero table the indexed term is 0 whatever the data, so the
+whole thing is `~(~0 >> 8n)`: **0xFFFF0000 for two bytes, 0xFFFFFFFF
+for four or more**, for every input. That is a signature rather than
+noise, and it is what `archive-roundtrip` section 5c read out of a
+file APExp's own `xz` had just written:
+
+	GNU:   fd 37 7a 58 5a 00 | 00 04 | e6 d6 b4 46 | ...
+	APExp: fd 37 7a 58 5a 00 | 00 04 | 00 00 ff ff | ...
+	                                   ^^^^^^^^^^^ stream-header CRC32
+
+The magic and the stream flags are right, **the LZMA2 payload is
+byte-identical to GNU's for the same input**, and the field between
+them is a CONSTANT for every CRC64-check xz file in the world — CRC32
+of the two flag bytes, `0x46B4D6E6`. Runs of `ff ff ff ff` stand where
+the block-header, index and footer CRC32s belong.
+
+***Writer and reader shared the misunderstanding***, which is why this
+survived every measurement the campaign had made: APExp's `xz` wrote
+files APExp's `unxz` read back byte-identically (sections 1-5 all
+PASS), and `xz -lvv` on those same files listed them (section 5b
+PASS). **Every correctly made xz file in existence was rejected, and
+with `LZMA_DATA_ERROR` rather than a format error** — the magic
+matched and the CRC did not, so `stream_flags_decoder.c` says
+`Compressed data is corrupt`, which is exactly the message
+`sample.txt.xz` produced after its four container CRCs had been
+verified by hand.
+
+**CRC64 shares the fault** (`crc64_small.c` is the same two commented
+lines over the same `#ifndef`), so the block check was equally wrong
+and equally self-consistent.
+
+#### Measured on the build host, with no VM round
+
+`sys/lib/tests/lzmacrc-xcheck.{c,sh}` compiles the REAL `crc32_small.c`,
+`crc64_small.c`, `crc32_fast.c` and `crc64_fast.c` with gcc — nothing
+extracted, nothing transcribed, flags DERIVED from
+`sys/src/ape/lib/lzma/mkfile` with sed — and asks for the published
+check values. **A CRC is a pure function of its input**, so the host is
+sound here without reservation: no ABI, no `long` width, nothing kencc
+and gcc disagree about enters the answer.
+
+	small (config as it was):  crc32=ffffffff  crc64=ffffffffffffffff
+	fast:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+	want:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+
+**Its control is the pre-fix build replayed** — the macro forced back
+on over the `_small` sources — and it fires with 11 failures, *every
+assertion in the file*, printing `(got 0xffff0000; the bytes an xz
+file would carry are 00 00 ff ff)`. **The control reproduces the VM's
+own four bytes**, which is what makes this a positive identification
+rather than an absence. (The prediction written down first was 7
+failures, on the reasoning that section 4b's two-piece CRC64 identity
+would hold trivially for a constant answer. It does not — the seed is
+folded in — so the recorded number is the measured one.)
+
+#### Two fixes, and the root one is sufficient
+
+**`config.h` now answers `/* #undef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR */`.**
+That alone is enough: with the macro gone the `#ifndef` arms come back
+and the `_small` arm answers correctly too, measured. It also corrects
+the only other reader of that macro,
+`liblzma/lz/lz_encoder.c:548`.
+
+**And `sys/src/ape/lib/lzma/mkfile` no longer lists `crc32_small.$O`
+or `crc64_small.$O`.** Upstream's `check/Makefile.inc` makes this an
+EITHER/OR on `COND_SMALL` and this tree's `config.h` undefs
+`HAVE_SMALL`, so the `_fast` pair is upstream's own selection — and it
+carries the PRECOMPUTED tables in `crc32_table_le.h` /
+`crc64_table_le.h`, needing no run-time init at all. *Listing both put
+two definitions of `lzma_crc32` in one archive and the first member
+won the link*, which is not a thing to leave standing once named.
+`lzmacrc-xcheck.sh` gates on that: both listed is a FAIL in its own
+right.
+
+#### What a rebuild has to do, and `mk install` is not it
+
+**Dropping a name from `OFILES` does not remove the object already in
+`liblzma.a`.** `mksyslib`'s `ar vu` replaces members by NAME and its
+`clean` never touches the archive, so a tree built before this change
+keeps `crc32_small.$O` and it keeps winning — the same rule this tree
+already wrote down for `mcontext.$O` surviving a rename. `mk nuke` in
+`sys/src/ape/lib/lzma`, or `ar d $LIB crc32_small.$O crc64_small.$O`,
+is what makes the change reach anything.
+
+**And then `xz` must be RELINKED**: `mk install` rebuilds `libap.a`
+and `liblzma.a` without relinking binaries already built against
+them, which is how `fsync` sat fixed and unused for a round in this
+very package.

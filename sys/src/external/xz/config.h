@@ -158,7 +158,22 @@
 
 /* Define to 1 if __attribute__((__constructor__)) is supported for functions.
    */
-#define HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR 1
+/*
+ * ANSWERED NO, and it had been yes.  kencc SWALLOWS __attribute__
+ * whole -- no diagnostic, no effect -- which is why the two
+ * `__attribute__((__constructor__))' lines in
+ * `src/liblzma/check/crc32_small.c' and `crc64_small.c' are commented
+ * out in this tree.  Claiming the capability here while the attribute
+ * is gone from the source compiles out the fallback init call as well
+ * (`#ifndef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR' guards it), so NOTHING
+ * filled `lzma_crc32_table' and every CRC32 was computed from an
+ * all-zero table: 0xFFFF0000 for a 2-byte buffer, 0xFFFFFFFF for
+ * anything longer.  Writer and reader shared the misunderstanding, so
+ * this tree's own .xz files round-tripped and every correctly made one
+ * was rejected with `Compressed data is corrupt'.  See
+ * `sys/lib/tests/lzmacrc-xcheck.sh'.
+ */
+/* #undef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR */
 
 /* Define to 1 if you have the 'futimens' function. */
 /* #undef HAVE_FUTIMENS */
