@@ -3728,3 +3728,48 @@ is what makes the change reach anything.
 and `liblzma.a` without relinking binaries already built against
 them, which is how `fsync` sat fixed and unused for a round in this
 very package.
+
+#### Confirmed on the VM, and the instrument that named it confirmed it
+
+After `mk nuke` in `lib/lzma`, `mk install` and a relink of `xz`,
+`archive-roundtrip` section 5c prints:
+
+	fd 37 7a 58 5a 00 | 00 04 | e6 d6 b4 46 | 04 c0 53 4e ...
+
+**`e6 d6 b4 46` where it printed `00 00 ff ff`.** Section 7 answers
+`sample xz: decodes` beside `sample lz4: decodes`, and the run ends
+`COMPLETE, 0 failure(s)`. *The archivers item is closed in both
+halves.*
+
+**A fixed 78-byte input is what made one instrument do both jobs.**
+Section 5c was written to name the field, on the reasoning that if the
+sha1 matched GNU's the writer was cleared outright and if it differed
+the hex would say where. It differed, the hex named the field, the
+host arithmetic named the mechanism — and the same section then
+measured the fix, because the input it compresses cannot drift.
+
+#### The 8 bytes that are left, and why they are not the CRC's
+
+APExp's tiny stream is **144 bytes against GNU's 136**, and the sha1
+is `0d051194af6b283940c530c12657ee66e3490ed3` where GNU's is
+`d9be97b4fd66b8ea7c482ee047b7781c1ff70348`.
+
+***It was 144 before the fix as well***, so the size difference is
+pre-existing and has nothing to do with the table. The LZMA2 payload
+row is byte-identical to GNU's, and all 8 bytes are in the BLOCK
+HEADER:
+
+	APExp  size byte 04 -> 20 bytes, flags 0xc0
+	GNU    size byte 02 -> 12 bytes, flags 0x00
+
+`0xc0` sets both optional size fields, and the two varints that follow
+are `53` (83) and `4e` (**78 — exactly the fixed input**). GNU omits
+them. 20 - 12 = 8 accounts for the difference to the byte.
+
+**Both forms are legal xz**, and this tree's own `xz -lvv` and `unxz`
+accept APExp's. ***Recorded and deliberately not chased***: calling it
+a fault needs GNU `xz` refusing an APExp stream, and **nothing on the
+VM can ask that question** — a check run by the tool under test is the
+shape this whole item was about. *The direction that IS measured is
+foreign → APExp, and it works now*, which is the one the open bug was
+filed on.

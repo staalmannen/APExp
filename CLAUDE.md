@@ -2852,8 +2852,27 @@ silent:
   objects. **`mk nuke` in `lib/lzma` is required, not `install`**: a
   name dropped from `OFILES` leaves its member in `liblzma.a` and it
   keeps winning the link, the `mcontext.$O` rule again — and `xz` must
-  then be RELINKED. `unarj` lists a 1MB archive correctly; unace,
-  zstd and clzip untried.
+  then be RELINKED.
+  ***AND IT IS CONFIRMED ON THE VM: `e6 d6 b4 46`, AND BOTH SAMPLES
+  DECODE.*** After the rebuild section 5c's tiny stream carries the
+  right stream-header CRC32 where it carried `00 00 ff ff`, and
+  section 7 answers `sample xz: decodes` beside `sample lz4: decodes`
+  — **the archivers item is CLOSED**, `COMPLETE, 0 failure(s)`.
+  *The instrument that named the field is the one that confirmed the
+  fix*, which is what a fixed input bought.
+  **One difference remains and it is NOT the CRC's**: 144 bytes
+  against GNU's 136, and the stream was 144 BEFORE the fix too, so it
+  is pre-existing and independent. The LZMA2 payload is byte-identical
+  to GNU's and all 8 bytes are in the BLOCK HEADER — APExp's size byte
+  is `04` (20 bytes) with flags `0xc0`, so the optional compressed and
+  uncompressed size fields are PRESENT (`53` = 83, `4e` = 78, and 78
+  is exactly the fixed input), where GNU writes `02`/`0x00` and omits
+  them. **Legal xz either way**, and this tree's own `xz -lvv` and
+  `unxz` both accept it. *Recorded and not chased*: what it would take
+  to call it a fault is GNU xz refusing an APExp stream, and nothing
+  on the VM can ask that — **the direction that IS measured is
+  foreign → APExp, and it now works.** `unarj` lists a 1MB archive
+  correctly; unace, zstd and clzip untried.
   **`pcc -9` is NOT available as an A/B**: one package rebuilt under
   the old layout rule against a `-J` libap is the silent ABI split, so
   it cannot separate "`-J` broke it" from "it never worked".
