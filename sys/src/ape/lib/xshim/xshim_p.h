@@ -38,6 +38,28 @@ extern Image	*xs_pixmap_image(Drawable d);
 extern void	xs_clipbegin(Image *dst, Rectangle c);
 extern void	xs_clipend(Image *dst);
 
+/*
+ * What a drawing on a window may touch, as rectangles (draw.c): the window's
+ * visible rectangle less its mapped children (unless the GC says
+ * IncludeInferiors), less every mapped sibling stacked above it or above an
+ * ancestor, and inside the GC's clip region.  xs_clipnext sets the image's
+ * clip to each in turn and restores it after the last:
+ *	xs_clipset(&cl, dst, d, gc, org, clip);
+ *	while(xs_clipnext(&cl))
+ *		draw(...);
+ */
+enum { XS_NCLIP = 64 };
+typedef struct xs_cliplist xs_cliplist;
+struct xs_cliplist {
+	Image		*dst;
+	int		n, i;
+	Rectangle	r[XS_NCLIP];
+};
+extern void	xs_clipset(xs_cliplist *cl, Image *dst, Drawable d, GC gc, Point org,
+			Rectangle clip);
+extern void	xs_clipwin(xs_cliplist *cl, xs_win *w, Rectangle clip, int inferiors);
+extern int	xs_clipnext(xs_cliplist *cl);
+
 /* clear w to its background pixel (draw.c) */
 extern void	xs_clearwin(xs_win *w);
 extern void	xs_cleararea(xs_win *w, int x, int y, unsigned int width,

@@ -43,6 +43,7 @@ abspoints(XPoint *pts, int n, int mode, Point org)
 int
 XDrawPoints(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int mode)
 {
+	xs_cliplist cl;
 	Point org, torg, *p;
 	Image *dst, *c;
 	Rectangle clip;
@@ -59,11 +60,12 @@ XDrawPoints(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int mode)
 		xs_gcdone(c, how);
 		return 0;
 	}
-	xs_clipbegin(dst, clip);
-	for(i = 0; i < n; i++)
-		draw(dst, Rect(p[i].x, p[i].y, p[i].x + 1, p[i].y + 1), c, nil,
-			xs_gcsp(c, p[i], torg));
-	xs_clipend(dst);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl)){
+		for(i = 0; i < n; i++)
+			draw(dst, Rect(p[i].x, p[i].y, p[i].x + 1, p[i].y + 1), c, nil,
+				xs_gcsp(c, p[i], torg));
+	}
 	free(p);
 	xs_gcdone(c, how);
 	return 1;
@@ -89,6 +91,7 @@ radius(GC gc)
 int
 XDrawLines(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int mode)
 {
+	xs_cliplist cl;
 	Point org, torg, *p;
 	Image *dst, *c;
 	Rectangle clip;
@@ -105,14 +108,15 @@ XDrawLines(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int mode)
 		xs_gcdone(c, how);
 		return 0;
 	}
-	xs_clipbegin(dst, clip);
-	if(n == 1)
-		draw(dst, Rect(p[0].x, p[0].y, p[0].x + 1, p[0].y + 1), c, nil,
-			xs_gcsp(c, p[0], torg));
-	else
-		poly(dst, p, n, Endsquare, Endsquare, radius(gc), c,
-			xs_gcsp(c, p[0], torg));
-	xs_clipend(dst);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl)){
+		if(n == 1)
+			draw(dst, Rect(p[0].x, p[0].y, p[0].x + 1, p[0].y + 1), c, nil,
+				xs_gcsp(c, p[0], torg));
+		else
+			poly(dst, p, n, Endsquare, Endsquare, radius(gc), c,
+				xs_gcsp(c, p[0], torg));
+	}
 	free(p);
 	xs_gcdone(c, how);
 	return 1;
@@ -134,6 +138,7 @@ int
 XFillPolygon(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int shape,
 	int mode)
 {
+	xs_cliplist cl;
 	Point org, torg, *p;
 	Image *dst, *c;
 	Rectangle clip;
@@ -151,11 +156,12 @@ XFillPolygon(Display *dpy, Drawable d, GC gc, XPoint *pts, int n, int shape,
 		xs_gcdone(c, how);
 		return 0;
 	}
-	xs_clipbegin(dst, clip);
-	/* libdraw's wind: 1 is even-odd, ~0 non-zero winding */
-	fillpoly(dst, p, n, gc->fill_rule == EvenOddRule ? 1 : ~0, c,
-		xs_gcsp(c, p[0], torg));
-	xs_clipend(dst);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl)){
+		/* libdraw's wind: 1 is even-odd, ~0 non-zero winding */
+		fillpoly(dst, p, n, gc->fill_rule == EvenOddRule ? 1 : ~0, c,
+			xs_gcsp(c, p[0], torg));
+	}
 	free(p);
 	xs_gcdone(c, how);
 	return 1;
@@ -221,6 +227,7 @@ XCopyPlane(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 	unsigned int width, unsigned int height, int dx, int dy,
 	unsigned long plane)
 {
+	xs_cliplist cl;
 	Image *si, *di, *m, *fg, *bg;
 	Point so, dorg, mp;
 	Rectangle sclip, dclip, r, sr;
@@ -242,10 +249,11 @@ XCopyPlane(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 	fg = xs_ink(di, gc->foreground);
 	bg = xs_ink(di, gc->background);
 	if(fg != nil && bg != nil){
-		xs_clipbegin(di, dclip);
-		draw(di, r, bg, nil, ZP);
-		draw(di, r, fg, m, mp);
-		xs_clipend(di);
+		xs_clipset(&cl, di, dst, gc, dorg, dclip);
+		while(xs_clipnext(&cl)){
+			draw(di, r, bg, nil, ZP);
+			draw(di, r, fg, m, mp);
+		}
 	}
 	if(fg != nil)
 		freeimage(fg);

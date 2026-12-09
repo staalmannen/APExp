@@ -62,6 +62,8 @@ static char rio_resources[] =
 	 * UTF-8 X installation sets in its app-defaults */
 	"*international:\ttrue\n";
 
+static ScreenFormat formats[2];
+
 void*
 xs_newxdisplay(int width, int height)
 {
@@ -114,6 +116,23 @@ xs_newxdisplay(int width, int height)
 	d->fd = -1;
 	d->max_request_size = 65535;
 	d->xdefaults = rio_resources;
+	/*
+	 * What ImUtil.c builds an XImage from: little-endian, a depth-24 pixel
+	 * in 32 bits (0x00RRGGBB, as libdraw's XRGB32 lays it out), a bitmap
+	 * LSB first in 32-bit units, every scanline padded to 32 bits.
+	 */
+	formats[0].depth = 1;
+	formats[0].bits_per_pixel = 1;
+	formats[0].scanline_pad = 32;
+	formats[1].depth = 24;
+	formats[1].bits_per_pixel = 32;
+	formats[1].scanline_pad = 32;
+	d->pixmap_format = formats;
+	d->nformats = 2;
+	d->byte_order = LSBFirst;
+	d->bitmap_unit = 32;
+	d->bitmap_pad = 32;
+	d->bitmap_bit_order = LSBFirst;
 	return d;
 }
 

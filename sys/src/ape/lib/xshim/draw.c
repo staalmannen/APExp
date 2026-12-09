@@ -6,8 +6,10 @@
 /*
  * Drawing.  A GC holds a TrueColor pixel (0xRRGGBB).  libdraw draws from an
  * image, so each call makes a 1x1 replicated image of the foreground and frees
- * it afterwards.  Each drawing is offset into its window and clipped to the
- * window's visible rectangle.  The GC's own clip mask is not applied yet.
+ * it afterwards.  Each drawing is offset into its window and clipped to what
+ * of the window can be seen: its visible rectangle less its children and the
+ * siblings stacked above it (xs_clipset), and the bounding box of the GC's
+ * clip region.  A clip-mask PIXMAP is not applied yet.
  * The fill style picks the source: see xs_gcsrc.
  *
  * A drawable is a window, drawn on the rio window's image (libdraw's screen),
@@ -53,6 +55,131 @@ void
 xs_clipend(Image *dst)
 {
 	replclipr(dst, 0, dst->r);
+}
+
+extern int	XClipBox(Region, XRectangle*);
+
+#define max(a, b)	((a) > (b) ? (a) : (b))
+#define min(a, b)	((a) < (b) ? (a) : (b))
+
+/*
+ * Take s out of the list: each rectangle it overlaps becomes the up to four
+ * pieces around it.  A list that would overflow keeps the rectangle whole,
+ * drawing too much rather than too little -- this window's own pixels then
+ * land on whatever covers it, which its next exposure repairs.
+ */
+static void
+subtract(xs_cliplist *cl, Rectangle s)
+{
+	Rectangle in[XS_NCLIP], r, p[4];
+	int n, i, j, k;
+
+	if(Dx(s) <= 0 || Dy(s) <= 0)
+		return;
+	n = cl->n;
+	memmove(in, cl->r, n * sizeof in[0]);
+	cl->n = 0;
+	for(i = 0; i < n; i++){
+		r = in[i];
+		if(!rectXrect(r, s)){
+			cl->r[cl->n++] = r;
+			continue;
+		}
+		k = 0;
+		if(s.min.y > r.min.y)	/* above */
+			p[k++] = Rect(r.min.x, r.min.y, r.max.x, s.min.y);
+		if(s.max.y < r.max.y)	/* below */
+			p[k++] = Rect(r.min.x, s.max.y, r.max.x, r.max.y);
+		if(s.min.x > r.min.x)	/* left, in the band */
+			p[k++] = Rect(r.min.x, max(r.min.y, s.min.y), s.min.x,
+				min(r.max.y, s.max.y));
+		if(s.max.x < r.max.x)	/* right, in the band */
+			p[k++] = Rect(s.max.x, max(r.min.y, s.min.y), r.max.x,
+				min(r.max.y, s.max.y));
+		if(cl->n + k + (n - i - 1) > XS_NCLIP){
+			cl->r[cl->n++] = r;	/* no room: keep it whole */
+			continue;
+		}
+		for(j = 0; j < k; j++)
+			cl->r[cl->n++] = p[j];
+	}
+}
+
+static Rectangle
+outerof(xs_win *c)
+{
+	int x0, y0, x1, y1;
+
+	xs_win_outer(c, &x0, &y0, &x1, &y1);
+	return Rect(x0, y0, x1, y1);
+}
+
+/* clip (absolute) less w's children and less what is stacked above w */
+void
+xs_clipwin(xs_cliplist *cl, xs_win *w, Rectangle clip, int inferiors)
+{
+	xs_win *a, *c;
+
+	cl->dst = screen;
+	cl->i = 0;
+	cl->n = 0;
+	if(Dx(clip) <= 0 || Dy(clip) <= 0)
+		return;
+	cl->r[cl->n++] = clip;
+	if(!inferiors)
+		for(c = w->first; c != nil; c = c->next)
+			if(c->mapped)
+				subtract(cl, outerof(c));
+	for(a = w; a->parent != nil; a = a->parent)
+		for(c = a->next; c != nil; c = c->next)
+			if(c->mapped)
+				subtract(cl, outerof(c));
+}
+
+void
+xs_clipset(xs_cliplist *cl, Image *dst, Drawable d, GC gc, Point org, Rectangle clip)
+{
+	xs_win *w;
+	xs_clip *cm;
+	XRectangle b;
+	Rectangle g;
+	int i, n;
+
+	w = dst == screen ? xs_win_find(d) : nil;
+	if(w != nil)
+		xs_clipwin(cl, w, clip, gc != nil && gc->subwindow_mode == IncludeInferiors);
+	else{
+		cl->i = 0;
+		cl->n = 0;
+		if(Dx(clip) > 0 && Dy(clip) > 0)
+			cl->r[cl->n++] = clip;
+	}
+	cl->dst = dst;
+	/* the GC's clip region, which is a bounding box (xs_region.c) */
+	if(gc != nil && gc->clip_mask != None
+	&& (cm = xs_clip_get(gc->clip_mask)) != nil && cm->type == XS_CLIP_REGION
+	&& cm->value.region != nil){
+		XClipBox(cm->value.region, &b);
+		g = Rect(org.x + b.x, org.y + b.y, org.x + b.x + b.width,
+			org.y + b.y + b.height);
+		n = 0;
+		for(i = 0; i < cl->n; i++)
+			if(rectclip(&cl->r[i], g))
+				cl->r[n++] = cl->r[i];
+		cl->n = n;
+	}
+}
+
+int
+xs_clipnext(xs_cliplist *cl)
+{
+	if(cl->i >= cl->n){
+		if(cl->n > 0)
+			replclipr(cl->dst, 0, cl->dst->r);
+		return 0;
+	}
+	replclipr(cl->dst, 0, cl->r[cl->i++]);
+	return 1;
 }
 
 /*
@@ -220,29 +347,31 @@ bgowner(xs_win *w)
 	return w;
 }
 
-/* paint r (absolute, already clipped) of dst with a pixel, or a pixmap tiled
- * from the absolute point org */
+/* paint r (absolute, already clipped to w) with a pixel, or a pixmap tiled
+ * from the absolute point org, leaving w's children and whatever is stacked
+ * above w alone, as the server paints only what of w can be seen */
 static void
-paint(Image *dst, Rectangle r, unsigned long pixel, Pixmap pix, Point org)
+paint(xs_win *w, Rectangle r, unsigned long pixel, Pixmap pix, Point org)
 {
+	xs_cliplist cl;
 	Image *pm, *c;
 
 	if(Dx(r) <= 0 || Dy(r) <= 0)
 		return;
 	if(pix != None && (pm = xs_pixmap_image(pix)) != nil){
 		replclipr(pm, 1, pm->r);
-		xs_clipbegin(dst, r);
-		draw(dst, r, pm, nil, addpt(pm->r.min, subpt(r.min, org)));
-		xs_clipend(dst);
+		xs_clipwin(&cl, w, r, 0);
+		while(xs_clipnext(&cl))
+			draw(screen, r, pm, nil, addpt(pm->r.min, subpt(r.min, org)));
 		replclipr(pm, 0, pm->r);
 		return;
 	}
-	c = xs_ink(dst, pixel);
+	c = xs_ink(screen, pixel);
 	if(c == nil)
 		return;
-	xs_clipbegin(dst, r);
-	draw(dst, r, c, nil, ZP);
-	xs_clipend(dst);
+	xs_clipwin(&cl, w, r, 0);
+	while(xs_clipnext(&cl))
+		draw(screen, r, c, nil, ZP);
 	freeimage(c);
 }
 
@@ -262,7 +391,7 @@ paintbg(xs_win *w, Rectangle r)
 	if(!rectclip(&r, v))
 		return;
 	xs_win_abs(o, &ox, &oy);
-	paint(screen, r, o->bg, o->bgpix, Pt(ox, oy));
+	paint(w, r, o->bg, o->bgpix, Pt(ox, oy));
 }
 
 /* fill part of a window with its background */
@@ -306,7 +435,7 @@ paintborder(xs_win *w, Rectangle r)
 	s[3] = Rect(in.max.x, in.min.y, o.max.x, in.max.y);	/* right */
 	for(i = 0; i < 4; i++)
 		if(rectclip(&s[i], o))
-			paint(screen, s[i], w->bdpixel, w->bdpix, Pt(ax, ay));
+			paint(w, s[i], w->bdpixel, w->bdpix, Pt(ax, ay));
 }
 
 void
@@ -375,6 +504,7 @@ int
 XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	unsigned int width, unsigned int height)
 {
+	xs_cliplist cl;
 	Point org, torg;
 	Image *dst;
 	Rectangle clip, r;
@@ -388,9 +518,10 @@ XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	if(c == nil)
 		return 0;
 	r = Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height);
-	xs_clipbegin(dst, clip);
-	draw(dst, r, c, nil, xs_gcsp(c, r.min, torg));
-	xs_clipend(dst);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl)){
+		draw(dst, r, c, nil, xs_gcsp(c, r.min, torg));
+	}
 	xs_gcdone(c, how);
 	return 1;
 }
@@ -425,6 +556,7 @@ XDrawRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 int
 XDrawLine(Display *dpy, Drawable d, GC gc, int x1, int y1, int x2, int y2)
 {
+	xs_cliplist cl;
 	Point org, torg, p0, p1;
 	Image *dst;
 	Rectangle clip;
@@ -441,9 +573,91 @@ XDrawLine(Display *dpy, Drawable d, GC gc, int x1, int y1, int x2, int y2)
 	radius = gc->line_width > 0 ? gc->line_width - 1 : 0;
 	p0 = Pt(org.x + x1, org.y + y1);
 	p1 = Pt(org.x + x2, org.y + y2);
-	xs_clipbegin(dst, clip);
-	line(dst, p0, p1, 0, 0, radius, c, xs_gcsp(c, p0, torg));
-	xs_clipend(dst);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl)){
+		line(dst, p0, p1, 0, 0, radius, c, xs_gcsp(c, p0, torg));
+	}
 	xs_gcdone(c, how);
 	return 1;
+}
+
+/*
+ * The libdraw half of XGetImage and XPutImage (xs_image.c holds the XImage
+ * half): pixels move as XRGB32, the bytes b,g,r,x of a 0x00RRGGBB pixel, so
+ * a depth-1 drawable reads back as 0x000000 and 0xFFFFFF and takes white for
+ * 1.  The rectangle is relative to the drawable and must lie inside it, as
+ * X's BadMatch asks; 1 on success.
+ */
+int
+xs_readrgb(Drawable d, int x, int y, int w, int h, uchar *buf, int *depth)
+{
+	Image *src, *tmp;
+	Point org;
+	Rectangle clip, r, all;
+	xs_win *win;
+
+	if(w <= 0 || h <= 0 || (src = xs_target(d, &org, &clip)) == nil)
+		return 0;
+	r = Rect(org.x + x, org.y + y, org.x + x + w, org.y + y + h);
+	if(src == screen){
+		if((win = xs_win_find(d)) == nil)
+			return 0;
+		all = Rect(org.x, org.y, org.x + win->w, org.y + win->h);
+		*depth = 24;
+	}else{
+		all = src->r;
+		*depth = src->depth == 1 ? 1 : 24;
+	}
+	if(r.min.x < all.min.x || r.min.y < all.min.y || r.max.x > all.max.x
+	|| r.max.y > all.max.y)
+		return 0;
+	tmp = allocimage(xs_dpy, Rect(0, 0, w, h), XRGB32, 0, DBlack);
+	if(tmp == nil)
+		return 0;
+	draw(tmp, tmp->r, src, nil, r.min);
+	if(unloadimage(tmp, tmp->r, buf, 4*w*h) < 0){
+		freeimage(tmp);
+		return 0;
+	}
+	freeimage(tmp);
+	return 1;
+}
+
+/* draw a w*h XRGB32 buffer at (x,y) on d, clipped as any drawing on d is */
+int
+xs_writergb(Drawable d, GC gc, int x, int y, int w, int h, uchar *buf)
+{
+	xs_cliplist cl;
+	Image *dst, *tmp;
+	Point org;
+	Rectangle clip, r;
+
+	if(w <= 0 || h <= 0)
+		return 1;
+	if((dst = xs_target(d, &org, &clip)) == nil)
+		return 0;
+	tmp = allocimage(xs_dpy, Rect(0, 0, w, h), XRGB32, 0, DBlack);
+	if(tmp == nil)
+		return 0;
+	if(loadimage(tmp, tmp->r, buf, 4*w*h) < 0){
+		freeimage(tmp);
+		return 0;
+	}
+	r = Rect(org.x + x, org.y + y, org.x + x + w, org.y + y + h);
+	xs_clipset(&cl, dst, d, gc, org, clip);
+	while(xs_clipnext(&cl))
+		draw(dst, r, tmp, nil, ZP);
+	freeimage(tmp);
+	return 1;
+}
+
+/* the depth of a drawable: 1 for a bitmap, 24 otherwise, 0 if none */
+int
+xs_drawdepth(Drawable d)
+{
+	Image *pm;
+
+	if((pm = xs_pixmap_image(d)) != nil)
+		return pm->depth == 1 ? 1 : 24;
+	return xs_win_find(d) != nil ? 24 : 0;
 }

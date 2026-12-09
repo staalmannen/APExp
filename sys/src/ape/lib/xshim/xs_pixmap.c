@@ -83,6 +83,7 @@ int
 XCopyArea(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 	unsigned int width, unsigned int height, int dx, int dy)
 {
+	xs_cliplist cl;
 	Image *si, *di;
 	Point so, dorg;
 	Rectangle sclip, dclip;
@@ -93,9 +94,10 @@ XCopyArea(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 	di = xs_target(dst, &dorg, &dclip);
 	if(si == nil || di == nil)
 		return 0;
-	xs_clipbegin(di, dclip);
-	draw(di, Rect(dorg.x + dx, dorg.y + dy, dorg.x + dx + width, dorg.y + dy + height),
-		si, nil, Pt(so.x + sx, so.y + sy));
-	xs_clipend(di);
+	xs_clipset(&cl, di, dst, gc, dorg, dclip);
+	while(xs_clipnext(&cl)){
+		draw(di, Rect(dorg.x + dx, dorg.y + dy, dorg.x + dx + width, dorg.y + dy + height),
+			si, nil, Pt(so.x + sx, so.y + sy));
+	}
 	return 1;
 }

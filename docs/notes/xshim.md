@@ -935,6 +935,58 @@ there. They are in `xs_xdisplay.c` now. **`default_gc` had never been
 set**, so the `DefaultGC` macro answered NULL. `XOpenDisplay` now makes it
 with X's defaults (foreground 0, background 1).
 
+### Clipping by children and siblings, and XGetImage/XPutImage (headless on the host; not yet on 9front)
+
+**Until now, a window drew on its children.** Every drawing was clipped to
+one rectangle: the window inside its ancestors. Now it is clipped to a list
+of rectangles (`xs_cliplist`, at most 64):
+- the window's visible rectangle,
+- less each mapped child's outer rectangle, unless the GC says
+  `IncludeInferiors`,
+- less every mapped sibling stacked above the window or above any of its
+  ancestors,
+- inside the bounding box of the GC's clip region.
+
+That last is the first time the GC's clip mask has been honoured at all. It
+is a bounding box because `xs_region.c` (shared with Tk) represents a region
+as one. A clip-mask *pixmap* is still not applied.
+- **Every draw loops over the list.** That covers rectangles, lines, points,
+  polygons, arcs, text, `XCopyArea`, `XCopyPlane` and the new
+  `XPutImage`. So does the server's own background and border painting.
+  *That painting mattered as much*: `XClearWindow` on a parent used to wipe
+  its children until they next redrew.
+- **A list that would overflow keeps a rectangle whole**, drawing too much
+  rather than too little, as this tree's rule for repairs says.
+
+**`XGetImage`, `XGetSubImage` and `XPutImage` exist now**, because a
+clipping test needs pixels to assert on. Motif needs them anyway.
+- The XImage half is libX11 1.8.7's own `ImUtil.c`, vendored beside the
+  rest. The display now describes its formats to it: depth 24 at 32 bits
+  per pixel (libdraw's XRGB32 byte order), depth 1, LSB first, scanlines
+  padded to 32.
+- The libdraw half moves XRGB32 buffers (`xs_readrgb`/`xs_writergb`).
+  Pixels go through `XGetPixel`/`XPutPixel` one at a time.
+- A depth-1 image is put in the GC's foreground and background, as X puts an
+  XYBitmap.
+- `_XReverse_Bytes` is written here, since libX11 keeps it in `PutImage.c`,
+  whose `XPutImage` is the wire protocol.
+
+**The host harness keeps pixels now.** `hdl2.c` stores a 0xAARRGGBB buffer
+per image and implements `draw` with replicated sources, masks and
+premultiplied alpha, plus `loadimage`/`unloadimage` for GREY1, RGB24, XRGB32
+and RGBA32. It still draws no lines, polygons or text. **So `XGetImage` is
+a real oracle headless**, which earlier sections could not have: the fill
+styles were "unmeasured" for want of exactly this. **I7 and I8 now read a
+2x1 stipple back**: FillStippled puts the foreground where the bit is 1 and
+leaves the window alone where it is 0, and FillOpaqueStippled puts the
+background there. Both passed first time; FillTiled is still unread.
+
+`xshim-test` I1-I6 and K1-K5 give 0 failures, and all other sections still
+pass. **The control is clipping switched off** (no child, sibling or GC
+subtraction), and it gives **4 failures**: K1, K3, K4 and K5, with K1
+printing the child's pixel as `ff0000`, the parent's fill. K2
+(`IncludeInferiors`) passes either way, as it should.
+
 ### LLP64
 
 - **`Actions.c` lost every pointer-sized resource.** Its `set-values()` and
