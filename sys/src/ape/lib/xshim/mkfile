@@ -26,6 +26,33 @@ OFILES=\
 	xs_region.$O\
 	xs_arc.$O\
 	xs_font.$O\
+	xs_prop.$O\
+	xs_sel.$O\
+	xs_misc.$O\
+	xs_cursor.$O\
+	xs_color.$O\
+	xs_pixmap.$O\
+	xs_key.$O\
+	SetHints.$O\
+	SetNrmHint.$O\
+	SetTxtProp.$O\
+	WMProps.$O\
+	PropAlloc.$O\
+	WMGeom.$O\
+	ParseGeom.$O\
+	TextToStr.$O\
+	StrToText.$O\
+	xs_draw2.$O\
+	xs_xlfd.$O\
+	xs_fontset.$O\
+	xs_xlib.$O\
+	xs_ext.$O\
+	xs_xpm.$O\
+	RdBitF.$O\
+	GetNrmHint.$O\
+	StBytes.$O\
+	GetRGBCMap.$O\
+	SetRGBCMap.$O\
 
 # the public API is the standard X11 headers in sys/include/ape/X11; the shared
 # types the library uses are xshim_types.h

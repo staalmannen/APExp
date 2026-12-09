@@ -49,19 +49,29 @@ SOFTWARE.
 #define _XtintrinsicP_h
 
 #include <X11/Intrinsic.h>
+#include <stdint.h>	/* intptr_t, for XrmResource (APExp) */
 
 /*
  * Field sizes and offsets of XrmResource must match those of XtResource.
  * Type long is used instead of XrmQuark here because XrmQuark and String
  * are not the same size on all systems.
+ *
+ * APExp: and long is not the size of a String either.  kencc is LLP64
+ * (long 4 bytes, pointers 8), so with long these fields made XrmResource
+ * 32 bytes against XtResource's 48, and _XtCompileResourceList, which
+ * rewrites a class's XtResource array IN PLACE through this type, read
+ * every resource after the first from the wrong offset -- a jump through
+ * a half-pointer at the first widget created.  The overlay needs the SAME
+ * size as a pointer, not merely enough room (long long would break it the
+ * other way on 386), so intptr_t; the quarks stored here are ints anyway.
  */
 typedef struct {
-    long	xrm_name;	  /* Resource name quark		*/
-    long	xrm_class;	  /* Resource class quark		*/
-    long	xrm_type;	  /* Resource representation type quark */
+    intptr_t	xrm_name;	  /* Resource name quark		*/
+    intptr_t	xrm_class;	  /* Resource class quark		*/
+    intptr_t	xrm_type;	  /* Resource representation type quark */
     Cardinal	xrm_size;	  /* Size in bytes of representation	*/
     int		xrm_offset;	  /* -offset-1				*/
-    long	xrm_default_type; /* Default representation type quark	*/
+    intptr_t	xrm_default_type; /* Default representation type quark	*/
     XtPointer	xrm_default_addr; /* Default resource address		*/
 } XrmResource, *XrmResourceList;
 

@@ -324,7 +324,8 @@ InitFds(XtAppContext app,
 
     if (!ignoreEvents)
         for (ii = 0; ii < app->count; ii++) {
-            FD_SET(ConnectionNumber(app->list[ii]), &wf->rmask);
+            if (ConnectionNumber(app->list[ii]) >= 0)   /* APExp: see DpyIoWait */
+                FD_SET(ConnectionNumber(app->list[ii]), &wf->rmask);
         }
 #endif
 }
@@ -377,6 +378,71 @@ IoWait(wait_times_ptr_t wt, wait_fds_ptr_t wf)
                    wt->wait_time_ptr);
 #endif
 }
+
+#ifndef USE_POLL
+/*
+ * APExp: a display with no connection.  xshim's events come from libdraw in
+ * the same process, so ConnectionNumber is -1 and there is nothing to select
+ * on.  The wait is sliced instead: ask each such display whether it has
+ * events (XEventsQueued reads only what libdraw already has, so it does not
+ * block), then select on the other inputs for at most DPY_SLICE, and repeat
+ * until something is ready or the wait is used up.  A display that has an
+ * event is reported through *dpy_no with a return of 0.  With no such
+ * display this is IoWait.
+ */
+#define DPY_SLICE_USEC 10000
+
+static int
+DpyIoWait(XtAppContext app, Boolean ignoreEvents, wait_times_ptr_t wt,
+          wait_fds_ptr_t wf, int *dpy_no)
+{
+    struct timeval slice;
+    fd_set r, w, e;
+    int dd, n, nofd;
+
+    *dpy_no = -1;
+    nofd = 0;
+    if (!ignoreEvents)
+        for (dd = 0; dd < app->count; dd++)
+            if (ConnectionNumber(app->list[dd]) < 0)
+                nofd = 1;
+    if (!nofd)
+        return IoWait(wt, wf);
+    for (;;) {
+        for (dd = 0; dd < app->count; dd++)
+            if (ConnectionNumber(app->list[dd]) < 0 &&
+                XEventsQueued(app->list[dd], QueuedAfterReading)) {
+                *dpy_no = dd;
+                return 0;
+            }
+        slice.tv_sec = 0;
+        slice.tv_usec = DPY_SLICE_USEC;
+        if (wt->wait_time_ptr != NULL && !IS_AFTER(slice, *wt->wait_time_ptr))
+            slice = *wt->wait_time_ptr;
+        r = wf->rmask;
+        w = wf->wmask;
+        e = wf->emask;
+        n = Select(wf->nfds, &r, &w, &e, &slice);
+        if (n != 0) {
+            if (n > 0) {
+                wf->rmask = r;
+                wf->wmask = w;
+                wf->emask = e;
+            }
+            return n;
+        }
+        if (wt->wait_time_ptr != NULL) {
+            if (wt->wait_time_ptr->tv_sec == 0 &&
+                wt->wait_time_ptr->tv_usec <= DPY_SLICE_USEC)
+                return 0;       /* the wait is used up */
+            slice.tv_sec = 0;
+            slice.tv_usec = DPY_SLICE_USEC;
+            TIMEDELTA(wt->wait_time, *wt->wait_time_ptr, slice);
+            wt->wait_time_ptr = &wt->wait_time;
+        }
+    }
+}
+#endif
 
 static void
 FindInputs(XtAppContext app,
@@ -646,7 +712,18 @@ _XtWaitForSomething(XtAppContext app,
         }
         else
 #endif                          /* } */
+#ifndef USE_POLL
+        {
+            nfds = DpyIoWait(app, (Boolean) ignoreEvents, &wt, &wf, &dpy_no);
+            if (dpy_no >= 0) {
+                if (block && howlong != NULL)
+                    AdjustHowLong(howlong, &wt.start_time);
+                return dpy_no;
+            }
+        }
+#else
             nfds = IoWait(&wt, &wf);
+#endif
         if (nfds == -1) {
             /*
              *  interrupt occured recalculate time value and wait again.

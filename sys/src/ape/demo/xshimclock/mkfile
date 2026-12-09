@@ -1,7 +1,7 @@
 # xshimclock -- a proof-of-concept Xlib program on libxshim.
 #
 # Not in the default build.  Build it by hand, after libxshim.a is installed:
-#	cd sys/src/ape/cmd/xshimclock
+#	cd sys/src/ape/demo/xshimclock
 #	mk install
 # The Xlib and libdraw link libraries come from the #pragma lib lines in
 # the standard X11 headers (sys/include/ape/X11), so this mkfile names none.

@@ -118,6 +118,9 @@ struct timeval {
 # else
 #  include <sys/time.h>
 #  include <time.h>
+/* APExp: glibc's <sys/time.h> brings in <sys/select.h>, and X code includes
+ * this header "for select()" (Xaw's TextAction.c says so); APE's does not */
+#  include <sys/select.h>
 # endif /* defined(_POSIX_SOURCE) && defined(SVR4) */
 
 /* define X_GETTIMEOFDAY macro, a portable gettimeofday() */

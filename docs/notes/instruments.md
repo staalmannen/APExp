@@ -1829,3 +1829,56 @@ finding is fixed, so the tree cannot show it. `--control` re-reads the
 header, **refuses to run if `lstat` is not currently const** -- since
 then it could not distinguish anything -- and compares the pre-fix
 spelling against the oracle. It fires.
+
+## `xtlayout-xcheck.{c,sh}` — an LLP64 struct overlay, which a gcc host run cannot see
+
+Xt compiles each widget class's `XtResource` array IN PLACE through
+`XrmResource`, and upstream's header says the two "must match" while
+declaring the quark fields `long`. Under kencc's LLP64 that made the overlay
+32 bytes against 48. The first Xt program on 9front died with
+`pc=0x3c00000001`: `resource_size` 1 and `resource_offset` 60 had been read
+together as an `XtRCallProc` default and called. **The headless host run of
+the same program had passed**, because gcc's `long` is 8 bytes. *A host
+harness built with gcc is sound for logic and VOID for anything keyed on
+`long` being pointer-sized*, which is the `hostkencc` bargain, here from the
+library side. The check is seven negative-array-size assertions, compiled by
+the host-built kencc. **Its control had to be fixed before it meant
+anything**: the first version put the real header's directory ahead of the
+staged old one, so the "old" compile read the fix and passed. The control
+now rebuilds the `long` layout from the current header with `sed`, gates if
+the `sed` matches nothing, and fires on all 7. The two earlier blunders
+that day had the same shape: cpp's `Unknown $objtype` meant nothing was
+compiled (and both arms passed), and the demo-compile script filtered out
+`set and not used`, so "compiles clean" was never measured.
+
+## `condvoid-test` — two front-end rules Xaw found
+
+`sys/lib/tests/condvoid-test.c`, 0 failures on gcc. It tests two things:
+- a `void *` conditional arm, the `XawStackAlloc` shape, both ways round;
+- `visible`/`hidden` as ordinary names after `if`, `return` and an operator.
+
+***ITS FIRST RESULT IS WHETHER IT COMPILES***: the old host `6c` refuses
+all three shapes, with the two messages Xaw's own files gave, and the new
+one compiles it. So the PASS lines are the second question, whether what
+compiled is right. `docs/notes/kencc.md` has the mechanisms.
+
+## `xshim-test` gained fonts, keys and the input method
+
+The new cases:
+- `XListFonts("*")` starts with `fixed` and `variable`;
+- a listed XLFD loads;
+- an XLFD that matches nothing is REFUSED rather than substituted;
+- keycode 0xC3 is A-tilde as one Latin-1 byte with no Shift;
+- `XOpenIM`/`XCreateIC` open;
+- `Xutf8LookupString` gives the UTF-8 and answers `XBufferOverflow` rather
+  than split a character.
+
+**44 of 44 headless on the host**, over the libdraw stand-in with a fake
+font tree. On the VM it stays a rio-window test, as before.
+
+*Which machine's fonts exist is a probe, not a rule*, so the first listed
+XLFD's name is printed as `INFO` and only its loading is asserted.
+
+**Its key case was checked against the committed `xs_key.c` through a
+scratch twin**, which failed 2. *A case added with a fix has not been shown
+able to fail until it has run against the code before the fix.*
