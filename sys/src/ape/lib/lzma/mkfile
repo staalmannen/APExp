@@ -5,6 +5,24 @@ LIB=$APEXPROOT/$objtype/lib/ape/liblzma.a
 
 XZSRC=../../../external/xz/src/liblzma
 
+# `crc32_small.$O' and `crc64_small.$O' are DELIBERATELY NOT IN OFILES.
+# Upstream's `check/Makefile.inc' makes this an EITHER/OR on COND_SMALL
+# and this tree's config.h undefs HAVE_SMALL, so the `_fast' pair is
+# upstream's own selection -- and it carries the PRECOMPUTED tables in
+# `crc32_table_le.h'/`crc64_table_le.h', so it needs no run-time init at
+# all.  Listing both put two definitions of `lzma_crc32' in one archive
+# and the FIRST MEMBER WINS the link: the small one, whose table was
+# never filled, so every CRC32 came out of an all-zero table.  See
+# config.h's HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR for the mechanism and
+# `sys/lib/tests/lzmacrc-xcheck.sh' for the measurement.
+#
+# Dropping a name from OFILES does NOT remove the object already in
+# `liblzma.a': `ar vu' replaces members by NAME and `clean' never
+# touches the archive, so a tree built before this change keeps the
+# broken member and it keeps winning.  `mk nuke' in this directory, or
+# `ar d $LIB crc32_small.$O crc64_small.$O', is what makes this reach
+# anything.
+
 OFILES=\
 # ../common\
 	tuklib_physmem.$O\
@@ -59,9 +77,7 @@ OFILES=\
 	lzip_decoder.$O\
 # check\
 	check.$O\
-	crc32_small.$O\
 	crc32_fast.$O\
-	crc64_small.$O\
 	crc64_fast.$O\
 	sha256.$O\
 # lz\
