@@ -1339,6 +1339,16 @@ talph:
 	 * LCOMPLEXF/LCOMPLEXD that `float _Complex' combines to are the
 	 * rest of that set; `_Complex visible;' is exotic and was added
 	 * from the same reading rather than from a failure.
+	 *
+	 * ***AND A NAME THAT IS ALREADY DECLARED IS NEVER AN ATTRIBUTE.***
+	 * `lasttok' is only updated for identifiers and keywords, never
+	 * for punctuation, so the '(' '=' ... entries above are dead and
+	 * every EXPRESSION use was swallowed: Xaw's Text.c has
+	 * `Boolean visible;' (declared, LTYPE before it) and then
+	 * `if ((visible = ...))' -- lasttok LIF -- and `return (visible);'
+	 * -- lasttok LRETURN -- answering `syntax error, last name:
+	 * visible'.  `s->type != T' means the name has a declaration in
+	 * scope, which no GNU attribute ever has, so it is a name.
 	 */
 #define indeclname(t) \
 	((t)=='.' || (t)==LMG || (t)=='*' || (t)==',' || (t)=='(' || (t)==')' || \
@@ -1360,7 +1370,7 @@ talph:
 	    strcmp(s->name, "__leaf__")      == 0 ||
 	    strcmp(s->name, "__pure__")      == 0 ||
 	    strcmp(s->name, "__nonnull__")   == 0 ||
-	    (!indeclname(lasttok) && (
+	    (!indeclname(lasttok) && s->type == T && (
 	        strcmp(s->name, "hidden")    == 0 ||
 	        strcmp(s->name, "visible")   == 0)))) {
 #undef indeclname

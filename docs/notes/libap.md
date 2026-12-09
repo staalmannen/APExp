@@ -470,6 +470,35 @@ that file for every other program and every later open, which is not
 what `O_APPEND` means for a descriptor. This is the same shape as
 `symlink()`: do not invent semantics to make a test pass.
 
+### fcntl/ — record locks refused everything, and NetHack read it as "held"
+
+`F_GETLK`/`F_SETLK`/`F_SETLKW` answered `EINVAL` unconditionally under a
+`BUG: advisory locking not implemented` comment. NetHack 5.0's
+`lock_file()` on `$VARDIR/perm` retries `F_SETLK` ten times on ANY
+failure and then reports "Some other process has an unnatural grip" --
+on a file nobody held, and `chmod 777` cannot help because the call
+never looks at the file. *The stub-answers-FAILURE family*: a caller
+cannot tell "no locks on this platform" from "somebody holds it".
+
+**Now accepted and not enforced.** Plan 9 has no byte-range locks and
+9P no lock message; `DMEXCL` is a different contract (refuses a second
+OPEN, set on the file, mandatory for everyone). So SETLK/SETLKW return
+0 and GETLK reports `F_UNLCK`, after the POSIX checks that need no lock
+table (`l_type`, `l_whence`, `EBADF` for a lock the access mode does
+not allow). **The cost**: two processes relying on the lock for mutual
+exclusion get none. `APEXP_FCNTLLOCK=strict` restores `EINVAL`, the
+`APEXP_STATVFS` idiom.
+
+**A second fault in the same arm**: the third argument was fetched as
+`int` for every command, and for these three it is a `struct flock *`,
+so amd64 kept the low 32 bits of the address. Harmless only while
+nothing read it.
+
+Instruments: `sys/lib/tests/fcntllock-test.c` (two runs, `_fcntllockmark`;
+15/15 on glibc with `-DHOSTCHECK`), and a host harness that extracts
+`fcntllock()` from the real file by marker -- 0 failures, and **8** with
+the strict branch forced on, which is the old behaviour.
+
 ### process/ — posix_spawn honours file actions
 
 `sys/src/ape/lib/ap/process/posix_spawn.c` was fork+exec with every file
@@ -4551,6 +4580,16 @@ damage reaches the index.
 on the host, the hash makes the transcription self-checking, and the
 host's own `xz` then answers the question outright.
 
+
+**Confirmed on the VM.** `socknonblock-test` 0 failures, then -- once
+`lib/curl` and `cmd/curl` were rebuilt from clean --
+`curl -sSI --max-time 15 https://registry.npmjs.org/left-pad` prints the
+headers and returns `exit=0`. *The first attempt still hung, with a
+relinked curl*, because only libap had been rebuilt: curl decides at
+COMPILE time whether to call `fcntl`, so a relink against the fixed
+library could not reach it. Anything else linking `libcurl.a` -- php's
+`ext/curl` -- needs its curl objects rebuilt and itself relinked too.
+=======
 ### The xz sample is exonerated by its own checksums
 
 `xz -lvv sample.txt.xz` answers `Compressed data is corrupt` as well,
@@ -4648,3 +4687,34 @@ hash the writer is cleared in one line**, with nothing to transcribe;
 if it differs, the hex names the field. The fixed input is what makes
 the comparison exact rather than a guess, and the hash is what makes a
 hand-copied dump trustworthy — a mis-read byte changes it.
+
+
+## `popen()` and `system()` ran no shell at all under `apexp-sh`
+
+`popen()` exec'd `/bin/ape/sh` and `system()` `/$cputype/bin/ape/sh` --
+stock APE's pdksh. APExp has no pdksh: `cmd/bash/mkfile`'s install rule
+copies bash to `$BIN/sh`, i.e. `$objtype/bin/ape/sh`, and `apexp-sh`
+binds that directory over `/bin`, so APExp's shell is **`/bin/sh`**.
+Under `apexp-sh`, `/bin/ape` is the HOST's `/$cputype/bin/ape`, where
+9front has no `sh`; the `execl` failed, the child did `_exit(1)`, and
+**every `popen()` read an empty pipe and `pclose` answered 256**.
+
+Found through qjs: `std.urlGet` is `popen("curl -s -i -- URL")`, so qpm
+reported `HTTP undefined` for a registry that curl reached fine from the
+prompt. `qpm/tests/urlget-probe.js` named it in one run: `PATH "/bin"`,
+`P2 bytes 0`, `P2 close 256`, and **`popen("curl --version")` reading
+nothing** -- which rules out the network, TLS and curl at once. *An
+empty pipe reads exactly like a command with no output*: the stub that
+answers nothing, one layer down.
+
+Fixed in `plan9/_shexec.c`, shared by both: `/bin/sh` first (what the
+running namespace calls sh -- apexp-sh's bash, or psh's pdksh, bound the
+same way), then the two old paths as fallbacks. The child now exits
+**127** when no shell runs, as POSIX specifies, where it exited 1 -- a
+value any command can return. `sys/lib/tests/popen-test.c`, 0 on gcc;
+sections 2 and 3 check that the COMMAND's status comes back (3 and 5),
+which a missing shell cannot fake. `_shexecmark`.
+
+**A libap fix does not reach a binary already built**: qjs, and anything
+else that calls `popen`/`system`, needs relinking after `mk install` in
+`lib/ap`.

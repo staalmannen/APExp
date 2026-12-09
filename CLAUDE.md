@@ -248,6 +248,11 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`condvoid-test`** (two front-end rules Xaw's sources found: a `void *`
+conditional arm typed as the OTHER arm's `char *`, and a DECLARED
+`visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
+operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
+old compiler refuses the file*, so the first result is whether it compiles).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not
 `pcc` — and has to be: APE's `<stdbool.h>` `#define`s `true`/`false`, so
 a TU that INCLUDES that header never reaches kencc's own C23 keywords.
@@ -274,7 +279,7 @@ paid once and not on every import.
 `dup-fdinfo-test`, `rmdir-test`, `copyfile-test`, `deeppath-test`,
 `bufexec-test`, `mkstemp-test`, `printfmod-test`, `umask-test`,
 `dupbuf-test`, `dotdir-test`, `getcwd-test`, `progname-test`,
-`select-test`, `cxaatexit-test`, `socknonblock-test` (**`SOCK_NONBLOCK`
+`select-test`, `cxaatexit-test`, `popen-test` (**`popen`/`system` exec'd stock APE's `/bin/ape/sh`, which apexp-sh does not have**, so every `popen` read nothing -- qjs's `std.urlGet` included; sections 2-3 need the COMMAND's exit status back, which a missing shell cannot fake), `socknonblock-test` (**`SOCK_NONBLOCK`
 was `0`, so curl skipped its `fcntl` and every https:// curl hung in its
 TLS shutdown**; its last section is a read that BLOCKS against the old
 library, so it runs under `SIGALRM`),
@@ -288,6 +293,10 @@ the answer rather than the rule. **The version marker matters more
 here than usual**: the OLD library's ENOSYS is a legitimate output of
 the NEW one under `strict`, so a stale libap looks exactly like a
 working `strict` run),
+`fcntllock-test` (**TWO RUNS** like `statvfs-test`: record locks
+are ACCEPTED AND NOT ENFORCED by default, `APEXP_FCNTLLOCK=strict`
+restores EINVAL; they used to refuse everything, and NetHack read
+that as "somebody holds `perm`"),
 `fsync-test` (**a stub that answers
 FAILURE is not one that answers NOTHING TO DO** — and its section 2 is
 there because section 0 passes for an `fsync` that returns 0 to
@@ -325,7 +334,8 @@ so a test built from a fresh pull can run days-old library code and say
 nothing. `_sock_listenmark`, `_execmark`, `_ttymark`, `_getcwdmark`,
 `_printfmark`, `_dupmark`, `_dotdirmark`, `_tempmark`, `_fdinfomark`,
 `_umaskmark`, `_bufmark`, `_rdevmark`, `_selregmark`, `_pthreadmark`,
-`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark` each make the test **fail to LINK** against a libap
+`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark`, `_shexecmark` each make the test **fail to LINK** against a libap
+
 predating its fix. The idiom has paid thirteen times; bump one when a file changes in a way a test must see — and
 it matters most where the bug's whole symptom is that nothing is
 printed.

@@ -549,6 +549,35 @@ tcomo(Node *n, int f)
 			r->right->type = r->left->type;
 			r->right->vconst = 0;
 		}
+		/*
+		 * C99 6.5.15p6: one arm a pointer to void and the other a
+		 * pointer to an object type (a null pointer constant was
+		 * settled above) gives a pointer to VOID.  arith() keeps
+		 * one side's pointer type, so `c ? (void*)buf : malloc_char()'
+		 * came out `char *' and refused to assign to a `long *' --
+		 * Xaw's XawStackAlloc, Private.h:35.  It has to come before
+		 * the sametype() test, which calls void* and char* the same
+		 * and takes the RIGHT arm's type -- so only the void-first
+		 * order failed.
+		 */
+		if(r->left->type->etype == TIND && r->right->type->etype == TIND &&
+		   r->left->type->link != T && r->right->type->link != T &&
+		   (r->left->type->link->etype == TVOID ||
+		    r->right->type->link->etype == TVOID)) {
+			t = r->left->type->link->etype == TVOID ?
+				r->left->type : r->right->type;
+			if(r->left->type != t) {
+				r->left = new1(OCAST, r->left, Z);
+				r->left->type = t;
+			}
+			if(r->right->type != t) {
+				r->right = new1(OCAST, r->right, Z);
+				r->right->type = t;
+			}
+			r->type = t;
+			n->type = t;
+			break;
+		}
 		if(sametype(r->right->type, r->left->type)) {
 			r->type = r->right->type;
 			n->type = r->type;

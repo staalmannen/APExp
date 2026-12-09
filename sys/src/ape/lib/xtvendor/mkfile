@@ -1,0 +1,42 @@
+# libXtvendor: Xt's DEFAULT VendorShell (upstream's Vendor.c), in an archive of
+# its own so that a widget set's VendorShell can replace it.
+#
+# Not in the default build yet: build it by hand beside libXt.a,
+#	cd sys/src/ape/lib/xtvendor
+#	mk install
+#
+# Xt's Shell.c references vendorShellClassRec, and a widget set (Xaw, Motif)
+# defines its OWN, a subclass-compatible superset.  On Unix the set's copy
+# wins by link order (-lXaw -lXt) or by shared-library interposition; 6l has
+# neither, scanning libraries in the order their `#pragma lib' lines first
+# appear, and an Xt program includes <X11/Intrinsic.h> before any widget
+# header.  So with Vendor.o inside libXt.a, scanning libXt pulled Shell.o
+# and then Xt's Vendor.o, and the widget set's Vendor.o was a redefinition.
+#
+# What 6l does have: an object pulled out of an ARCHIVE adds its own
+# `#pragma lib' lines to the END of the list.  Shell.c carries one naming this
+# archive, so it is appended only when Shell.o is loaded -- after every
+# library the program itself named, Xaw's included.  A widget set's
+# Vendor.o is therefore found first when there is one, and this one
+# otherwise.  See docs/notes/xshim.md.
+
+APEXPROOT=../../../../../
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+XTSRC=$APEXPROOT/sys/src/external/xt
+
+LIB=$APEXPROOT/$objtype/lib/ape/libXtvendor.a
+
+OFILES=\
+	Vendor.$O\
+
+HFILES=\
+	../xt/config.h\
+
+<$APEXPROOT/sys/src/cmd/mksyslib
+
+CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DHAVE_CONFIG_H -I../xt -I$XTSRC/include -I$XTSRC/include/X11 -I$APEXPROOT/sys/include/ape/X11
+
+%.$O: $XTSRC/src/%.c
+	$CC $CFLAGS -o $stem.$O $prereq
