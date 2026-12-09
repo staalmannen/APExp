@@ -232,7 +232,7 @@ moves any failing test name is a regression even if the total is unchanged.
   libdraw's top-of-text point.
 - Pointer (`event.c`): `XQueryPointer` reports the last position the event loop
   has seen, so it is only as fresh as the last event the program has taken.
-- Demo: `sys/src/ape/cmd/xshimclock`, an analogue clock that uses only the Xlib
+- Demo: `sys/src/ape/demo/xshimclock`, an analogue clock that uses only the Xlib
   API.  It is not in the default build; build it by hand after `libxshim.a`.
 - `xshim-test.c` gains checks for the arc, font and text calls.
 
@@ -267,3 +267,707 @@ moves any failing test name is a regression even if the total is unchanged.
 - Built from the synced branch with the window tree and the clip-handle table
   (per the user).  That run therefore also gates the window tree and the clip
   handles, which are not separately recorded.
+
+## Gate: interned atoms and the standard headers (`tmp/tk-runall-xshim5.out` on `main`)
+
+- Run 10:18 on 2026-12-02: Total 10027, Passed 8926, Skipped 924, Failed 177.
+  The 177 failing names are identical to the baseline.
+- Not byte-identical to xshim4, only the same size.  Besides the timestamps,
+  eight error messages inside already-failing tests name window ids one higher
+  (`0x5752` -> `0x5753`, ..., `0x5b1b` -> `0x5b1c`): one extra resource id is
+  allocated early in the run.  Consistent with Tk now getting real atom names
+  back from XGetAtomName.  No test result changed; not investigated further.
+
+## Xt (libXt 1.2.1): imported, compiles, does not link yet
+
+- Upstream sources in `sys/src/external/xt` (from Ubuntu's `libxt_1.2.1.orig.tar.gz`,
+  sha256 `6da1bfa9…dfb33`; x.org was not reachable from the build host).  Build
+  directory `sys/src/ape/lib/xt`, with a hand-answered `config.h` and the
+  generated `StringDefs.c`.  All Xt headers, including the generated
+  `StringDefs.h` and `Shell.h`, are in `sys/include/ape/X11`, as upstream installs
+  them.  Not in the default build.
+- Build choices: no session management (`XT_NO_SM`), no XKB, no threads.
+- Local changes to upstream, each marked `APExp` in the file:
+  - `src/Shell.c`, `SessionSetValues`: `cw`/`nw` were declared inside
+    `#ifndef XT_NO_SM` but used after it, so the file did not compile without
+    session management.
+  - `include/X11/InitialI.h` (both copies) and `src/Shell.c`: `_XtWaitForSomething`'s
+    `drop_lock` was declared and passed only with `XTHREADS`, while the definition
+    and every other caller always have it, so Xt did not compile without threads.
+  - `sys/include/ape/X11/XlibConf.h`: Debian's generated answer turned on
+    `XTHREADS` and `XUSE_MTSAFE_API`; xshim has no thread support, so both are off.
+- Host check: all 55 sources compile with gcc against the APE and X11 headers.
+- **Link: 102 Xlib functions Xt needs are missing from xshim.**  78 are ordinary
+  Xlib calls, 23 are the resource manager (`Xrm*`), and `XmbTextListToTextProperty`:
+    XAddConnectionWatch XAllocNamedColor XAllocSizeHints XChangeProperty 
+    XChangeWindowAttributes XCheckIfEvent XClearArea XConfigureWindow 
+    XConvertCase XConvertSelection XCreateFontCursor XCreateFontSet 
+    XCreatePixmap XDeleteContext XDeleteProperty XDisplayKeycodes XDisplayName 
+    XDisplayOfScreen XEventsQueued XFilterEvent XFindContext XFreeColors 
+    XFreeCursor XFreeFontSet XFreeModifiermap XFreeStringList XGetGCValues 
+    XGetKeyboardMapping XGetModifierMapping XGetSelectionOwner 
+    XGetWindowProperty XGrabButton XGrabKey XGrabKeyboard XGrabPointer 
+    XIconifyWindow XIfEvent XInternAtoms XKeysymToString XListDepths 
+    XLookupColor XMapRaised XMapSubwindows XMatchVisualInfo XMaxRequestSize 
+    XNextRequest XPeekEvent XProcessInternalConnection XPutBackEvent 
+    XQueryColor XQueryFont XRefreshKeyboardMapping XResourceManagerString 
+    XSaveContext XScreenNumberOfScreen XScreenResourceString XSendEvent 
+    XSetCommand XSetErrorHandler XSetLocaleModifiers XSetSelectionOwner 
+    XSetTransientForHint XSetWMHints XSetWMIconName XSetWMName 
+    XSetWMNormalHints XSetWMProperties XStringToKeysym XSupportsLocale 
+    XSynchronize XTranslateCoordinates XUngrabButton XUngrabKey XUngrabKeyboard 
+    XUngrabPointer XUnloadFont XWMGeometry XWithdrawWindow 
+    XmbTextListToTextProperty XrmCombineDatabase XrmCombineFileDatabase 
+    XrmDestroyDatabase XrmEnumerateDatabase XrmGetDatabase XrmGetFileDatabase 
+    XrmGetResource XrmGetStringDatabase XrmInitialize XrmMergeDatabases 
+    XrmParseCommand XrmPermStringToQuark XrmPutLineResource 
+    XrmPutStringResource XrmQGetResource XrmQGetSearchList 
+    XrmQGetSearchResource XrmQPutResource XrmQuarkToString XrmSetDatabase 
+    XrmStringToBindingQuarkList XrmStringToQuark XrmUniqueQuark 
+
+## libX11's resource manager and context manager, imported
+
+- From libX11 1.8.7 (Ubuntu's `libx11_1.8.7.orig.tar.gz`, sha256 `793ebebf…2e20b`),
+  unchanged, in `sys/src/external/x11`: `src/Xrm.c`, `Quarks.c`, `ParseCmd.c`,
+  `Context.c`, `reallocarray.c`, with `src/Xresinternal.h`, `src/locking.h`,
+  `src/reallocarray.h`, `src/xlibi18n/Xlcint.h` and `include/X11/Xlibint.h`.  The
+  public `Xproto.h` and `Xprotostr.h` join the other X11 headers.  libxshim
+  builds them; they need no configuration answers (an empty `config.h`).
+- They provide 33 functions: the 30 `Xrm*` and `XSaveContext`, `XFindContext`,
+  `XDeleteContext`.  This covers the 23 resource-manager functions Xt needs and
+  the three context functions.
+- The one thing they need from the rest of libX11 is `_XrmInitParseInfo`, the
+  locale layer's parsing methods.  `xs_xrm.c` returns NULL, and `Xrm.c` then uses
+  its own single-byte methods: resource files are parsed in the C locale.
+- The display is now the full libX11 `struct _XDisplay` (from the imported
+  `Xlibint.h`), not only its public prefix, because `Xrm.c` and `Context.c` use
+  `db`, `flags`, `context_db` and `free_funcs`.  The public prefix is unchanged,
+  so the macros read the same fields.
+- Host check: every libxshim source and the five imports compile with gcc.  Tk
+  still pulls in only the atom, GC and region objects, with no duplicates.
+
+## Keysyms, and default resources from rio's palette
+
+- Imported unchanged from libX11 1.8.7: `src/StrKeysym.c` (`XStringToKeysym`),
+  `src/KeysymStr.c` (`XKeysymToString`), `src/Key.h`, and `src/util/makekeys.c`.
+  `src/ConvCase.c` is `XConvertCase` and its helper extracted verbatim from
+  `KeyBind.c` (lines 288-764); the rest of `KeyBind.c` is the keyboard-mapping
+  layer, which needs a server and XKB.
+- `sys/src/ape/lib/xshim/ks_tables.h` is GENERATED by libX11's `makekeys` from
+  `keysymdef.h XF86keysym.h Sunkeysym.h DECkeysym.h HPkeysym.h` (the four vendor
+  headers joined the public X11 headers).
+- `XResourceManagerString` returns default resources from stock rio's palette:
+  `*background #FFFFFF`, `*foreground #000000`, `*borderColor` and
+  `*highlightColor #55AAAA` (DGreygreen, the active border), `*selectColor` and
+  `*selectBackground #CCCCCC` (rio's selected text), `*troughColor #9EEEEE`
+  (DPalegreygreen).  Rio's source is not in this tree; the values are rio's
+  `wind.c`/`rio.c` as known, set in one place in `xs_xdisplay.c`.
+- Host test (9 checks, 0 failures): keysym names both ways including a vendor
+  keysym, case conversion for ASCII and Latin-1, and rio's resource string
+  parsed and matched by an Xt-style lookup.
+- Xt's missing functions: 71 of 130 (was 102), counted from the compiled
+  objects' symbol tables.  An earlier count grepped the source for definitions
+  at the start of a line and missed definitions written `char *Name(`.
+- Latent: `StrKeysym.o` and `KeysymStr.o` define `XStringToKeysym` and
+  `XKeysymToString`, which Tk's Plan 9 port also defines.  Tk does not pull those
+  objects today; if it ever needs another symbol from them, the link will report
+  duplicates, and Tk's copies should then go, as `XFree` and `XGetAtomName` did.
+- That list is in the next section; 61 of the 71 are done.
+
+## Properties, selections, events, window operations (applied, not yet built on 9front)
+
+**Xt is 10 functions from linking**, down from 71: colours (`XAllocNamedColor`,
+`XLookupColor`, `XQueryColor`, `XFreeColors`), `XCreatePixmap`, and keyboard
+mapping (`XDisplayKeycodes`, `XGetKeyboardMapping`, `XGetModifierMapping`,
+`XFreeModifiermap`, `XRefreshKeyboardMapping`).  Each of those needs a design
+decision rather than a stub, so they are the next batch.
+
+- **Properties** (`xs_prop.c`): a list per window, freed with the window.  The
+  X request units are kept exactly -- offset and length in 32-bit units,
+  `bytes_after` in bytes, data always NUL-terminated, delete-on-complete-read
+  with `PropertyDelete` -- because Xt's selection code reads in pieces and a
+  unit slip returns the wrong bytes rather than failing.  Format-32 data is
+  `long`, as Xlib holds it in client memory (4 bytes under kencc).
+- **Selections** (`xs_sel.c`): ownership is a table, the protocol is the events:
+  `SelectionClear` to an old owner, `SelectionRequest` to the owner, or
+  `SelectionNotify` with property `None` when nobody owns it.  rio's snarf
+  buffer is connected now; see *Selections and /dev/snarf* below.
+- **Events** (`event.c`): `XPeekEvent`, `XEventsQueued`, `XPutBackEvent`,
+  `XIfEvent`, `XCheckIfEvent`, `XFilterEvent`, `XSendEvent`; Map/Unmap/Destroy/
+  ConfigureNotify to `StructureNotifyMask` and to the parent's
+  `SubstructureNotifyMask` -- Xt's shell waits for a `ConfigureNotify` after a
+  geometry request and would otherwise sit out its 5-second WM timeout.
+  **Fixed**: every event carried libdraw's `Display*` in `xany.display`; it is
+  the X display now (`xs_xdisplay()`).  *A known overlap*: X's `InputFocus` is
+  1 and so is the root's id, so `XSendEvent` to the root goes to the focus.
+- **Windows** (`window.c`): `XConfigureWindow` (one ConfigureNotify per call),
+  `XMapRaised`, `XMapSubwindows`, `XWithdrawWindow`/`XIconifyWindow` (unmap; no
+  window manager), `XChangeWindowAttributes` (background and event mask),
+  `XClearArea`, `XTranslateCoordinates`.
+- **Display** (`xs_xdisplay.c`): the screen now HAS a visual -- TrueColor,
+  depth 24, masks `0xFF0000/0x00FF00/0x0000FF`, a colormap id -- where before
+  `root_visual` was NULL and `DefaultVisual()` would have crashed the first
+  toolkit to ask.  Depth 1 is listed for bitmaps.  `XDisplayName`,
+  `XDisplayOfScreen`, `XScreenNumberOfScreen`, `XMaxRequestSize`,
+  `XNextRequest`, `XListDepths`, `XMatchVisualInfo`; `XQueryFont`,
+  `XUnloadFont`, and font bounds now carry the libdraw font's width.
+- **No-ops that answer success** (`xs_misc.c`): error handler (kept and
+  returned), `XSynchronize`, connection watches, all eight grab calls
+  (`GrabSuccess` -- rio already sends this process all its input), cursors
+  (an id that keeps the shape, for a later libdraw `Cursor`), locale, and font
+  sets (none returned, nothing missing; Xaw uses them only for
+  `international`).  `XmbTextListToTextProperty` is the string-list form.
+- Imported unchanged from libX11 1.8.7 for the WM hints: `SetHints.c`,
+  `SetNrmHint.c`, `SetTxtProp.c`, `WMProps.c`, `PropAlloc.c`, `WMGeom.c`,
+  `ParseGeom.c`, `TextToStr.c`, `StrToText.c`, `Xatomtype.h`.
+- **Instruments**: every changed file compiles warning-free under the
+  host-built kencc (`sys/lib/tests/hostkencc/out/bin/6c -J -p -Fw`), which
+  caught one real error (`XConfigureWindow` used before its declaration, an
+  implicit-`int` call) that gcc's syntax check had passed.
+  `sys/lib/tests/xshim-prop-xcheck.sh` is 15 checks, 0 failures; its control
+  is recorded in the file.  **Tk**: a host symbol simulation of Tk's link still
+  pulls only `xs_atom`, `xs_clip`, `xs_gc`, `xs_region`, with no duplicates --
+  although Tk's Plan 9 layer defines about thirty of the functions added here,
+  none is in an object Tk pulls.  So this batch should not move the Tk gate;
+  a gate run is still the confirmation.
+
+## Colours, pixmaps, keys; Xt runs (headless on the host; not yet on 9front)
+
+**Xt links with nothing missing, and the whole stack runs headless on the
+build host.** Xt, xshim and the `xshimxt` demo were built with gcc against a
+libdraw stand-in that draws nothing, logs text and feeds scripted events.
+The run gave: start-up and resources; realize and the shell's geometry
+handshake; Expose; the 1 s `XtAppAddTimeOut` tick; key translations for `a`,
+Shift-`A` (state 0x1), `^C` (keysym `c`, state 0x4), `€` (a pool keycode,
+keysym `U20AC`) and Up; `<Btn1Down>` at the right window-relative position;
+and `q` leaving the main loop with exit 0. *Sound for Xt's logic, VOID for
+drawing and for real rio input* -- the stand-in's values for `Kup` and its
+friends are not authoritative.
+
+- **Colours** (`xs_color.c`, X headers only): Tk's `xcolors.c` name table and
+  `XParseColor`, copied with credit, plus `XAllocColor`, `XAllocNamedColor`,
+  `XLookupColor`, `XQueryColor(s)`, `XFreeColors` and `XCreate/FreeColormap`
+  on the one TrueColor visual. The pixel is `0xRRGGBB`.
+- **Pixmaps** (`xs_pixmap.c`): ids `0x40000000+n`, backed by libdraw images
+  (RGB24, or GREY1 at depth 1). `xs_target` returns the `Image*` to draw on --
+  the screen for a window, the image itself for a pixmap -- so every drawing
+  call works on both; `xs_ink` makes depth-1 pixel 1 white. `XCopyArea` copies
+  between any pair.
+- **Keyboard** (`xs_key.c`): keycodes 8-255. ASCII sits at its own code, with
+  the capital as the shifted keysym. Latin-1 is at 160-255, then BackSpace,
+  Tab, Return, Escape, the arrows, Home/End/Prior/Next/Insert/Print, the
+  modifiers (Shift 23, Control 24, Mod1 25), Delete and F1-F12. Every other
+  rune is given a slot from a round-robin pool (26-31, 140-159), and a
+  reassignment sends `MappingNotify`. Plan 9 sends a capital or a control
+  character, never a modifier press, so a capital arrives as the letter with
+  `ShiftMask` and `^A`-`^Z` as the letter with `ControlMask`.
+  `XLookupString` follows Xlib's case rule and returned UTF-8 -- **Latin-1
+  now, see the Xaw section**, which also gives Latin-1 and pool keycodes their
+  keysym in both columns.
+- **Key focus, fixed by the headless run.** Keys went to the focus window
+  (the top-level, i.e. Xt's shell). The shell selects no `KeyPress`, so the
+  event climbed to the root and was dropped -- *no widget below a shell could
+  ever have seen a key*. X's rule is now applied: start from the window under
+  the pointer when it is the focus window or inside it, else from the focus
+  window. **This is now pointer-focus within the client**: rio is
+  click-to-type, so a key typed while the pointer is outside the X window
+  reaches only the shell. Xt's `XtSetKeyboardFocus` is the remedy for an
+  application that wants otherwise.
+- **Xt patches** (`sys/src/external/xt/src`):
+  - `NextEvent.c`: the display has no descriptor (`ConnectionNumber` is -1),
+    so the wait runs in 10 ms `select` slices, calling `XEventsQueued` between
+    slices (`DpyIoWait`). The `FD_SET`/`FD_CLR` calls are guarded against -1.
+  - `Shell.c`: renames a `static Boolean true` (`true` is a C23 keyword in
+    kencc).
+  - `Display.c`: adds one cast that kencc demanded.
+  - `Intrinsic.h`: **the timer, input, work-proc, signal and block-hook ids
+    are `unsigned long long`, and so is `XtArgVal`**, because Xt stores
+    pointers in them and `long` is 32 bits under kencc. The installed copy
+    carries `#pragma lib` for `libXt.a`.
+- **Headers**: `X11/SM` and `X11/ICE` are copied from libSM 1.2.3 and libICE
+  1.0.10, because `Shell.h` includes `SMlib.h` unconditionally. *gcc had been
+  finding the host's copies*, and only kencc showed they were missing.
+- **The host harness's own fault, worth knowing before reusing it**: APE's
+  `va_list` is kencc's `char*`. A gcc build against APE headers therefore
+  hands glibc's `vsnprintf` the wrong type, and Xt crashed in `XtAsprintf`.
+  Putting a `stdarg_arch.h` that includes gcc's own `stdarg.h` ahead of the APE
+  headers fixes it. *A crash in a varargs function is the harness until shown
+  otherwise.*
+- **Remaining benign kencc warnings in Xt**: small integers round-tripped
+  through pointers, and hashes. One is not benign in principle:
+  `EventUtil.c` uses a widget pointer as an `XContext` key (`(Window) w`, 32
+  bits). It is unique only while the heap stays below 4 GB.
+- **Demo**: `sys/src/ape/demo/xshimxt`, Xt with no widget set.
+
+## First 9front run of xshimxt: Xt's resource overlay (fixed, CONFIRMED on 9front)
+
+`./6.out` died at once with `fault read addr=0x3c00000001 pc=0x3c00000001`,
+a jump through two 32-bit values read as one pointer. **The cause is
+`XrmResource` in `IntrinsicP.h`.** Upstream declares its quark fields
+`long`, so the struct overlays `XtResource` only where `long` is
+pointer-sized. Under kencc it is 32 bytes against 48, and
+`_XtCompileResourceList` rewrites every class's resource array in place
+through it. The arithmetic gives the exact `pc`: at offset 24,
+`xrm_default_addr` reads `resource_size` and `resource_offset` of a size-1
+resource at offset 60, and for an `XtRCallProc` default Xt calls that value.
+The fields are `intptr_t` now in both copies. It has to be `intptr_t` and
+not `long long`, which would break the overlay the other way on 386.
+`sys/lib/tests/xtlayout-xcheck.sh --control` passes on the fix and fails all
+7 checks on the old layout.
+
+**Xt must be rebuilt from clean**: no mkfile lists a header as a
+dependency, so `mk install` would keep the stale objects.
+
+The other `sizeof(long)` sites in Xt (`Resources.c`, `Varargs.c`,
+`Selection.c`) dispatch on size and fall through to pointer-sized arms, so
+they stay correct under LLP64. Selection's format-32 element is
+`sizeof(long)` = 4, which is what `xs_prop.c` stores.
+
+**Confirmed on 9front after a clean rebuild of libXt.** The window draws, the
+clock ticks once a second through `XtAppAddTimeOut`, and `j` is shown as
+keycode 106, state 0, through the translation table. Button 1 is reported
+window-relative (36,74). **So the first Xt program on Plan 9 runs** on
+libxshim and libdraw alone, with no widget set yet.
+
+## Xaw (libXaw 1.0.16) and Xmu (1.1.3), native fonts (headless on the host; not yet on 9front)
+
+**Xaw runs on xshim, headless on the build host.** `sys/src/ape/demo/xawdemo`
+has a Form with a Label, three Commands, a radio pair of Toggles and an
+editable AsciiText. A scripted run did all of the following and exited 0:
+- the Count callback fired;
+- the toggles moved the radio group (`count 2 (large)`);
+- a click placed the insertion point in the text;
+- typing `Ã`, `Ж` and `€`, then BackSpace, edited it one character at a time;
+- Copy read the text back through `XtGetValues`;
+- Quit exited.
+
+*Sound for Xaw's and Xt's logic and for the text paths; VOID for real
+drawing and real rio input*, as for xshimxt. **All 134 objects (xshim 46,
+Xmu 44, Xaw 44) compile under the host kencc** (`6c -J -p`), with gcc agreeing.
+
+**Imports, unchanged but for the sites named below**:
+`sys/src/external/xaw` (libXaw 1.0.16) and `sys/src/external/xmu` (libXmu
+1.1.3, sha256 `5bd9d4ed...87a62e`). From libX11 1.8.7 come `RdBitF.c`,
+`GetNrmHint.c`, `StBytes.c`, `GetRGBCMap.c` and `SetRGBCMap.c`.
+`Makefile.*` were dropped. The mkfiles are `sys/src/ape/lib/{xmu,xaw}`, out
+of the default build like `xt`.
+- **Headers**: `X11/Xaw` and `X11/Xmu` are installed. Every non-P public
+  header carries `#pragma lib`, so an Xaw program names no library.
+  `Simple.h` includes `Xmu/Converters.h`, so libXmu always comes along.
+- **`CloseHook.c` builds against upstream's own `CloseHook.h`**
+  (`-I$XMUSRC/include` first). The installed copy drops its `Xlibint.h`,
+  which nothing outside libXmu needs and which CloseHook.c does need, for
+  `XESetCloseDisplay`.
+- **`X11/extensions/shape.h` and `X11/xpm.h` are stand-ins.** SHAPE is
+  absent: `XShapeQueryExtension` answers False and Xaw already handles that.
+  XPM has no reader: `XpmReadFileToPixmap` answers `XpmOpenFailed`, so a
+  bitmap file still loads through `XReadBitmapFile` while an `.xpm` does not.
+
+### Xlib added to xshim for Xaw
+
+The additions, by area:
+- **Drawing**: points, polylines, segments, `XFillPolygon` and `XCopyPlane`
+  (`xs_draw2.c`), and bitmaps from data.
+- **Window operations**: `XReparentWindow`, `XQueryTree`, `XGetInputFocus`,
+  `XGetWindowAttributes`, background pixmaps (tiled by `xs_cleararea`) and
+  border setters.
+- **GC**: the setters (stored; FillTiled draws SOLID, so an insensitive
+  Label does not grey yet).
+- **Properties**: `XRotateWindowProperties`.
+- **Events**: `XPeekIfEvent` and `XWarpPointer`.
+- **Cursors**: glyph and pixmap cursors (ids only).
+- **Font sets** (`xs_fontset.c`) and the extension hooks (`XAddExtension`,
+  `XESetCloseDisplay`, run by `XCloseDisplay`).
+
+### Native fonts (`xs_xlfd.c`, `xs_font.c`, `xs_fontset.c`)
+
+**X font names resolve to `/lib/font/bit` files.** The catalogue is every
+`<family>/*.font`. Height and ascent come from the file's first line; bold
+and italic come from the file name; the family decides mono versus
+proportional. Each file gets a synthesized XLFD:
+`-plan9-<family>-<weight>-<slant>-normal--<px>-<pt>-75-75-<c|p>-0-iso10646-1`.
+
+A request resolves, in order:
+1. a path;
+2. `WxH`;
+3. `fixed`, which is 6x13, else a mono face;
+4. `variable`, which is lucidasans 13;
+5. an XLFD or a pattern, scored on size, weight, slant and family. Aliases
+   are tried first: helvetica can become lucidasans or dejavusans, and times,
+   courier, lucidatypewriter and new century schoolbook have aliases too.
+
+`XListFonts` lists `fixed` and `variable` first. **A name that matches
+nothing is refused**, not substituted; only `fixed` and `variable` fall back,
+to the display's default font. A font's `FONT` property is its XLFD, which is
+how Xaw's text widgets find a name. **A font set is one font**: the first
+base name that loads.
+
+**In the demo run**, `-*-helvetica-bold-r-normal--14-*` came back as
+lucidasans bold and the 12px medium request as typelatin1.7.
+
+### Text encoding: core calls are Latin-1, the locale calls are UTF-8
+
+***THIS WAS WRONG BEFORE XAW AND ONLY XAW COULD SHOW IT.*** xshim had made
+`XDrawString`, `XTextWidth` and `XLookupString` UTF-8. Under X, all three
+are **8-bit, a byte a character**. Xaw's AsciiText measures and paints its
+buffer a byte at a time, so a typed `Ã` was two characters to it, and the
+redraw began **in the middle of the character**. The label looked right only
+because a Label paints the whole string in one call.
+
+The rule now:
+- **The core calls widen a byte to a rune.** Latin-1 is an iso10646 font's
+  first 256 code points.
+- **`XLookupString` gives one Latin-1 byte**, and no text for anything above
+  U+00FF (the keysym is still set), as Xlib does.
+- **The locale's text is UTF-8**, from the `Xmb`/`Xutf8` lookups (`Xwc` gives
+  a wide character) and the font sets.
+- **xshim's default resources set `*international: true`**, so an Xaw text
+  widget runs MultiSrc/MultiSink on font sets and takes any character. That
+  is the site default a UTF-8 X installation sets in its app-defaults.
+  `-xrm '*international: false'` gives the 8-bit mode, which inserts `Ã` as
+  one byte and `Ж` as nothing, as a real server would.
+
+### The input method exists now
+
+`XOpenIM` answered NULL, and Xaw printed `Input Method Open Failed` on every
+start. On a real server Xlib's built-in local IM opens even with no IM server
+running, so a NULL from XOpenIM is a failure in every client's eyes.
+- **The IM is a local one with the Root style only.**
+  `XGetIMValues(XNQueryInputStyle)` returns that one style, and an IC records
+  nothing.
+- **`XGetICValues(XNFilterEvents)` writes 0** rather than leaving the
+  caller's variable unwritten. Any other name is returned as not understood.
+
+**Tk is unaffected.** Its backend defines its own `XOpenIM`/`XCreateIC` and
+does not pull `xs_xlib.o`. That was checked by a simulation of 6l's archive
+pull over Tk's objects (the four xshim objects it loads, before and after,
+are `xs_atom`, `xs_clip`, `xs_gc` and `xs_region`).
+
+### Keyboard: Latin-1 and Unicode capitals kept their case only with Shift
+
+A keycode at 160-255 had an empty second column, so Xlib's case rule supplied
+one. An unshifted lookup then took the LOWER case, and U+00C3 came back as
+U+00E3. The pool keycodes had the same fault, because `XConvertCase` knows
+Unicode case too (U+0416 became U+0436). Both now carry the keysym in both
+columns. `xshim-test.c` asserts it, and its scratch twin failed 2 cases
+against the committed `xs_key.c`.
+
+### VendorShell: a widget set's must win, and 6l has no link order
+
+Xt's `Shell.c` names `vendorShellClassRec` as its shells' superclass, and Xaw
+defines its own, a superset. On Unix the set's copy wins by `-lXaw -lXt` or by
+interposition. **6l scans libraries in the order their `#pragma lib` lines
+first appear**, and a program includes `<X11/Intrinsic.h>` before any widget
+header. So scanning libXt pulled `Shell.o` and then Xt's `Vendor.o`, and Xaw's
+was a redefinition. The host link said exactly that:
+`multiple definition of vendorShellClassRec`.
+
+**The fix uses a 6l property: an object pulled out of an ARCHIVE appends its
+own `#pragma lib` lines to the END of the list** (`6l/obj.c`: `ldobj` ->
+`addlib`, and `loadlib` loops to the growing `libraryp`). Xt's `Vendor.c` is
+now `libXtvendor.a` (`sys/src/ape/lib/xtvendor`), and `Shell.c` carries the
+pragma for it. That library therefore joins the list only when `Shell.o` is
+loaded, after every library the program named, so Xaw's VendorShell is found
+first when Xaw is there and Xt's otherwise.
+- **Build order**: xshim, xt, xtvendor, xmu, xaw. **An Xt-only program
+  (`xshimxt`) now needs libXtvendor.a built too.**
+- **Not measured on 9front.** The 6l reading is from source, and the host
+  harness can only emulate it, by leaving Xt's `Vendor.o` out of the gcc link.
+  *Predicted*: xawdemo links with no `redefinition`, and xshimxt still links.
+  *Refuted by*: `redefinition: vendorShellClassRec` (the appended library is
+  not last), or `undefined: vendorShellClassRec` in xshimxt (library pragmas
+  are not followed).
+- ***THE FIRST 9front LINK GAVE THAT SHAPE*** -- `multiple initialization`
+  for `vendorShellClassRec` and `vendorShellWidgetClass`. The DATA 6l
+  printed was XAW's (`XawVendorShellRealize`, `XawVendorShellExtResize`), so
+  Xt's copy had been loaded first. **The leading reading is not the ordering
+  but a STALE MEMBER**: `ar` keeps members by name, so a `libXt.a` built
+  before `Vendor.$O` left `OFILES` still holds it, neither `clean` nor
+  `install` removes it, and it is pulled with `Shell.$O` while libXt is
+  scanned. *This tree's own rule about renamed sources, one directory
+  over.* `lib/xt/mkfile` now runs `ar d $LIB Vendor.$O` before every archive
+  update. ***CONFIRMED on 9front***: removing `libXt.a` before
+  `mk install` in `lib/xt` was enough, and xawdemo then linked and ran.
+  So the ordering reading stands: the appended `libXtvendor.a` is searched
+  after Xaw.
+- **xawdemo runs on 9front**: the Form layout, the XLFD fonts resolved to
+  native ones, Count's callback, the radio pair and typing into the
+  AsciiText all work. Its two visible gaps, no widget borders and a selected
+  `small` toggle that drew nothing on the first expose, turned out to be one
+  missing piece of the server. See the next section.
+
+### Borders, the server's half of an exposure, and cursors (headless on the host; not yet on 9front)
+
+**An X server paints a window's border and background BEFORE it sends the
+Expose, and xshim never did.** The window code queued Exposes and left the
+pixels alone, so only a widget that cleared its own window ever showed a
+background. *That was the missing `small`.* Xaw shows a set Command or Toggle
+by SWAPPING its colours with `XtSetValues` (`XawCommandToggle`): the window
+background becomes the old foreground, and Label then draws its text in the
+old background colour. A toggle created set has the swap applied before it is
+realized. Its first Expose therefore found an unpainted white window, and
+Label drew white text on it. **Clicking repaired it**, because `XtSetValues`
+on a realized widget calls `XSetWindowBackground` and then `XClearArea`, which
+xshim did honour.
+
+- **`xs_exposerect(w, r)`** (`draw.c`) is the server's job for an absolute
+  rectangle. For each viewable window under it, parents first and children
+  bottom first, it paints the border, then the background, then queues an
+  Expose for the part of the inside that `r` covers. Map exposes the window's
+  subtree. Unmap, destroy and lower expose what the window covered of its
+  parent. A move, resize, border-width or stacking change exposes the parent
+  under the old and the new outer rectangles. A rio resize exposes the whole
+  tree from the root, which is now painted white like rio's own window.
+  *This is more than a server with backing store would send and never
+  less.*
+- **Backgrounds follow X.** `XCreateWindow` with no background attribute is
+  background **None**, which is never painted. It was white before, but it
+  was never painted either, so nothing that worked can change. ParentRelative
+  paints the nearest ancestor's background, tiled from that ancestor's origin.
+  `XCreateSimpleWindow` takes the pixel as before.
+- **Borders**: `xs_win` gained `bw`, `bdpixel` and `bdpix`, appended to the
+  struct. A window's x,y is its border's corner, so `xs_win_abs` adds `bw` at
+  each level and the inside starts `bw` further in. The border is the ring
+  between the outer rectangle and the inside, in the border pixel or the
+  border pixmap tiled from the window's origin. A pointer on the border
+  belongs to the window (`xs_win_outer` in the hit test), with negative
+  coordinates, as in X. `XSetWindowBorder`/`BorderPixmap` repaint at once
+  with no Expose. CWBorderWidth, `XSetWindowBorderWidth`, `XGetGeometry`,
+  `XGetWindowAttributes` and ConfigureNotify all carry the width now. The
+  colour Xaw draws with is xshim's default `*borderColor`, rio's DGreygreen.
+- **Still NOT done: clipping by children and siblings.** A parent's drawing
+  lands on its children and overlapping siblings paint over each other. That
+  was so before, and xawdemo's Form draws nothing of its own.
+- **Cursors** (`xs_cursor.c`, moved out of `xs_misc.c`): each X cursor
+  becomes a libdraw `Cursor`. It is kept as the two planes X paints,
+  foreground and background, and the libdraw `set` (black) and `clr` (white)
+  planes are built from whichever colour is dark, so `XRecolorCursor` works.
+  Plan 9 has no cursor font, so the shapes toolkits ask for are drawn here:
+  the I-beam, the watch, the crosshair, the four-way and two-way resize
+  arrows, the corners, the hand, X_cursor and the target. Each gets a
+  one-pixel outline made from its own pixels, which is what X's cursor-font
+  masks are. **`left_ptr` and every unknown shape are rio's own arrow**
+  (`esetcursor(nil)`). Glyph cursors read the source character as the shape,
+  since every toolkit's glyph cursor comes from the cursor font. Pixmap
+  cursors come from the depth-1 pixmaps' bits, cut to the 16x16 square that
+  keeps the hot spot. **Which cursor shows is X's rule**: the window under the
+  pointer or its nearest ancestor with one, with a pointer grab's cursor
+  overriding it until `XUngrabPointer`. `esetcursor` is called only on a
+  change.
+- **Measured headless**: the draw log of a host xawdemo run shows the set
+  toggle's inside painted `#000000` before its label is drawn, and a
+  `#55aaaa` ring around every widget. Pointer moves give the I-beam over the
+  AsciiText (24 pixels, hot spot 4,8) and the arrow elsewhere.
+  `xshim-test` gained B1-B8 (border geometry, inside origin, Expose on map,
+  and the parent exposed by a destroy, border included) and C1-C6. 0
+  failures. B4 and B8 fail against the old code, which kept every border
+  at 0.
+- **Tk is untouched**: the archive-pull simulation over Tk's 130 objects
+  loads only `xs_atom`, `xs_clip`, `xs_gc` and `xs_region` from libxshim,
+  none of which changed, and Tk defines its own cursor functions.
+- **The headless harness's own limit**: the host libdraw's `draw` only logs.
+  So the log shows what is painted and in what order, and nothing about
+  whether it looks right. That is 9front's to say.
+
+### Fill styles (headless on the host; not yet on 9front)
+
+**FillTiled, FillStippled and FillOpaqueStippled draw their pattern now.**
+They drew solid before, so an insensitive Xaw widget did not grey out.
+`xs_gcsrc` (`draw.c`) picks the source every GC-coloured primitive draws with:
+- **FillSolid**: the foreground.
+- **FillTiled**: the tile pixmap's own image, replicated for the call.
+- **FillStippled**: an RGBA32 image of the stipple, the foreground where it
+  is 1 and transparent where it is 0.
+- **FillOpaqueStippled**: the same with the background for 0.
+
+*Building the stipple as alpha is what makes it one mechanism*: libdraw's
+`line`, `poly`, `fillpoly` and `string` take a source but no mask, and the
+alpha does the masking for all of them.
+
+The pattern is anchored at the drawable's origin plus the GC's tile-stipple
+origin. libdraw aligns the source point with the primitive's anchor (r.min,
+p0, the first point, the text point), so `xs_gcsp` computes it from that
+anchor. Image text stays solid whatever the style, as X defines it, and a
+style whose pixmap is missing draws solid. The RGBA32 bytes are written a, b,
+g, r, i.e. little-endian `r8g8b8a8`, the same order `xs_colour`'s
+`(pixel << 8) | 0xFF` relies on.
+- **Unmeasured where it matters**: there is no `XGetImage` to read the pixels
+  back, and the host libdraw draws nothing, so `xshim-test`'s F1-F6 only say
+  that each style draws. **xawdemo's new Dim button is the measurement.** It
+  toggles Count's sensitivity. Xaw then draws the label with a TILED GC (a
+  2x2 fg/bg checker from `XmuCreateStippledPixmap`) and sets the window's
+  border to a stippled border pixmap. *Predicted*: Count's text and border
+  turn into a checker of black and white. *Refuted by*: solid text (the GC
+  path was not taken), or invisible or wrongly coloured text (the RGBA byte
+  order is wrong).
+- **Tk**: `xs_gc.c` changed only in a comment.
+
+### Crossing events, the implicit grab, button motion (headless on the host; not yet on 9front)
+
+**xshim generated no EnterNotify or LeaveNotify at all**, so no Xaw
+button ever highlighted on hover. Command's translations start with
+`<Enter>: highlight()` and `<Leave>: reset()`, and the reset is also what
+cancels a press dragged off the button. Two neighbours were missing from
+the same pointer path.
+- **Crossings** (`event.c`, `crossing`): when the deepest window under the
+  pointer changes, events go along the path with X's details. Into a child,
+  the window left gets Inferior and the one entered Ancestor; out to a parent
+  it is the reverse. Between unrelated windows it is Nonlinear, and every
+  window passed through gets Virtual or NonlinearVirtual, with `subwindow`
+  naming the child on the path. Only a window selecting the mask gets one:
+  crossings never propagate. The first event comes in from the root.
+- **The implicit grab**: a press with no other button down grabs the
+  pointer for the window that received it. Until the last release, motion
+  and releases go to that window wherever the pointer is, and only it hears
+  crossings (owner_events False). The release then makes the crossings the
+  grab held back, as X's NotifyUngrab ones, but sent with mode NotifyNormal.
+  *Without it a text selection or scrollbar drag stopped at the widget's
+  edge.*
+- **Motion masks**: motion went only to `PointerMotionMask`. It now goes to
+  `ButtonMotionMask` and `Button1MotionMask`..`Button3MotionMask` while that
+  button is down, which is what Xt's `<Btn1Motion>` selects. Button, motion
+  and crossing events carry `state` (Button1Mask upwards, the buttons down
+  before the event) and `root`.
+- **Measured headless** over xawdemo's Count, from the draw log:
+  - hovering draws the highlight rectangle and leaving erases it;
+  - press, drag off and release draws set then unset and fires NO callback;
+  - a click prints `count 1 (small)`.
+  `xshim-test` cannot feed input (it never blocks), so this run is the
+  measurement.
+- `xshim_types.h` gained `XCrossingEvent` (Xlib's layout) as a member of the
+  union, whose size is fixed by its `pad[24]`, plus guarded constants.
+  Tk's pull is still the same four objects.
+
+### Selections and /dev/snarf (headless on the host; not yet on 9front)
+
+PRIMARY and CLIPBOARD both map to rio's snarf buffer. xshim acts as if
+another X client held it. One buffer for both is deliberate: Plan 9 has one,
+Xaw's Text pastes PRIMARY with button 2, and a CLIPBOARD-only bridge would
+leave every Athena program unable to paste from rio.
+
+- **Copy.** When the program takes either selection, `XSetSelectionOwner`
+  queues a `SelectionRequest` for `UTF8_STRING` to the new owner. The
+  requestor is a hidden, unmapped window of xshim's own. The owner answers
+  with `XSendEvent`, which hands that one event to `xs_sel_answer` instead of
+  the queue. The property's bytes go to the snarf buffer. A refusal of
+  `UTF8_STRING` asks again for `STRING`, whose Latin-1 is converted to UTF-8.
+  Taking PRIMARY is what selecting text does in X, so **selecting is
+  snarfing**, as it is between X programs.
+- **Paste.** A conversion of either is answered from the snarf buffer when
+  nothing in the process owns it, or when the buffer no longer holds what
+  xshim last wrote or read. `TARGETS`, `UTF8_STRING`, `STRING`, `TEXT` and
+  `COMPOUND_TEXT` are answered; anything else gets property `None`. `STRING`
+  gets `?` for a rune above 0xFF.
+- **An outside snarf has to reach the owner BEFORE the press that pastes**,
+  because Xt never asks: `XtGetSelectionValue` transfers locally whenever its
+  own `ctx->widget && !ctx->was_disowned`. So `pump` calls `xs_sel_poll` on
+  every button press and key while the process owns one of the two, and a
+  changed buffer queues the old owner's `SelectionClear` ahead of the event.
+  *Answering in `XConvertSelection` alone passed for a pure Xlib requestor
+  and failed for every Xaw paste* — measured: `type type here` with `ABC` in
+  the buffer.
+- **The ownership has to remember the buffer as it was**, because Xt's
+  `XtOwnSelection` calls `XGetSelectionOwner` at once to confirm. With
+  nothing remembered yet, the empty buffer read as an outside snarf, and the
+  new owner was cleared before its answer arrived. *That made copy silently
+  do nothing*: the snarf file stayed empty, which a paste test alone would not
+  have shown.
+- **Every queued event now carries a serial** (`xs_serial`: the last request
+  issued). Xt drops a `SelectionClear` whose serial is older than the
+  `XNextRequest` it took ownership at, so an event stamped 0 was ignored.
+  *That was true of the in-process `SelectionClear` from the start*: a
+  second widget taking PRIMARY never told the first.
+- **Fixed before it shipped**: the snarf write used `OWRITE|OTRUNC`, but
+  `lib/ap/include/libc.h` maps `open` to APE's POSIX `open`, where 16 is not
+  `O_TRUNC`. A shorter copy left the tail of the longer one (`type o→x`).
+  It uses `O_WRONLY|O_TRUNC` now.
+- `XCheckTypedEvent` and `XCheckTypedWindowEvent` were missing and are added.
+  They are ordinary Xlib, and Motif uses both.
+- **Not handled**: Xt's INCR, for a selection above about 256K, is not
+  exported. A selection is never offered to rio in a form other than text.
+
+Measured headless:
+- xawdemo, drag over `type ` in the AsciiText: the snarf file holds `type `.
+- With `héllo→x` in the file, button 2 inserts `héllo→x`, including the
+  arrow, which only `UTF8_STRING` can carry.
+- With the file overwritten with `ABC→` after the copy, button 2 inserts
+  `ABC→`; before the poll it inserted `type `.
+- `xshim-test` S1-S11 give 0 failures. **S11's control fires**: without the
+  serial stamp it is 1 failure.
+
+**Prediction for 9front, with its refutation.** Selecting text in xawdemo,
+then snarf-pasting in a rio window, pastes the selection. Snarfing in rio,
+then button 2 in xawdemo, inserts rio's text. Refuted if the rio paste is
+stale or empty (copy is broken), or xawdemo inserts its own old selection
+(the poll is not reached).
+
+### XPM (`xs_xpm.c`), and the `XDefault*` functions (headless on the host; not yet on 9front)
+
+`XpmReadFileToPixmap` used to answer `XpmOpenFailed`. It is a real reader
+now, written for xshim rather than imported: libXpm is mostly the writer and
+the XImage paths.
+- **Formats.** XPM3 (the C array, with `/* */` and `//` comments skipped
+  and `\"` unescaped) and XPM2 (`! XPM2`, then bare lines). Also
+  `XpmCreatePixmapFromData`, the form an embedded icon takes.
+- **Colours.** The keys are `c`, `g4`, `g` and `m`, tried in that order. A
+  value may be several words (`c dark slate grey`). A fallback colour
+  returns `XpmColorError`, as libXpm does; that is a warning, so the pixmap
+  is still made. `None` is transparent and gives a depth-1 mask. With
+  `XpmColorSymbols`, an `s` name gives the caller's pixel or value.
+- **Attributes returned:** width, height, the hot spot, cpp, ncolors, and
+  with `XpmReturnPixels` the allocated pixels, which `XpmFreeAttributes`
+  frees.
+- **Pixels are painted as runs of one colour**, a rectangle each, because
+  there is no `XPutImage`. The mask gets the same runs with pixel 1.
+- **Limits:** 4096 on a side, cpp at most 8, a 64MB file. There is no writer
+  and no XImage interface.
+
+`xshim-test` P1-P12 give 0 failures. **All twelve passed on the first run,
+so the pixels were read separately**: the host harness's
+`XS_DRAWLOG=all` logs draws into pixmaps too. For the 4x3 icon it shows the
+mask cleared to 0, then each of the five runs painted in its colour in the
+pixmap and with 1 in the mask, with the four transparent corners never
+touched.
+
+The test also found **`XDefaultColormap` missing**, and with it the other
+eight `XDefault*` function forms Xlib.h declares; the macros were all
+there. They are in `xs_xdisplay.c` now. **`default_gc` had never been
+set**, so the `DefaultGC` macro answered NULL. `XOpenDisplay` now makes it
+with X's defaults (foreground 0, background 1).
+
+### LLP64
+
+- **`Actions.c` lost every pointer-sized resource.** Its `set-values()` and
+  `convert()` actions keyed their 8-byte slot on `LONG64`, i.e. on `long`
+  being 8 bytes. That is rightly undefined under kencc while a pointer is 8,
+  so every String resource fell to `bad resource size`. The slot is an
+  `XtArgVal` now (`long long`) and is unguarded.
+- **The other 39 `conversion of pointer to shorter integer` sites are read
+  and benign**: small integers in `XtPointer`s, the `(Window)w` context keys
+  (unique while the heap is below 4 GB, as Xt's own), and comparators over
+  XIDs.
+- **EditresCom.c's `LONG64` arms stay off.** They encode widget ids for the
+  editres wire protocol, which needs an external editres client that does
+  not exist here. Recorded, not fixed.
+
+### Two kencc front-end bugs Xaw found (`sys/lib/tests/condvoid-test.c`)
+
+Both are in `docs/notes/kencc.md`: `c ? (void *)a : (char *)b` typed
+`char *`, and a declared `visible`/`hidden` swallowed in expressions.
+
+### Host harness
+
+`hdl2.c` (scratch) extends the earlier libdraw stand-in:
+- **`openfont` reads the font file's header**, so the XLFD path runs for real
+  against a fake `/lib/font/bit` (`$XS_FONTROOT`).
+- **The script comes from `$XS_SCRIPT`.**
+- **An exhausted script exits 3**, so an idle program is a result and not a
+  timeout.
+
+Two faults of its own, worth knowing:
+- **`xs_xlfd.c` must be compiled with the HOST's headers.** Built against
+  APE's `<dirent.h>` and linked against glibc's `readdir`, the catalogue came
+  back empty and every font failed. *An empty catalogue is the harness until
+  shown otherwise.*
+- **Its `stringn` printed n BYTES where libdraw's n is RUNES**, so correct
+  multibyte drawing printed as garbage.

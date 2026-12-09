@@ -101,7 +101,7 @@ LD=pcc
 # CLAUDE.md.
 CFLAGS= -c -I$CURSRC -I$CURSRC/plan9 -I$CURSRC/common -D_POSIX_SOURCE \
 -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DHAVE_VSNPRINTF -DHAVE_GETTIMEOFDAY -DPDC_FORCE_UTF8 \
--D__bool_true_false_are_defined=1
+-D__bool_true_false_are_defined=1 -DAPEXP_LIBAP_TERMCAP
 
 %.$O: $CURSRC/pdcurses/%.c
 	$CC $CFLAGS $CURSRC/pdcurses/$stem.c

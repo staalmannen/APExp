@@ -76,6 +76,7 @@ xs_win_setroot(int x, int y, unsigned int w, unsigned int h)
 		rootw->allnext = allwins;
 		allwins = rootw;
 		focusw = rootw;
+		rootw->bg = 0xFFFFFF;	/* rio's window is white */
 	}
 	rootw->w = w;
 	rootw->h = h;
@@ -147,7 +148,32 @@ xs_win_destroy(xs_win *w)
 		}
 	if(focusw == w)
 		focusw = rootw;
+	while(w->props != nil){
+		xs_prop *p = w->props;
+
+		w->props = p->next;
+		free(p->data);
+		free(p);
+	}
 	free(w);
+}
+
+/* w becomes the topmost child of p; refused if p is w or inside it */
+void
+xs_win_reparent(xs_win *w, xs_win *p, int x, int y)
+{
+	xs_win *a;
+
+	if(w == nil || p == nil || w == rootw)
+		return;
+	for(a = p; a != nil; a = a->parent)
+		if(a == w)
+			return;
+	unlinkchild(w);
+	w->parent = p;
+	w->x = x;
+	w->y = y;
+	linktop(w);
 }
 
 /* top: move to the top of the stack; otherwise to the bottom */
@@ -163,7 +189,8 @@ xs_win_raise(xs_win *w, int top)
 		linkbottom(w);
 }
 
-/* the absolute top-left of w, in display coordinates */
+/* the absolute top-left of w's inside, in display coordinates: a window's
+ * x,y is its border's corner, so each level adds its border width too */
 void
 xs_win_abs(xs_win *w, int *ax, int *ay)
 {
@@ -172,8 +199,8 @@ xs_win_abs(xs_win *w, int *ax, int *ay)
 	x = rootx;
 	y = rooty;
 	for(; w != nil && w->parent != nil; w = w->parent){
-		x += w->x;
-		y += w->y;
+		x += w->x + (int)w->bw;
+		y += w->y + (int)w->bw;
 	}
 	*ax = x;
 	*ay = y;
@@ -202,12 +229,53 @@ xs_win_visible(xs_win *w, int *x0, int *y0, int *x1, int *y1)
 	if(*y1 < *y0) *y1 = *y0;
 }
 
+/* clip a rectangle to the inside of w and of every ancestor */
+static void
+clipanc(xs_win *a, int *x0, int *y0, int *x1, int *y1)
+{
+	int px, py;
+
+	for(; a != nil; a = a->parent){
+		xs_win_abs(a, &px, &py);
+		if(px > *x0) *x0 = px;
+		if(py > *y0) *y0 = py;
+		if(px + (int)a->w < *x1) *x1 = px + a->w;
+		if(py + (int)a->h < *y1) *y1 = py + a->h;
+	}
+	if(*x1 < *x0) *x1 = *x0;
+	if(*y1 < *y0) *y1 = *y0;
+}
+
+void
+xs_win_outer(xs_win *w, int *x0, int *y0, int *x1, int *y1)
+{
+	int ax, ay, b;
+
+	xs_win_abs(w, &ax, &ay);
+	b = w->bw;
+	*x0 = ax - b;
+	*y0 = ay - b;
+	*x1 = ax + w->w + b;
+	*y1 = ay + w->h + b;
+	clipanc(w->parent, x0, y0, x1, y1);
+}
+
+int
+xs_win_viewable(xs_win *w)
+{
+	for(; w != nil; w = w->parent)
+		if(!w->mapped)
+			return 0;
+	return 1;
+}
+
+/* the border belongs to the window, so a click on it is the window's */
 static int
 inside(xs_win *c, int px, int py)
 {
 	int x0, y0, x1, y1;
 
-	xs_win_visible(c, &x0, &y0, &x1, &y1);
+	xs_win_outer(c, &x0, &y0, &x1, &y1);
 	return px >= x0 && px < x1 && py >= y0 && py < y1;
 }
 

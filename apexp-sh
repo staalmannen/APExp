@@ -16,34 +16,6 @@
 #
 # WHY -r EXISTS. IT IS NOW A FALLBACK, NOT A PREFERENCE.
 #
-# libap's select() does not POLL a descriptor -- it forks a copy
-# process that reads it CONTINUOUSLY, into a shared buffer, for as long
-# as the process lives (ap/plan9/_buf.c, _startbuf/_copyproc). bash is
-# interactive, so readline calls select() on fd 0, so this bash had a
-# process of its own permanently reading the window's /dev/cons.
-#
-# That is invisible while bash is the only thing in the window. It was
-# NOT invisible when bash ran a program that reads the console itself:
-# both were then blocked in a read on the same file, and the kernel
-# handed each keystroke to exactly ONE of them. Under `vts-bash' that
-# showed up as characters silently vanishing -- `echo $SHELL' reaching
-# the session as `hoLL' -- with vts and libap measured exact and the
-# bytes simply never arriving.
-#
-# rc does not use select(), so `-r' has no copy process and no thief.
-# $SHELL stays `bash' either way, so a vts session still runs bash;
-# only the LAUNCHING shell changes.
-#
-# **THE LIBAP BUG IS FIXED** -- terminals are read ON DEMAND now, one
-# outstanding read per request instead of one for ever (the
-# `ondemand'/`want'/`readwait' fields in Muxbuf; _bufmark() is the
-# version marker). CONFIRMED from a plain `apexp-sh': a whole session
-# typed clean with no -r anywhere.
-#
-# So -r is kept for one purpose, and it is a good one: if input ever
-# goes missing again, `-r works and plain apexp-sh does not' separates
-# the copy process from every other explanation in a single command.
-# A workaround that survives as a bisecting tool is worth the eight
 # lines.
 ip/ipconfig loopback /dev/null 127.1
 rfork en
@@ -97,4 +69,4 @@ if(~ $1 -r r rc){
 	echo 'apexp-sh: $SHELL is still bash, so vts-bash still runs bash.'
 	exec rc -i
 }
-exec bash -l
+COLUMNS=32767 exec bash -l

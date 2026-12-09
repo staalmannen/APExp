@@ -4,13 +4,10 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/liblua.a
 LUASRC=../../../external/lua
 
-TARG=lua 
+TARG=lua luac
 
 BIN=$APEXPROOT/$objtype/bin/ape
 
-OFILES=\
-    lua.$O \
-    
 HFILES=\
     $APEXPROOT/sys/include/ape/lauxlib.h \
     $APEXPROOT/sys/include/ape/lua.h \
@@ -23,21 +20,23 @@ UPDATE=\
 	${OFILES:%.$O=%.c}\
 	$APEXPROOT/$objtype/lib/ape/liblua.a
 
-<$APEXPROOT/sys/src/cmd/mkone
+<$APEXPROOT/sys/src/cmd/mkmany
 
 CC=pcc
 LD=pcc
 CFLAGS= -c -I. -D_C99_SNPRINTF_EXTENSION -D_POSIX_SOURCE \
         -D_SUSV2_SOURCE -DLUA_POSIX -DENABLE_CJSON_GLOBAL \
-        -DPlan9 -DMAKE_LUA
+        -DPlan9
 
-%.$O: $LUASRC/%.c
-    $CC $CFLAGS $LUASRC/$stem.c
+lua.$O: $LUASRC/lua.c
+    $CC $CFLAGS -DMAKE_LUA $LUASRC/lua.c
 
-install:V:
-        cp $O.out $BIN/lua
-        
+luac.$O: ${LUASRC}c/luac.c
+    $CC $CFLAGS -DMAKE_LUAC ${LUASRC}c/luac.c
+
 nuke:V:
         rm -f $BIN/lua
-        
+		rm -f $BIN/luac
+
+
 

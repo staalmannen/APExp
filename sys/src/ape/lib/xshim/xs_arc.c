@@ -62,25 +62,26 @@ int
 XDrawArc(Display *dpy, Drawable d, GC gc, int x, int y, unsigned int width,
 	unsigned int height, int angle1, int angle2)
 {
-	Point org, pts[256];
+	Point org, torg, pts[256];
+	Image *dst;
 	Rectangle clip;
 	Image *c;
-	int n, radius;
+	int n, radius, how;
 
 	USED(dpy);
-	if(!xs_target(d, &org, &clip))
+	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
 	if(width == 0 || height == 0)
 		return 1;
 	n = arcpoints(org.x + x, org.y + y, width, height, angle1, angle2, 0, pts);
-	c = xs_colour(gc->foreground);
+	c = xs_gcsrc(dst, gc, org, &torg, &how);
 	if(c == nil)
 		return 0;
 	radius = gc->line_width > 0 ? gc->line_width - 1 : 0;
-	xs_clipbegin(clip);
-	poly(screen, pts, n, 0, 0, radius, c, ZP);
-	xs_clipend();
-	freeimage(c);
+	xs_clipbegin(dst, clip);
+	poly(dst, pts, n, 0, 0, radius, c, xs_gcsp(c, pts[0], torg));
+	xs_clipend(dst);
+	xs_gcdone(c, how);
 	return 1;
 }
 
@@ -88,26 +89,27 @@ int
 XFillArc(Display *dpy, Drawable d, GC gc, int x, int y, unsigned int width,
 	unsigned int height, int angle1, int angle2)
 {
-	Point org, pts[256];
+	Point org, torg, pts[256];
+	Image *dst;
 	Rectangle clip;
 	Image *c;
-	int n;
+	int n, how;
 
 	USED(dpy);
-	if(!xs_target(d, &org, &clip))
+	if((dst = xs_target(d, &org, &clip)) == nil)
 		return 0;
 	if(width == 0 || height == 0)
 		return 1;
 	/* the pie includes the centre; a chord does not */
 	n = arcpoints(org.x + x, org.y + y, width, height, angle1, angle2,
 		gc->arc_mode == ArcPieSlice, pts);
-	c = xs_colour(gc->foreground);
+	c = xs_gcsrc(dst, gc, org, &torg, &how);
 	if(c == nil)
 		return 0;
-	xs_clipbegin(clip);
-	fillpoly(screen, pts, n, ~0, c, ZP);
-	xs_clipend();
-	freeimage(c);
+	xs_clipbegin(dst, clip);
+	fillpoly(dst, pts, n, ~0, c, xs_gcsp(c, pts[0], torg));
+	xs_clipend(dst);
+	xs_gcdone(c, how);
 	return 1;
 }
 

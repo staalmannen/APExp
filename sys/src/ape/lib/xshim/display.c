@@ -9,9 +9,20 @@ static void	*xs_xdpy;	/* the standard display the macros read */
 
 int	xs_expose;
 
+/* the X display clients hold: events carry it, and callbacks get it */
+void*
+xs_xdisplay(void)
+{
+	return xs_xdpy;
+}
+
 /* xs_newxdisplay and xs_resizexdisplay, xs_xdisplay.c */
 extern void	*xs_newxdisplay(int width, int height);
 extern void	xs_resizexdisplay(void *dpy, int width, int height);
+extern void	xs_defaultgc(void *dpy);
+
+/* the extension close hooks, xs_xlib.c */
+extern void	xs_closehooks(void *dpy);
 
 Display*
 XOpenDisplay(char *name)
@@ -25,6 +36,7 @@ XOpenDisplay(char *name)
 	einit(Ekeyboard|Emouse);
 	xs_dpy = display;
 	xs_xdpy = xs_newxdisplay(Dx(screen->r), Dy(screen->r));
+	xs_defaultgc(xs_xdpy);
 	return (Display*)xs_xdpy;
 }
 
@@ -33,6 +45,8 @@ XCloseDisplay(Display *dpy)
 {
 	USED(dpy);
 	if(xs_dpy != nil){
+		/* the hooks see the display still open, as libX11's do */
+		xs_closehooks(xs_xdpy);
 		closedisplay(xs_dpy);
 		xs_dpy = nil;
 		xs_xdpy = nil;
@@ -51,12 +65,6 @@ eresized(int new)
 		xs_resizexdisplay(xs_xdpy, Dx(screen->r), Dy(screen->r));
 	xs_expose = 1;
 }
-
-
-
-
-
-
 
 int
 XFlush(Display *dpy)
