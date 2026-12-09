@@ -4,6 +4,8 @@
 #include <unistd.h>
 #include <sys/wait.h>
 
+extern void _shexec(const char *);
+
 #define MAXFORKS	20
 #define NSYSFILE	3
 #define	tst(a,b)	(*mode == 'r'? (b) : (a))
@@ -43,8 +45,8 @@ popen(char *cmd, char *mode)
 		dup2(hisside, tst(0, 1));
 		for (i=NSYSFILE; i<FOPEN_MAX; i++)
 			close(i);
-		execl("/bin/ape/sh", "sh", "-c", cmd, NULL);
-		_exit(1);
+		_shexec(cmd);	/* returns only if no sh exists */
+		_exit(127);	/* POSIX: the shell could not be run */
 	default:
 		the_fork[ind].pid = pid;
 		the_fork[ind].fd = myside;

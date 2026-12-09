@@ -4659,3 +4659,33 @@ if it differs, the hex names the field. The fixed input is what makes
 the comparison exact rather than a guess, and the hash is what makes a
 hand-copied dump trustworthy — a mis-read byte changes it.
 
+
+## `popen()` and `system()` ran no shell at all under `apexp-sh`
+
+`popen()` exec'd `/bin/ape/sh` and `system()` `/$cputype/bin/ape/sh` --
+stock APE's pdksh. APExp has no pdksh: `cmd/bash/mkfile`'s install rule
+copies bash to `$BIN/sh`, i.e. `$objtype/bin/ape/sh`, and `apexp-sh`
+binds that directory over `/bin`, so APExp's shell is **`/bin/sh`**.
+Under `apexp-sh`, `/bin/ape` is the HOST's `/$cputype/bin/ape`, where
+9front has no `sh`; the `execl` failed, the child did `_exit(1)`, and
+**every `popen()` read an empty pipe and `pclose` answered 256**.
+
+Found through qjs: `std.urlGet` is `popen("curl -s -i -- URL")`, so qpm
+reported `HTTP undefined` for a registry that curl reached fine from the
+prompt. `qpm/tests/urlget-probe.js` named it in one run: `PATH "/bin"`,
+`P2 bytes 0`, `P2 close 256`, and **`popen("curl --version")` reading
+nothing** -- which rules out the network, TLS and curl at once. *An
+empty pipe reads exactly like a command with no output*: the stub that
+answers nothing, one layer down.
+
+Fixed in `plan9/_shexec.c`, shared by both: `/bin/sh` first (what the
+running namespace calls sh -- apexp-sh's bash, or psh's pdksh, bound the
+same way), then the two old paths as fallbacks. The child now exits
+**127** when no shell runs, as POSIX specifies, where it exited 1 -- a
+value any command can return. `sys/lib/tests/popen-test.c`, 0 on gcc;
+sections 2 and 3 check that the COMMAND's status comes back (3 and 5),
+which a missing shell cannot fake. `_shexecmark`.
+
+**A libap fix does not reach a binary already built**: qjs, and anything
+else that calls `popen`/`system`, needs relinking after `mk install` in
+`lib/ap`.

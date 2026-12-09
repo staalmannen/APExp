@@ -4,23 +4,19 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+extern void _shexec(const char *);
+
 int
 system(const char *s)
 {
 	int w, status;
 	pid_t pid;
-	char cmd[30], *oty;
-
-	oty = getenv("cputype");
-	if(!oty)
-		return -1;
 	if(!s)
 		return 1; /* a command interpreter is available */
 	pid = fork();
-	snprintf(cmd, sizeof cmd, "/%s/bin/ape/sh", oty);
 	if(pid == 0) {
-		execl(cmd, "sh", "-c", s, NULL);
-		_exit(1);
+		_shexec(s);	/* returns only if no sh exists */
+		_exit(127);	/* POSIX: the shell could not be run */
 	}
 	if(pid < 0){
 		_syserrno();
