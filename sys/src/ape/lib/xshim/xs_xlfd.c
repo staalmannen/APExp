@@ -516,7 +516,7 @@ fromxlfd(const char *name)
 {
 	char f[NFIELD][64];
 	const char *fams[NALIAS+1];
-	Fent *e, *first, *scal;
+	Fent *e, *first, *scal, *exact;
 	int px, bold, italic, i, res;
 
 	if(!fields(name, f))
@@ -539,21 +539,33 @@ fromxlfd(const char *name)
 		/*
 		 * The first family the catalogue has, unless it is a bitmap of
 		 * the wrong size and a scalable family follows in the list.
+		 * Another family's exact bitmap -- even the first the catalogue
+		 * has -- comes only after a scalable one: it is a different
+		 * family, and the scalable is offered under the asked-for
+		 * name (see renamed) -- so preferring the
+		 * bitmap made Tk, which loads "times" at the size it chose
+		 * from a list holding the scalable, get lucida, and courier 10
+		 * come back as fixed while courier 20 was the mono face.
 		 */
 		families(f[1], fams);
-		first = scal = NULL;
+		first = scal = exact = NULL;
 		for(i = 0; fams[i] != NULL; i++)
 			if((e = best(fams[i], px, bold, italic)) != NULL){
 				if(first == NULL)
 					first = e;
+				if(!e->scalable && (px <= 0 || e->height == px)
+				&& strcasecmp(fams[i], f[1]) == 0)
+					return e;	/* the family itself, exact */
 				if(e->scalable){
 					scal = e;
 					break;
 				}
-				if(px <= 0 || e->height == px)
-					return e;
+				if(exact == NULL && (px <= 0 || e->height == px))
+					exact = e;
 			}
-		return scal != NULL ? scal : first;
+		if(scal != NULL)
+			return scal;
+		return exact != NULL ? exact : first;
 	}
 	/* a pattern family: the nearest of everything that matches it */
 	e = NULL;

@@ -101,6 +101,19 @@ noto(void)
 	p = xs_fontpath("-*-times-medium-r-*-*-14-*-*-*-*-*-*-*");
 	check("N9 exact bitmap times 14 still wins", ends(p, "/times/latin1.14.font"), p);
 	free(p);
+	/*
+	 * A LATER alias family's exact bitmap must not beat the scalable
+	 * face offered under the asked-for name: Tk lists "times", picks
+	 * the scalable at 12 and loads it, and got lucida (font-38.5,
+	 * 40.2); courier 10 came back as pelm/fixed while courier 20 was
+	 * the mono face (frame-12.3).  N6 used 15 for that reason.
+	 */
+	p = xs_fontpath("-*-times-medium-r-*-*-12-*-*-*-*-*-*-*");
+	check("N10 times 12 is NotoSerif, not lucida's exact 12", ends(p, "/NotoSerif/12a/font"), p);
+	free(p);
+	p = xs_fontpath("-*-courier-medium-r-*-*-13-*-*-*-*-*-*-*");
+	check("N11 courier 13 is NotoSansMono, not pelm's exact 13", ends(p, "/NotoSansMono/13a/font"), p);
+	free(p);
 	printf("fontsrv-xcheck: %d failure(s)\n", fails);
 	return fails;
 }

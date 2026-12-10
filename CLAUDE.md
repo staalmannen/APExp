@@ -2903,7 +2903,12 @@ silent:
   xshim's `XDrawRectangle`, fixed; `font-44.x` needs scalable fonts,
   which xshim now takes from fontsrv (`fontsrv-xcheck.sh`, unmeasured on
   9front) -- and **`apexp-sh` starts a session-private fontsrv** over
-  the Noto faces in `sys/lib/fonts` (`fontsrv -f`, empty `-s`). Getting there took libdraw's
+  the Noto faces in `sys/lib/fonts` (`fontsrv -f`, empty `-s`; `ls
+  /mnt/font` lists all eight on 9front). **Run 11 (fontsrv on) is
+110**: `font-44.x` pass, and a face LISTED as `times` LOADED as
+lucida's exact bitmap -- an exact bitmap now wins only for the asked-for
+family (`fontsrv-xcheck` N10/N11); nine metric-dependent ones await run
+12. Getting there took libdraw's
   `einit` not opening `/dev/mouse` and xshim giving a second process in
   a window NO input (rio's `/dev/consctl` is one-per-window too).
   Baseline `docs/notes/tk-xshim-baseline-failing.txt`;

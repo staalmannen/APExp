@@ -1525,7 +1525,48 @@ transcribed** -- and asks where helvetica, times and courier land, plain,
 bold and italic: 9 cases, 0 failures. Its control renames two map
 entries and fires 3. *One of its first cases was wrong*: courier at 13
 answered the `pelm` 13 bitmap, which is the rule working (an exact
-bitmap beats fontsrv), so the case asks for 15. **Not measured on
-9front, and fontsrv's two changes are not compiled here** (no native
+bitmap beats fontsrv), so the case asks for 15. ***CONFIRMED ON 9front***: a fresh `apexp-sh` and `ls /mnt/font` list
+all eight map names, so fontsrv built with `-f`, the relative paths
+resolved, and the empty `-s` mounted without posting. *Whether xshim
+then draws with them is the next question* (a relinked `tktest` or
+xmdemo). Before that run: **fontsrv's two changes are not compiled here** (no native
 headers on the host); `mappath` was checked standalone with gcc.
 
+
+### On 9front: run 11, the first with fontsrv
+
+`Total 10027 Passed 9064 Skipped 853 Failed 110` against run 10's 100.
+By name: **`font-44.1`/`44.2` FIXED** -- the scalable fonts work on
+9front -- and **12 new**: `font-38.5`/`38.6`/`40.2`, `frame-12.3`,
+`scale-8.8`/`8.9`, `textDisp-9.2`/`9.8`/`9.9`, `textTag-16.2`/`16.6`/`16.7`.
+
+***THE FIRST THREE NAME THE BUG: `font actual *-times-xyz-...` ANSWERED
+`lucida`.*** Tk lists `-*-times-*`, is shown the scalable face under the
+name `times` (see `renamed`), picks it at the size it wants and LOADS
+`-plan9-times-...--12-...` -- and `fromxlfd` then walked the alias list
+`times, lucida, ...` and returned lucida's EXACT 12 bitmap, because "an
+exact bitmap beats a scalable font" was applied to ANY family in the
+list. So the list offered one family and the load gave another. The same
+walk made **courier 10 answer `fixed`/`pelm` and courier 20 the mono
+face** -- two families for one Tk font across `font configure -size`,
+which is `frame-12.3`'s shape. *The host harness has no `lucida`
+bitmaps, so it could not show it*; `fontsrv-xcheck`'s `N6` had already
+met the courier half and was moved to 15 as "the rule working".
+
+**Fixed**: an exact bitmap wins only when it is the ASKED-FOR family
+itself; another family's exact bitmap -- even the first the catalogue
+has -- comes after a scalable face. Without fontsrv nothing changes.
+`fontsrv-xcheck.sh` gains a lucida 12 bitmap and **N10** (times 12 is
+NotoSerif) and **N11** (courier 13 is NotoSansMono): the old code fails
+**both**, the first version of the fix failed N11 (pelm was the FIRST
+family the catalogue had, which the first version still trusted). Host
+regression over 13 font-heavy Tk files, with and without a fake fontsrv
+holding the map's names: **identical failing names before and after**.
+
+**The other nine are NOT explained.** `scale-8.8` (`identify` answers
+`{}` at every point), `textDisp-9.2` (`2.15` where `2.1[678]` is
+allowed) and the `textTag-16.x` pick tests depend on real Noto METRICS,
+which the host's fake fonts do not have; all pass headless. Some may be
+the same family split (Tk's default font is helvetica, and lucidasans
+had exact bitmaps), some the tests' tolerances being tuned to X's fonts.
+**Run 12 decides**, and the baseline stays at run 10's 100 until then.
