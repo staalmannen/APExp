@@ -32,7 +32,7 @@ lua.$O: $LUASRC/lua.c
     $CC $CFLAGS -DMAKE_LUA $LUASRC/lua.c
 
 luac.$O: ${LUASRC}c/luac.c
-    $CC $CFLAGS -DMAKE_LUAC ${LUASRC}c/luac.c
+    $CC $CFLAGS -I$LUASRC -DMAKE_LUAC $LUASRC^c/luac.c
 
 nuke:V:
         rm -f $BIN/lua
