@@ -1191,12 +1191,15 @@ again, in that order. *Its first screenshot showed `small: set` twice*,
 which had been left unread rather than taken as a fault, because which
 button was pressed is not in the log.
 
-**Two things LOOK wrong and are not measured**: neither toggle's diamond
-indicator is ever drawn filled, and the left edge of the content is
-clipped (`mdemo:` for `xmdemo:`). The callbacks are right, so the
-state is; what is in question is the DRAWING. The headless draw log is
-where to look first, since the fill is a `XFillPolygon` that either is
-or is not emitted.
+**The diamonds ARE filled, measured in the harness**: `fillpoly` is
+reached for both, white for the unset one and `#cccccc` (the select
+colour) for the set one, which is also drawn SUNKEN (dark edge on top).
+It reads as unfilled on 9front because the indicator is about eleven
+pixels across and the select colour Motif derives from a light-grey
+background is itself a light grey. *The harness had stubbed `fillpoly`
+and `line` as no-ops*, so until they logged, "is the fill drawn" had no
+answer there. **Not measured**: the left edge of the content looking
+clipped (`mdemo:` for `xmdemo:`) in the 9front screenshot.
 
 ## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
 
