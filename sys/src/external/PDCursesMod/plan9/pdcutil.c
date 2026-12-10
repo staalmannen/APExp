@@ -299,9 +299,20 @@ int p9eget(void)
 void p9init(void)
 {
 	int i;
+	char *fontname;
 
-	if (initdraw(0, "/lib/font/bit/fixed/unicode.9x15.font", "curses") < 0)
-		fatal("can't open display");
+	/* APExp: $APEXP_CURSES_FONT picks the font, e.g.
+	 * /lib/font/bit/vga/unicode.font for the 8x16 PC console look.
+	 * It must be FIXED-WIDTH: the grid is sized by the width of "0",
+	 * so a proportional font draws every cell at a different width.
+	 * A font that will not open falls back to the default rather than
+	 * failing, since a typo in a variable should not cost the window. */
+	fontname = getenv("APEXP_CURSES_FONT");
+	if (fontname == nil || *fontname == '\0'
+	    || initdraw(0, fontname, "curses") < 0)
+		if (initdraw(0, "/lib/font/bit/fixed/unicode.9x15.font",
+			     "curses") < 0)
+			fatal("can't open display");
 
 	p9darkmode = getenv("APEXP_CURSES_DARK") != nil;
 	if (p9darkmode)

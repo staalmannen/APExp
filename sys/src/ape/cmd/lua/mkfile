@@ -31,8 +31,12 @@ CFLAGS= -c -I. -D_C99_SNPRINTF_EXTENSION -D_POSIX_SOURCE \
 lua.$O: $LUASRC/lua.c
     $CC $CFLAGS -DMAKE_LUA $LUASRC/lua.c
 
-luac.$O: ${LUASRC}c/luac.c
-    $CC $CFLAGS -I$LUASRC -DMAKE_LUAC $LUASRC^c/luac.c
+# luac.c is THIS directory's: a public-API luac for Lua 5.5.  The one
+# in ../../../external/luac is Lua 5.3's and reaches into internals 5.5
+# changed (L->top is a StkIdRel union now).  The header of luac.c says
+# what that costs: no -l, no combining several files into one chunk.
+luac.$O: luac.c
+    $CC $CFLAGS luac.c
 
 nuke:V:
         rm -f $BIN/lua
