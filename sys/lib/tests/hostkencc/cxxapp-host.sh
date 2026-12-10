@@ -335,15 +335,57 @@ compile_pkg() {			# $1 = package name; echoes "ok fail"
 			o {print; if ($0 !~ /\\$/) exit}
 		' "$1" 2>/dev/null | tr -d '\\' | sed "s/^$2=//"
 	}
-	lrule=$(awk -v t="$1" '$0 ~ "^"t":" {print; exit}' "$d/makefile" 2>/dev/null)
-	lvars=$(printf '%s\n' "$lrule" | grep -o '\$([A-Za-z_][A-Za-z_0-9]*)' \
-		| tr -d '$()' | sort -u)
-	if [ -z "$lvars" ]; then
-		echo "  no '$1:' link rule in $1/makefile -- falling back to OBJECTS=" >&2
-		lvars=OBJECTS
+	# ***AND NOT EVERY PACKAGE HAS A `makefile' AT ALL.***  re2c ships
+	# `Makefile.am', where the authority is not a link rule but
+	# `<prog>_SOURCES' plus `nodist_<prog>_SOURCES' -- automake writes
+	# the rule itself, so there is no `re2c: $(OBJECTS)' line to read
+	# and the fallback above would report nothing.  *The rule stays
+	# "derive from the authority"; which file is the authority is what
+	# differs.*  The expansion has to be RECURSIVE (`re2c_SOURCES' is
+	# `$(re2c_HDR) $(re2c_SRC)') and headers must be dropped, which is
+	# why it is python and not another `expand_var'.
+	objs=
+	amk=$d/Makefile.am
+	if [ -f "$d/makefile" ]; then
+		lrule=$(awk -v t="$1" '$0 ~ "^"t":" {print; exit}' "$d/makefile" 2>/dev/null)
+		lvars=$(printf '%s\n' "$lrule" | grep -o '\$([A-Za-z_][A-Za-z_0-9]*)' \
+			| tr -d '$()' | sort -u)
+		if [ -z "$lvars" ]; then
+			echo "  no '$1:' link rule in $1/makefile -- falling back to OBJECTS=" >&2
+			lvars=OBJECTS
+		fi
+		objs=$(for v in $lvars; do expand_var "$d/makefile" "$v"; done \
+			| tr ' \t' '\n' | grep '\.o$' | sed 's/\.o$/.cpp/' | sort -u)
+	elif [ -f "$amk" ]; then
+		echo "  object list from Makefile.am: $1_SOURCES + nodist_$1_SOURCES" >&2
+		objs=$(python3 -I "$HERE/amsrc.py" "$amk" "$1")
 	fi
-	objs=$(for v in $lvars; do expand_var "$d/makefile" "$v"; done \
-		| tr ' \t' '\n' | grep '\.o$' | sed 's/\.o$/.cpp/' | sort -u)
+	# ***A GENERATED SOURCE IS NOT IN `src/', IT IS IN `bootstrap/'.***
+	# re2c's six generated `.cc' and its `help_re2c.cc' are shipped
+	# pre-generated, which is what makes this port need no re2c and no
+	# bison -- but the names in `Makefile.am' are the `src/' ones, and
+	# the compile loop below SKIPS a file it cannot find.  *A silent
+	# skip would have reported 60 of 67 as a clean run*, the fifth
+	# harness fault's exact shape.  Resolved here, counted, announced,
+	# and a name in neither place is a hard error rather than a skip.
+	if [ -n "$objs" ] && [ -d "$d/bootstrap" ]; then
+		nboot=0; miss=; res=
+		for b in $objs; do
+			if [ -f "$d/$b" ]; then res="$res $b"
+			elif [ -f "$d/bootstrap/$b" ]; then
+				res="$res bootstrap/$b"; nboot=$((nboot + 1))
+			else miss="$miss $b"
+			fi
+		done
+		if [ -n "$miss" ]; then
+			echo "cxxapp-host: $1 names sources that exist in neither" >&2
+			echo "cxxapp-host: the tree nor bootstrap/:$miss" >&2
+			exit 2
+		fi
+		[ "$nboot" -gt 0 ] && \
+			echo "  $nboot pre-generated source(s) taken from bootstrap/" >&2
+		objs=$(printf '%s\n' $res | sort -u)
+	fi
 	# ***AND `-DUNRAR' IS NOT IN `DEFINES'.***  unrar's compile rule is
 	# `$(COMPILE) -D$(WHAT) -c $<' with `WHAT=UNRAR', so the define
 	# that selects the whole program arrives through a SECOND variable
@@ -355,6 +397,24 @@ compile_pkg() {			# $1 = package name; echoes "ok fail"
 		dv=$(expand_var "$d/makefile" "$v" | tr -d ' \t')
 		[ -n "$dv" ] && defs="$defs -D$dv"
 	done
+	# automake keeps them in `AM_CXXFLAGS'.  A `$(var)' left in a value
+	# is replaced by a marked placeholder rather than dropped: re2c's
+	# one such define is a PATH PREFIX concatenated at run time
+	# (`RE2C_STDLIB_DIR + name'), so its value cannot change whether
+	# the file compiles -- but a define that vanished could, and the
+	# placeholder is what tells the reader which happened.
+	if [ -z "$defs" ] && [ -f "$amk" ]; then
+		defs=$(python3 -I "$HERE/amsrc.py" --defines "$amk" "$1")
+		[ -n "$defs" ] && echo "  defines for $1 only: $defs" >&2
+	fi
+	# re2c's generated headers are `src/parse/parser.h' as written and
+	# `bootstrap/src/parse/parser.h' on disk, so the bootstrap tree is
+	# a second include root; and a package whose `config.h' this tree
+	# hand-answers keeps it beside its mkfile, never in the vendored
+	# source -- the same arrangement php and clisp have.
+	pkginc=
+	[ -d "$d/bootstrap" ] && pkginc="$pkginc -I $d/bootstrap"
+	[ -d "$ROOT/sys/src/ape/c++/$1" ] && pkginc="$pkginc -I $ROOT/sys/src/ape/c++/$1"
 	if [ -z "$objs" ]; then
 		echo "cxxapp-host: no object list for $1 -- neither a '$1:' rule" >&2
 		echo "cxxapp-host: nor OBJECTS=, so which .cpp files are" >&2
@@ -383,11 +443,28 @@ compile_pkg() {			# $1 = package name; echoes "ok fail"
 		# other mkfile in this tree does, so that a cross build and a
 		# native one can share a directory.  `.o' is still matched
 		# because that is what this file named them before today.
-		awk '/^OFILES=/{o=1;next} o{if($0 !~ /\\$/) exit; print}' "$mkf" \
+		# ***AND THIS awk DROPPED THE LAST OBJECT.***  It was
+		# `o{if($0 !~ /\\$/) exit; print}' -- exit BEFORE printing --
+		# so the one line of `OFILES' that does not end in a
+		# backslash was never compared, and a drift of exactly one
+		# object at the end of the list could not be reported.  *A
+		# check with a blind spot at a fixed position is the "check
+		# that cannot fail" family*, and it sat inside the very
+		# comparison added because an object list had been wrong for
+		# four rounds.  Print first, then exit.
+		#
+		# **Stems, not `.cpp'**: unrar's sources are `.cpp' and
+		# re2c's are `.cc', so a comparison that rewrites every
+		# object to `foo.cpp' answers "everything differs" for any
+		# package upstream wrote in another extension.  And a
+		# `bootstrap/' prefix is this harness's own resolution, not
+		# part of the name an mkfile would write, so it comes off
+		# both sides.
+		stems() { sed -E 's/^bootstrap\///; s/\.[^.\/]*$//' | sort -u; }
+		awk '/^OFILES=/{o=1;next} o{print; if($0 !~ /\\$/) exit}' "$mkf" \
 			| tr -d '\\\t ' | grep -E '\.(o|\$O)$' \
-			| sed -E 's/\.(o|\$O)$/.cpp/' \
-			| sort -u > "$OUT/mkobjs"
-		printf '%s\n' "$objs" | sort -u > "$OUT/upobjs"
+			| stems > "$OUT/mkobjs"
+		printf '%s\n' "$objs" | stems > "$OUT/upobjs"
 		if ! cmp -s "$OUT/mkobjs" "$OUT/upobjs"; then
 			: > "$OUT/objdrift"
 			echo "  *** OFILES DRIFT: $mkf and the makefile's link rule" >&2
@@ -423,7 +500,7 @@ compile_pkg() {			# $1 = package name; echoes "ok fail"
 			cout=-fsyntax-only
 		fi
 		if g++ -std=c++14 $cout -w -nostdinc++ $EDGDEF $defs \
-			-I "$OUT/shim" -I "$CXXDIR" -I "$d" "$d/$b" 2>>"$OUT/err"
+			-I "$OUT/shim" -I "$CXXDIR" -I "$d" $pkginc "$d/$b" 2>>"$OUT/err"
 		then ok=$((ok + 1)); else bad=$((bad + 1)); echo "$b" >> "$OUT/fails"; fi
 	done
 	[ "$CNAMES" = 1 ] && cnames_report >&2

@@ -3905,3 +3905,128 @@ object list, and re2c has autotools and CMake rather than a makefile
 with an `OBJECTS=` line — **which given the `OBJECTS=` trap is the part
 to get right first**, the link rule being the only place that cannot
 lie.
+
+## re2c, and the `std::pair` that was not there
+
+**`cxxapp-host.sh re2c` answered 11 of 67 objects**, and the list it
+printed was one gap and four small ones:
+
+	145  std::pair      34 of them `.first'/`.second' on a map's value_type
+	 55  std::for_each
+	 11  std::fill
+	  3  std::sort
+	  3  std::make_pair
+
+***THERE WAS NO `std::pair` ANYWHERE IN THE LIBRARY***, measured.
+portable_stl uses `tuple<A, B>` for every two-element value, and
+`map::value_type` was `tuple<key_type const, mapped_type>`. **That is a
+coherent choice inside a library that only has to satisfy itself and is
+not one a PROGRAM can meet**: `it->second` on a map iterator is the most
+ordinary line anyone writes, and a `tuple` has no `second`.
+
+### What made it a retype rather than a second type
+
+The associative containers reach into their value_type through
+`get<0>`/`get<1>` — **45 sites in `tree.h`, `map.h`, `set.h` and
+`value_type_impl.h` alone**. A `pair` with only `first` and `second`
+would have required changing every one of them, and would have been *a
+second convention inside one library*, which this tree's own notes say
+is worse than one deviation. So `pair` is tuple-like: it specialises
+`tuple_size` and `tuple_element` and overloads `get<N>`, and
+**114 two-argument `::std::tuple<...>` spellings across eight container
+files became `::std::pair<...>` by a BALANCED-BRACE rewrite** — the
+first pass was a regex with `[^<>]*`, which cannot cross the `<` in
+`tuple<typename tree<A,B,C>::iterator, bool>` and silently left
+sixteen out-of-line definitions disagreeing with their declarations.
+
+**`pair` has plain constructors and no `make_pair` factory in this
+library's sense.** It allocates nothing, so there is nothing to report;
+reading the `expected` convention off `vector::push_back` and applying
+it here would have produced an `expected<pair>` no caller could put in
+a map.
+
+### Four things that were not in the first draft
+
+**1. `piecewise_construct`, the constructor.** `map::try_emplace` builds
+its value_type as `pair(piecewise_construct, forward_as_tuple(key),
+tuple<>())`, so a `pair` without it compiles everywhere except inside
+the one container the type was added for — and the diagnostic arrives in
+`memory/construct_at.h`, four headers from anything that says `pair`.
+*Caught because `cxx-library-test.cpp` was re-run against the change
+rather than only the new case.*
+
+**2. `piecewise_construct`, the OBJECT.** The tag TYPE was in the
+library and the tag object was not: nothing inside the library needed
+it, since `map` constructs its own `piecewise_construct_t{}`. **The
+declares-the-type-and-not-the-name family**, and this round hit it three
+times — see below.
+
+**3. `sort` used `typename t_iterator::value_type`**, which works for a
+class iterator and not for a POINTER, the commonest random-access
+iterator there is. `cxx-pair-test` section 8 found it on its first run.
+
+**4. The partition was wrong.** The first draft kept the pivot at
+`*first` and guarded both inner scans with `lhv < rhv`, which stops the
+second scan early and leaves elements above the pivot below the split.
+***Sections 8a, 8b, 8c and 8e failed and 8d, 8f, 8g and 8h passed*** —
+the all-equal, two-element, one-element and string cases are exactly the
+ones a broken partition gets right, **which is why that section has
+eight cases and not three.** It is Hoare's original now, which also
+splits an all-equal range down the middle where the pivot-at-the-end
+forms are quadratic on it.
+
+*And the sort is introsort rather than quicksort although `sort` is only
+three call sites in re2c.* The standard requires O(n log n) worst case,
+and a plain quicksort is quadratic on already-sorted input — which is
+the shape a code generator produces, so that is the normal case and not
+a pathological one.
+
+### The three headers that answered an include and not the name
+
+One round, three instances of one family:
+
+- **`<sstream>` gave `basic_string` and not `std::string`.** The alias
+  lives in `string/string.h` and `io/sstream.h` included only
+  `string/basic_string.h`. re2c's `helpers.h` is the ordinary case:
+  `#include <sstream>` at the top, `std::string` in a signature twelve
+  lines down.
+- **`<string>` did not make `std::ostream` visible.** The standard does
+  not require it; libstdc++ and libc++ both do it, because `<string>`
+  declares the stream inserters, and every program assumes it. re2c's
+  `opt.h` has `<string>`, `<vector>`, `<unordered_set>` at the top and
+  `std::ostream &` eight hundred lines down. *This library is a
+  REPLACEMENT standard library, so the question is what real programs
+  need rather than what the wording requires.*
+- **`integral_constant` had the call operator and not `::value`.** The
+  library spells the constant `integral_constant<...>{}()`; programs
+  spell it `::value`. **Every trait here is an ALIAS for a
+  `true_type`/`false_type`**, so the name was missing from exactly one
+  class and adding it there reaches all of them. The call form stays.
+
+### Two containers' constructors, and the convention read rather than chosen
+
+`unordered_set` had no `initializer_list` constructor and `valarray` no
+sizing one, both written in the `make_*`/`clone()` style on the
+reasoning that a constructor which allocates cannot report failure.
+
+***That reasoning was right about the tension and wrong about the
+convention.*** `vector`, `basic_string`, `set` and `map` in this same
+library all have constructors that allocate, and every one resolves it
+the same way: `throw_on_true<bad_alloc>`. **So these were gaps and not
+deviations** — the way to tell was to read the other containers rather
+than reason from the one rule. `deque` has the same gap and nothing has
+asked for it; it is recorded here rather than filled.
+
+**EDG's setjmp EH runs on this machine**, measured by `cxx-ehchain`,
+which is what makes `throw_on_true` a report rather than a `terminate`.
+
+### What re2c itself needed, and it was four lines
+
+`insert` returns `expected<pair<iterator, bool>>` — the exception-free
+convention, correctly applied, since `insert` CAN report. Four call
+sites in `adfa.cc`, `closure.cc`, `minimization.cc` and `ast_to_re.cc`
+read it as a pair; they take `.value()` now, which throws
+`bad_expected_access` on allocation failure, the same posture the
+library's own constructors take.
+
+**67 of 67 objects, 0 failures**, and unrar is still 49 of 49.

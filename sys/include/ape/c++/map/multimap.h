@@ -31,6 +31,7 @@
 #include "../metaprogramming/type_properties/is_nothrow_copy_constructible.h"
 #include "../metaprogramming/type_properties/is_nothrow_default_constructible.h"
 #include "../metaprogramming/type_traits/has_input_iterator_category.h"
+#include "../utility/pair/pair.h"
 #include "../utility/tuple/tuple.h"
 #include "../utility/tuple/tuple_forward_as.h"
 #include "map.h"
@@ -65,7 +66,7 @@ template<class, class, class, class> class map;
 template<class t_key,
          class t_type,
          class t_compare   = ::std::less<t_key>,
-         class t_allocator = ::std::allocator<::std::tuple<t_key const, t_type>>>
+         class t_allocator = ::std::allocator<::std::pair<t_key const, t_type>>>
 class multimap {
 public:
   /**
@@ -79,7 +80,7 @@ public:
   /**
    * @brief Map value type.
    */
-  using value_type      = ::std::tuple<key_type const, mapped_type>;
+  using value_type      = ::std::pair<key_type const, mapped_type>;
   /**
    * @brief Key compare type.
    */
@@ -1182,13 +1183,13 @@ public:
    * Compares the keys to 'key'.
    *
    * @param key Key value to compare the elements to.
-   * @return ::std::tuple<iterator, iterator> ::tuple<> containing a pair of iterators defining the wanted
+   * @return ::std::pair<iterator, iterator> ::tuple<> containing a pair of iterators defining the wanted
    * range: the first pointing to the first element that is not less than 'key' and the second pointing to the first
    * element greater than 'key'. If there are no elements not less than 'key', past-the-end (see end()) iterator is
    * returned as the first element. Similarly if there are no elements greater than 'key', past-the-end iterator is
    * returned as the second element.
    */
-  ::std::tuple<iterator, iterator> equal_range(key_type const &key) {
+  ::std::pair<iterator, iterator> equal_range(key_type const &key) {
     return m_tree.equal_range_multi(key);
   }
 
@@ -1200,13 +1201,13 @@ public:
    * Compares the keys to 'key'.
    *
    * @param key Key value to compare the elements to.
-   * @return ::std::tuple<iterator, iterator> ::tuple<> containing a pair of constant iterators defining the
+   * @return ::std::pair<iterator, iterator> ::tuple<> containing a pair of constant iterators defining the
    * wanted range: the first pointing to the first element that is not less than 'key' and the second pointing to the
    * first element greater than 'key'. If there are no elements not less than 'key', past-the-end (see end()) iterator
    * is returned as the first element. Similarly if there are no elements greater than 'key', past-the-end iterator is
    * returned as the second element.
    */
-  ::std::tuple<const_iterator, const_iterator> equal_range(key_type const &key) const {
+  ::std::pair<const_iterator, const_iterator> equal_range(key_type const &key) const {
     return m_tree.equal_range_multi(key);
   }
 
@@ -1221,7 +1222,7 @@ public:
    *
    * @tparam t_key_like_type
    * @param key_like Alternative value that can be compared to Key.
-   * @return ::std::tuple<iterator, iterator> ::tuple<> containing a pair of iterators defining the wanted
+   * @return ::std::pair<iterator, iterator> ::tuple<> containing a pair of iterators defining the wanted
    * range: the first pointing to the first element that is not less than 'key' and the second pointing to the first
    * element greater than 'key'. If there are no elements not less than 'key', past-the-end (see end()) iterator is
    * returned as the first element. Similarly if there are no elements greater than 'key', past-the-end iterator is
@@ -1230,7 +1231,7 @@ public:
   template<typename t_key_like_type,
            ::std::enable_if_bool_constant_t<::std::is_transparent<t_compare, t_key_like_type>, void *>
            = nullptr>
-  ::std::tuple<iterator, iterator> equal_range(t_key_like_type const &key_like) {
+  ::std::pair<iterator, iterator> equal_range(t_key_like_type const &key_like) {
     return m_tree.equal_range_multi(key_like);
   }
 
@@ -1245,7 +1246,7 @@ public:
    *
    * @tparam t_key_like_type
    * @param key_like Alternative value that can be compared to Key.
-   * @return ::std::tuple<iterator, iterator> ::tuple<> containing a pair of constant iterators defining the
+   * @return ::std::pair<iterator, iterator> ::tuple<> containing a pair of constant iterators defining the
    * wanted range: the first pointing to the first element that is not less than 'key' and the second pointing to the
    * first element greater than 'key'. If there are no elements not less than 'key', past-the-end (see end()) iterator
    * is returned as the first element. Similarly if there are no elements greater than 'key', past-the-end iterator is
@@ -1254,7 +1255,7 @@ public:
   template<typename t_key_like_type,
            ::std::enable_if_bool_constant_t<::std::is_transparent<t_compare, t_key_like_type>, void *>
            = nullptr>
-  ::std::tuple<const_iterator, const_iterator> equal_range(t_key_like_type const &key_like) const {
+  ::std::pair<const_iterator, const_iterator> equal_range(t_key_like_type const &key_like) const {
     return m_tree.equal_range_multi(key_like);
   }
 

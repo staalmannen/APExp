@@ -180,7 +180,11 @@ void minimization_moore(size_t* part, const std::vector<TdfaState*>& states, siz
     for (size_t i = 0; i < count; ++i) {
         TdfaState* s = states[i];
         const moore_key_t k = {s->rule, s->tcid[nchars]};
-        std::pair<moore_init_t::iterator, bool> p = init.insert(std::make_pair(k, i));
+        // APExp: this library's `insert' returns `expected<pair<iterator,bool>>'
+    // (it is exception-free by construction), so the pair is behind
+    // `.value()', which throws `bad_expected_access' on allocation
+    // failure -- the same posture its own containers' constructors take.
+        std::pair<moore_init_t::iterator, bool> p = init.insert(std::make_pair(k, i)).value();
         if (p.second) {
             part[i] = i;
             next[i] = Tdfa::NIL;

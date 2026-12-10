@@ -372,6 +372,27 @@ gates if the `sed` matches nothing.
 header, so it renames the SOURCE with `sed`), and `strerror-xcheck.py`,
 which has to be a script because **APE's errno NUMBERS are its own**, so
 only the NAMES line up.
+***AND `cxxapp-host.sh` READS `Makefile.am` NOW, through
+`hostkencc/amsrc.py`***: for automake the authority is not a link rule
+— automake WRITES the link rule — so it is `<prog>_SOURCES` plus
+`nodist_<prog>_SOURCES`, expanded RECURSIVELY (`re2c_SOURCES` is
+`$(re2c_HDR) $(re2c_SRC)`, and a one-level expansion answers
+`src/main.cc` and nothing else). **A source that is not in the tree is
+looked for in `bootstrap/` and a name in neither is a hard error**,
+because the compile loop SKIPS a file it cannot find and 60 of 67
+would have read as a clean run. ***Its define scrape took every `-D`
+in the file and handed `re2c` an empty `RE2C_LANG`***, which belongs
+to the eleven OTHER programs that file builds — that harness's own
+fault number four, through a different build system — so it reads
+`AM_CXXFLAGS` and `<prog>_CXXFLAGS` only, and leaves out what sits
+inside an `if`/`endif` arm. *Per ASSIGNMENT and not per variable*: the
+first version marked the NAME, and `AM_CXXFLAGS` is appended to both
+inside the arm and outside it, so a define the program really takes
+went missing and the run reported a finding the reader had
+manufactured. **Its OFILES-drift check also dropped the LAST object**
+(it exited before printing the one line that does not end in a
+backslash) and rewrote every object to `.cpp`, which answers
+"everything differs" for a package written in `.cc`.
 **`lzmacrc-xcheck.{c,sh}` GATES, and it is the cheapest thing in this
 family**: it compiles the real `liblzma/check/crc{32,64}_{small,fast}.c`
 with gcc — flags DERIVED from `lib/lzma/mkfile` — and asks for the
@@ -559,6 +580,18 @@ whole file cannot compile against the pre-fix headers, so
 `-DCONTROL_SECTION2_ONLY` leaves the one section that gives a wrong
 ANSWER rather than a wrong diagnostic. Both carry **libstdc++ as the
 reference for one flag** (`-DREFERENCE`).
+***AND `cxx-pair-test.cpp` IS THE THIRD, AND ITS SECTION 8 IS WHY A
+SORT TEST HAS EIGHT CASES.*** The first `sort` here kept the pivot at
+`*first` and guarded both partition scans with `lhv < rhv`, which
+stops the second early: **8a/8b/8c/8e failed and 8d/8f/8g/8h passed**
+— the all-equal, two-element, one-element and string cases are
+exactly the ones a broken partition gets right. Hoare's original now.
+*Its `for_each` control had to be rewritten TWICE*: `return
+t_function();` does not build for a lambda, so it "fired" by proving
+a lambda has no default constructor, and `t_function(func)(*first);`
+is the most vexing parse. **And its control refuses to run unless the
+UNBROKEN subject builds** — the first run reported all three breaks as
+`FIRED (did not build)` while the baseline was broken too.
 
 ***AND `cpp-xcheck/` IS THE CHEAPEST INSTRUMENT IN THIS TREE***:
 `cpp-xcheck.sh` builds kencc's OWN `cpp` with gcc on the build host and
@@ -2572,6 +2605,54 @@ silent:
   exists is not a header that has what is used -- and the instrument
   for the real question is `cxxapp-host.sh`, which needs an object list
   re2c has no makefile for.
+  ***AND THE REAL QUESTION IS ANSWERED: re2c IS 67 OF 67 OBJECTS, 0
+  FAILURES.*** It started at **11 of 67**, and the gap was one type:
+  **145 uses of `std::pair`, which this library did not have at all**,
+  `tuple<A, B>` standing in for it everywhere including
+  `map::value_type` -- *a coherent choice inside a library that only
+  has to satisfy itself and not one a PROGRAM can meet*, since
+  `it->second` on a map iterator is the most ordinary line anyone
+  writes. 114 two-argument `tuple` spellings across eight container
+  files are `pair` now (by BALANCED BRACE: the first pass was a regex
+  that cannot cross the `<` in `tuple<typename tree<A,B,C>::iterator,
+  bool>` and left sixteen out-of-line definitions disagreeing with
+  their declarations), and `pair` is tuple-like -- `get<N>`,
+  `tuple_size`, `tuple_element` -- because the containers index their
+  value_type that way in 45 places.
+  **`for_each`, `fill` and `sort` came with it**, and *`sort` is
+  introsort although it is three call sites*: the standard requires
+  O(n log n) WORST CASE and a plain quicksort is quadratic on sorted
+  input, which is the shape a code generator produces.
+  ***AND THREE HEADERS ANSWERED AN INCLUDE AND NOT THE NAME, IN ONE
+  ROUND***: `<sstream>` gave `basic_string` and not `std::string`,
+  `<string>` did not make `std::ostream` visible (the standard does not
+  require it and libstdc++ and libc++ both do it, so every program
+  assumes it), and `integral_constant` had the call operator and not
+  `::value` -- **every trait here is an ALIAS for a
+  `true_type`/`false_type`, so the name was missing from one class and
+  adding it reaches all of them**. The tag TYPE `piecewise_construct_t`
+  was there and the tag OBJECT was not.
+  ***AND TWO CONSTRUCTORS WERE A GAP WHERE I HAD READ A CONVENTION.***
+  `unordered_set` had no `initializer_list` constructor and `valarray`
+  no sizing one -- both mine, both written in the `make_*` style
+  because a constructor that allocates cannot report failure. *Right
+  about the tension and wrong about the convention*: `vector`,
+  `basic_string`, `set` and `map` in this same library all have such
+  constructors and every one resolves it with
+  `throw_on_true<bad_alloc>`. **The way to tell was to read the other
+  containers rather than reason from the one rule.** `deque` has the
+  same gap, recorded and not filled.
+  **What re2c itself needed was four lines**: `insert` returns
+  `expected<pair<iterator, bool>>`, correctly, since it CAN report, and
+  four call sites read it as a pair. `sys/src/ape/c++/re2c/mkfile`
+  builds it with `eccp -fexceptions`, its `config.h` is hand-answered
+  beside it (26 questions, 8 read), the seven pre-generated units come
+  from upstream's own `bootstrap/` so **no bison, no re2c and no
+  bootstrap re2c**, and `OFILES` is DERIVED by `amsrc.py` from
+  `Makefile.am` rather than transcribed -- with `cxxapp-host.sh`
+  gating on the two agreeing. *Not yet built on the VM*; it is in
+  `sys/src/ape/c++`'s `DIRS`, which is last in the top-level list, so
+  an abort there costs nothing already built.
   ***re2c WAS GATED ON IOSTREAMS, AND "ten missing headers"
   UNDERSTATED IT.*** Measured against the 50 public entrypoints in
   `sys/include/ape/c++`: **five of the ten are the whole iostreams

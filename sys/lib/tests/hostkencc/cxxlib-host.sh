@@ -256,6 +256,140 @@ uset_control() {
 	return $ok
 }
 
+# ---- --pair: `pair' and the three algorithms, both arms ------------
+#
+# ***THE GAP re2c NAMED.***  `cxxapp-host.sh re2c' answered 11 of 67
+# objects, and 145 of the errors were `std::pair' -- a type this
+# library did not have at all, `tuple<A, B>' standing in for it
+# everywhere including `map::value_type'.  This mode is the two-arm
+# test for the type and for `for_each', `fill' and `sort' beside it.
+
+pair_mode() {
+	T=$ROOT/sys/lib/tests/cxx-pair-test.cpp
+	if [ ! -f "$T" ]; then
+		echo "cxxlib-host: no $T" >&2
+		return 2
+	fi
+	rc=0
+	if ! g++ -std=c++14 -DREFERENCE -o "$OUT/pref" "$T" > "$OUT/err.pref" 2>&1; then
+		echo "cxxlib-host: pair REFERENCE arm did not build"
+		sed -n '1,20p' "$OUT/err.pref"
+		return 1
+	fi
+	if "$OUT/pref" > "$OUT/pref.out" 2>&1; then
+		echo "cxxlib-host: pair reference (libstdc++) -- 0 failures"
+	else
+		echo "cxxlib-host: pair reference (libstdc++) -- FAILURES:"
+		grep FAIL "$OUT/pref.out"
+		rc=1
+	fi
+	if ! g++ $CXXFL -o "$OUT/pape" "$T" > "$OUT/err.pape" 2>&1; then
+		echo "cxxlib-host: pair APExp arm did not build"
+		sed -n '1,20p' "$OUT/err.pape"
+		return 1
+	fi
+	if "$OUT/pape" > "$OUT/pape.out" 2>&1; then
+		echo "cxxlib-host: pair APExp headers -- 0 failures"
+	else
+		echo "cxxlib-host: pair APExp headers -- FAILURES:"
+		grep FAIL "$OUT/pape.out"
+		rc=1
+	fi
+	return $rc
+}
+
+pair_control() {
+	T=$ROOT/sys/lib/tests/cxx-pair-test.cpp
+	ok=0
+
+	# ***AND THE BASELINE MUST BUILD FIRST.***  The first run of this
+	# control reported all three breaks as `FIRED (did not build)' --
+	# and they had not fired at all: the UNMODIFIED subject arm did
+	# not build either, because `sort.h' used
+	# `typename t_iterator::value_type' on a pointer.  *A control that
+	# reports a success while measuring a failure of its own is the
+	# wrong-reason family this harness has already been caught by
+	# once*, in `--instantiate', where `No such file or directory'
+	# read as "the control fired".
+	if ! g++ $CXXFL -o "$OUT/pbase" "$T" > "$OUT/err.pbase" 2>&1; then
+		echo "cxxlib-host: pair CONTROL INCONCLUSIVE -- the UNBROKEN"
+		echo "             subject does not build, so a break that also"
+		echo "             fails to build says nothing."
+		return 1
+	fi
+
+	# ***READ THE EXIT STATUS, NOT `grep -c FAIL'.***  The `--deque'
+	# control found this the hard way: a break that corrupts memory
+	# makes the test die before it prints a count, and `grep -c FAIL'
+	# then answers 0 -- which is exactly what a CLEAN run prints.
+	#
+	# **And a sort cannot be controlled by breaking its PIVOT.**  Any
+	# pivot gives a correct quicksort; the median-of-three is about
+	# the time, which this test does not measure.  So the sort break
+	# reverses the insertion sort's comparison, which is a wrong
+	# ANSWER and not a slow one.
+	for which in paircmp foreachret sortcmp; do
+		case $which in
+		paircmp)
+			F=$CXXDIR/utility/pair/pair.h
+			expr='s|return (lhv.first < rhv.first) \|\| (!(rhv.first < lhv.first) \&\& (lhv.second < rhv.second));|return lhv.first < rhv.first;|'
+			name='pair< ignores the second member' ;;
+		foreachret)
+			# ***A WRONG ANSWER AND NOT A COMPILE ERROR.***  The
+			# first version of this break was
+			# `return t_function();', which does not BUILD for a
+			# lambda -- so it fired, and what it proved was that a
+			# lambda has no default constructor.  *A control that
+			# fires by failing to compile cannot tell a test that
+			# detects the bug from one that does not*, which is
+			# exactly the distinction `cxx-striter-test' had to
+			# split its own control over.  Calling a COPY leaves
+			# the caller's functor unchanged, which section 6a
+			# reads and section 6b (a lambda capturing by
+			# reference) does not.
+			F=$CXXDIR/algorithm/for_each.h
+			# The extra parentheses are the MOST VEXING PARSE:
+			# `t_function(func)(*first);' on its own is a
+			# DECLARATION of a function named `func', and the
+			# break then failed to build for a third unrelated
+			# reason.
+			expr='s|    func(\*first);|    (t_function(func))(*first);|'
+			name='for_each updates a copy, so the returned state is lost' ;;
+		sortcmp)
+			F=$CXXDIR/algorithm/sort.h
+			expr='s|      while ((hol != first) \&\& comp(val, \*(hol - 1))) {|      while ((hol != first) \&\& comp(*(hol - 1), val)) {|'
+			name='the insertion sort compares the wrong way round' ;;
+		esac
+		cp "$F" "$OUT/save.h"
+		sed -i "$expr" "$F"
+		if cmp -s "$F" "$OUT/save.h"; then
+			cp "$OUT/save.h" "$F"
+			echo "cxxlib-host: pair CONTROL $which -- the sed matched NOTHING;"
+			echo "             the file moved and the control is measuring the"
+			echo "             harness rather than the library."
+			ok=1
+			continue
+		fi
+		if g++ $CXXFL -o "$OUT/pctl" "$T" > "$OUT/err.pctl" 2>&1; then
+			"$OUT/pctl" > "$OUT/pctl.out" 2>&1
+			st=$?
+			n=$(grep -c FAIL "$OUT/pctl.out" 2>/dev/null)
+			if [ "$st" -ne 0 ]; then
+				echo "cxxlib-host: pair control '$name' FIRED ($n failures)"
+			else
+				echo "cxxlib-host: pair control '$name' DID NOT FIRE -- the"
+				echo "             test cannot see this break, so a clean run"
+				echo "             of it says less than it looks like."
+				ok=1
+			fi
+		else
+			echo "cxxlib-host: pair control '$name' FIRED (did not build)"
+		fi
+		cp "$OUT/save.h" "$F"
+	done
+	return $ok
+}
+
 # ---- --valarray: `valarray', both arms ----------------------------
 #
 # The subject is small on purpose: re2c includes `<valarray>' in five
@@ -538,7 +672,7 @@ PORT=""
 for a in "$@"; do
 	case "$a" in
 	--portable) PORT="-DPSTL_NO_COMPILER_BUILTINS=1" ;;
-	--headers|--control|--run|--vecsplit|--instantiate|--iostream|--deque|--uset|--valarray) mode=$a ;;
+	--headers|--control|--run|--vecsplit|--instantiate|--iostream|--deque|--uset|--valarray|--pair) mode=$a ;;
 	*) echo "cxxlib-host: unknown argument $a" >&2; exit 2 ;;
 	esac
 done
@@ -569,7 +703,7 @@ SYN="-fsyntax-only"
 # the same result*, and the empty list under the heading is the only
 # thing that said so.
 case "$mode" in
---run|--iostream|--deque|--uset|--valarray) SYN="" ;;
+--run|--iostream|--deque|--uset|--valarray|--pair) SYN="" ;;
 esac
 CXXFL="-std=c++14 -nostdinc++ -fno-exceptions -fno-rtti $SYN"
 CXXFL="$CXXFL -I$SHIM -I$CXXDIR $EDGDEF $PORT"
@@ -603,6 +737,12 @@ case "$mode" in
 	uset_mode
 	rc=$?
 	uset_control || rc=1
+	exit $rc
+	;;
+--pair)
+	pair_mode
+	rc=$?
+	pair_control || rc=1
 	exit $rc
 	;;
 --valarray)
