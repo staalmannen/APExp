@@ -1185,9 +1185,18 @@ latter prints SP, SS and the FPU control word `0x37f`.
 text in the label (`label: type here`), the scale drags and reports
 (`scale: 57`), and the radio box calls back. So the root-coordinate and
 timestamp rules hold on the real thing, not only in the harness.
-File > Quit posts and exits. **Not yet read**: the radio box printed `toggle small: set` twice in the run shown, where
-selecting `large` should print `large: set` and `small: unset` -- unread,
-since which button was pressed is not in the log.
+File > Quit posts and exits, and the radio box is ONE-OF-MANY:
+selecting `large` printed `small: unset` then `large: set`, and back
+again, in that order. *Its first screenshot showed `small: set` twice*,
+which had been left unread rather than taken as a fault, because which
+button was pressed is not in the log.
+
+**Two things LOOK wrong and are not measured**: neither toggle's diamond
+indicator is ever drawn filled, and the left edge of the content is
+clipped (`mdemo:` for `xmdemo:`). The callbacks are right, so the
+state is; what is in question is the DRAWING. The headless draw log is
+where to look first, since the fill is a `XFillPolygon` that either is
+or is not emitted.
 
 ## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
 
