@@ -3773,3 +3773,27 @@ VM can ask that question** — a check run by the tool under test is the
 shape this whole item was about. *The direction that IS measured is
 foreign → APExp, and it works now*, which is the one the open bug was
 filed on.
+
+## PDCursesMod's Plan 9 backend draws rio's colours
+
+NetHack in a rio window was a black console inside a white desktop. The
+fix uses the mechanism curses already has for a terminal's own colours:
+`PDC_scr_open` sets `SP->orig_attr` and reports two extra indices, ink
+(16) and paper (17), as `orig_fore`/`orig_back`. The core then puts them
+in pair 0 at `initscr()`, and `_normalize()` maps every `-1` colour to
+them once a program has called `use_default_colors()`. *Nothing in
+`pdcurses/` changed.* They sit above `COLORS` (16), so `init_pair()`
+cannot name them and a program that asks for `COLOR_WHITE` on
+`COLOR_BLACK` still gets it -- which is also what ncurses does for a
+program that calls `start_color()` without `use_default_colors()`.
+
+The 16-colour palette was chosen for black, so on paper `p9putc` draws a
+foreground from a second, darkened palette (`rgbalight[]`); "bright
+white" on white would otherwise be invisible and is drawn as ink.
+`APEXP_CURSES_DARK` set in the environment restores the old look
+entirely. Checked with the host `6c` (`pdcutil.c` needs a stand-in for
+the native `<event.h>`, which only Plan 9 has); not yet seen on screen.
+
+The font is still forced to `unicode.9x15` by `initdraw()`. That is
+deliberate rather than an oversight: curses needs a fixed-width grid,
+and rio's own font may be proportional.
