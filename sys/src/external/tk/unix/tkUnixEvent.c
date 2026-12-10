@@ -18,6 +18,20 @@
 #undef XkbOpenDisplay
 
 /*
+ * APExp: a display with no connection.  xshim (sys/src/ape/lib/xshim) is
+ * Xlib in the same process over libdraw, so ConnectionNumber is -1 and
+ * there is no descriptor for the notifier to wait on.  Such a display gets
+ * no file handler; instead the notifier's sleep is capped at NOFD_POLL_USEC
+ * and each wakeup asks XEventsQueued, which reads only what libdraw already
+ * has and does not block.  20ms is what Tk's own Plan 9 backend used
+ * (P9_POLL_US): Tk's suite drives a child wish over a pipe, and a zero
+ * block time spins both processes.  A display WITH a connection is handled
+ * exactly as upstream handles it.
+ */
+#define NOFD_POLL_USEC	20000
+#define NoConnection(d)	(ConnectionNumber(d) < 0)
+
+/*
  * The following static indicates whether this module has been initialized in
  * the current thread.
  */
@@ -172,8 +186,10 @@ TkpOpenDisplay(
     XRegisterIMInstantiateCallback(dispPtr->display, NULL, NULL, NULL,
 	    InstantiateIMCallback, (XPointer) dispPtr);
 #endif
-    Tcl_CreateFileHandler(ConnectionNumber(display), TCL_READABLE,
-	    DisplayFileProc, dispPtr);
+    if (!NoConnection(display)) {
+	Tcl_CreateFileHandler(ConnectionNumber(display), TCL_READABLE,
+		DisplayFileProc, dispPtr);
+    }
 
     /*
      * Observed weird WidthMMOfScreen() in X on Wayland on a
@@ -236,7 +252,9 @@ TkpCloseDisplay(
 #endif
 
     if (dispPtr->display != 0) {
-	Tcl_DeleteFileHandler(ConnectionNumber(dispPtr->display));
+	if (!NoConnection(dispPtr->display)) {
+	    Tcl_DeleteFileHandler(ConnectionNumber(dispPtr->display));
+	}
 	(void) XSync(dispPtr->display, False);
 	(void) XCloseDisplay(dispPtr->display);
     }
@@ -319,7 +337,13 @@ DisplaySetupProc(
 	 */
 
 	XFlush(dispPtr->display);
-	if (QLength(dispPtr->display) > 0) {
+	if (NoConnection(dispPtr->display)) {
+	    static Tcl_Time pollTime = { 0, NOFD_POLL_USEC };
+
+	    Tcl_SetMaxBlockTime(
+		    XEventsQueued(dispPtr->display, QueuedAfterReading) > 0
+		    ? &blockTime : &pollTime);
+	} else if (QLength(dispPtr->display) > 0) {
 	    Tcl_SetMaxBlockTime(&blockTime);
 	}
     }
@@ -447,6 +471,9 @@ DisplayCheckProc(
     for (dispPtr = TkGetDisplayList(); dispPtr != NULL;
 	    dispPtr = dispPtr->nextPtr) {
 	XFlush(dispPtr->display);
+	if (NoConnection(dispPtr->display)) {
+	    (void) XEventsQueued(dispPtr->display, QueuedAfterReading);
+	}
 	TransferXEventsToTcl(dispPtr->display);
     }
 }
@@ -587,6 +614,19 @@ TkUnixDoOneXEvent(
     for (dispPtr = TkGetDisplayList(); dispPtr != NULL;
 	    dispPtr = dispPtr->nextPtr) {
 	XFlush(dispPtr->display);
+	if (NoConnection(dispPtr->display)) {
+	    if (XEventsQueued(dispPtr->display, QueuedAfterReading) > 0) {
+		blockTime.tv_sec = 0;
+		blockTime.tv_usec = 0;
+		timeoutPtr = &blockTime;
+	    } else if (timeoutPtr == NULL || blockTime.tv_sec > 0
+		    || blockTime.tv_usec > NOFD_POLL_USEC) {
+		blockTime.tv_sec = 0;
+		blockTime.tv_usec = NOFD_POLL_USEC;
+		timeoutPtr = &blockTime;
+	    }
+	    continue;
+	}
 	if (QLength(dispPtr->display) > 0) {
 	    blockTime.tv_sec = 0;
 	    blockTime.tv_usec = 0;
@@ -617,6 +657,12 @@ TkUnixDoOneXEvent(
 
     for (dispPtr = TkGetDisplayList(); dispPtr != NULL;
 	    dispPtr = dispPtr->nextPtr) {
+	if (NoConnection(dispPtr->display)) {
+	    if (XEventsQueued(dispPtr->display, QueuedAfterReading) > 0) {
+		DisplayFileProc(dispPtr, TCL_READABLE);
+	    }
+	    continue;
+	}
 	fd = ConnectionNumber(dispPtr->display);
 	index = fd/(NBBY*sizeof(fd_mask));
 	bit = ((fd_mask)1) << (fd%(NBBY*sizeof(fd_mask)));

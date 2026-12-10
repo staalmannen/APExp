@@ -28,6 +28,37 @@ enqueue(XEvent *e)
 		e->xany.serial = xs_serial();
 	queue[(qhead + qlen) % QLEN] = *e;
 	qlen++;
+	xs_setqlen(xs_xdisplay(), qlen);
+}
+
+/*
+ * Time.  An X server stamps events with its clock in milliseconds, and
+ * clients compare the stamps: Motif's _XmIsEventUnique takes an event with
+ * the serial and time of one it has seen for the same event delivered twice,
+ * so with every time 0 the click on a posted menu's item was dropped as a
+ * repeat of the click that posted it.  The clock is nsec() from the first
+ * call, never running backwards; each device event gets a time later than
+ * the one before, as events from real devices do, and every X event made from
+ * it shares that time, as X's do.
+ */
+static Time	evtime;
+
+static Time
+xs_time(void)
+{
+	static vlong t0;
+	static Time last;
+	vlong n;
+	Time t;
+
+	n = nsec();
+	if(t0 == 0)
+		t0 = n - 1000000;	/* so the first time is 1, not CurrentTime */
+	t = (Time)((n - t0) / 1000000);
+	if(t < last)
+		t = last;
+	last = t;
+	return t;
 }
 
 static void
@@ -37,6 +68,17 @@ newevent(XEvent *e, int type, xs_win *w)
 	e->type = type;
 	e->xany.display = xs_xdisplay();
 	e->xany.window = w->id;
+	switch(type){
+	case KeyPress:
+	case KeyRelease:
+	case ButtonPress:
+	case ButtonRelease:
+	case MotionNotify:
+	case EnterNotify:
+	case LeaveNotify:	/* time is at the same offset in all of these */
+		e->xkey.time = evtime != 0 ? evtime : xs_time();
+		break;
+	}
 }
 
 /* the pointer fields of a button or motion event, relative to w */
@@ -48,8 +90,9 @@ setpointer(XEvent *e, xs_win *w, Point p)
 	xs_win_rel(w, p.x, p.y, &rx, &ry);
 	e->xbutton.x = rx;
 	e->xbutton.y = ry;
-	e->xbutton.x_root = p.x;
-	e->xbutton.y_root = p.y;
+	xs_win_rel(xs_win_root(), p.x, p.y, &rx, &ry);
+	e->xbutton.x_root = rx;	/* from the root window's origin, as X has it */
+	e->xbutton.y_root = ry;
 }
 
 void
@@ -84,7 +127,7 @@ xs_event_property(xs_win *w, Atom atom, int state)
 		return;
 	newevent(&xe, PropertyNotify, w);
 	xe.xproperty.atom = atom;
-	xe.xproperty.time = CurrentTime;
+	xe.xproperty.time = xs_time();	/* when it changed: Motif reads the server time so */
 	xe.xproperty.state = state;
 	enqueue(&xe);
 }
@@ -124,6 +167,140 @@ xs_event_struct(xs_win *w, int type)
 	}
 }
 
+/*
+ * CreateNotify, to the parent only and only for SubstructureNotifyMask, as X
+ * sends it (the new window has selected nothing yet).  XCreateWindowEvent is
+ * XConfigureEvent's layout field for field up to border_width, with parent
+ * where event is, which is how it is filled here: xshim_types.h carries no
+ * xcreatewindow member, and adding one is another collision for the header
+ * sweep's TOGETHER case.  Tk's embedding is the client: a container learns
+ * its embedded window's wrapper from this and nothing else, and without it
+ * every `toplevel -use' stayed 1x1 inside a correctly sized container.
+ */
+#ifndef CreateNotify
+#define CreateNotify	16	/* X.h; xshim_types.h does not carry it */
+#endif
+
+void
+xs_event_create(xs_win *w)
+{
+	XEvent xe;
+	xs_win *p;
+
+	p = w->parent;
+	if(p == nil || !(p->mask & SubstructureNotifyMask))
+		return;
+	newevent(&xe, CreateNotify, p);
+	xe.xconfigure.event = p->id;		/* xcreatewindow.parent */
+	xe.xconfigure.window = w->id;
+	xe.xconfigure.x = w->x;
+	xe.xconfigure.y = w->y;
+	xe.xconfigure.width = w->w;
+	xe.xconfigure.height = w->h;
+	xe.xconfigure.border_width = w->bw;
+	enqueue(&xe);
+}
+
+/*
+ * VisibilityNotify for a window that has just become viewable, and for every
+ * mapped window below it, parents first and ahead of the exposes, which is
+ * X's order.  Tk will not move the focus to a window that is not yet mapped:
+ * it hangs a handler on VisibilityNotify and does it then (tkFocus.c,
+ * FocusMapProc) -- so without this, `focus .w` before the first `update`,
+ * which is how nearly every script and test sets it, was never carried out.
+ * `tkwait visibility` waits on the same event.
+ *
+ * The state is always Unobscured.  X would compute it from the stacking, and
+ * nothing here has been found to read it beyond "it came"; computing it is
+ * the clip code's work (xs_clip.c) and is left for a client that needs it.
+ */
+static void
+visibility(xs_win *w)
+{
+	XEvent xe;
+	xs_win *c;
+
+	if(w->mask & VisibilityChangeMask){
+		newevent(&xe, VisibilityNotify, w);
+		xe.xvisibility.state = VisibilityUnobscured;
+		enqueue(&xe);
+	}
+	for(c = w->first; c != nil; c = c->next)
+		if(c->mapped)
+			visibility(c);
+}
+
+void
+xs_event_visibility(xs_win *w)
+{
+	if(w != nil && xs_win_viewable(w))
+		visibility(w);
+}
+
+/*
+ * After XCopyArea or XCopyPlane with graphics_exposures set: a GraphicsExpose
+ * for each part of the destination whose source could not be read, or one
+ * NoExpose if every part could.  sr is the source rectangle and avail what of
+ * the source could be read, both on the source's image; dp is where sr.min
+ * lands, in the destination's own coordinates.  X sends these whatever the
+ * window's event mask, the GC being what asked for them.
+ *
+ * "Could not be read" is the part of sr outside avail, which for a window
+ * is its visible rectangle and for a pixmap its bounds.  X also counts the
+ * parts of a window's source covered by a sibling; those are read here as
+ * whatever is on the rio window there, which is what xs_pixmap.c's copy
+ * already says.
+ *
+ * Tk's TkScrollWindow (unix/tkUnixDraw.c) needs this outright: it copies
+ * and then loops on Tcl_ServiceEvent until a GraphicsExpose with count 0
+ * or a NoExpose arrives, with no other exit, so without either every
+ * scroll of a text, listbox or canvas spun for ever.  The rectangles it is
+ * told about are the ones it redraws.
+ */
+void
+xs_event_copyexpose(Drawable d, Rectangle sr, Rectangle avail, Point dp, int major)
+{
+	Rectangle in, piece[4];
+	XEvent xe;
+	int n, i;
+
+	n = 0;
+	in = sr;
+	if(!rectclip(&in, avail))
+		piece[n++] = sr;
+	else{
+		if(in.min.y > sr.min.y)
+			piece[n++] = Rect(sr.min.x, sr.min.y, sr.max.x, in.min.y);
+		if(in.max.y < sr.max.y)
+			piece[n++] = Rect(sr.min.x, in.max.y, sr.max.x, sr.max.y);
+		if(in.min.x > sr.min.x)
+			piece[n++] = Rect(sr.min.x, in.min.y, in.min.x, in.max.y);
+		if(in.max.x < sr.max.x)
+			piece[n++] = Rect(in.max.x, in.min.y, sr.max.x, in.max.y);
+	}
+	memset(&xe, 0, sizeof xe);
+	xe.xany.display = xs_xdisplay();
+	if(n == 0){
+		xe.type = NoExpose;
+		xe.xnoexpose.drawable = d;
+		xe.xnoexpose.major_code = major;
+		enqueue(&xe);
+		return;
+	}
+	for(i = 0; i < n; i++){
+		xe.type = GraphicsExpose;
+		xe.xany.serial = 0;
+		xe.xgraphicsexpose.drawable = d;
+		xe.xgraphicsexpose.x = piece[i].min.x - sr.min.x + dp.x;
+		xe.xgraphicsexpose.y = piece[i].min.y - sr.min.y + dp.y;
+		xe.xgraphicsexpose.width = Dx(piece[i]);
+		xe.xgraphicsexpose.height = Dy(piece[i]);
+		xe.xgraphicsexpose.count = n - 1 - i;
+		xe.xgraphicsexpose.major_code = major;
+		enqueue(&xe);
+	}
+}
+
 void
 xs_event_queue(XEvent *e)
 {
@@ -132,9 +309,14 @@ xs_event_queue(XEvent *e)
 
 /* after rio resizes or uncovers the window, the whole tree is exposed: painted
  * by the server's rule and each window told, parents first */
+static void focuscheck(void);
+static void pointercheck(void);
+
 static void
 flushexpose(void)
 {
+	focuscheck();
+	pointercheck();
 	if(!xs_expose)
 		return;
 	xs_expose = 0;
@@ -180,12 +362,16 @@ isinside(xs_win *a, xs_win *w)	/* w is a or below it */
 /* a crossing event on w, unless the grab says otherwise: while a button is
  * held only the grab window hears about crossings, as X's implicit grab
  * (owner_events False) has it */
+static xs_win	*vanishing;	/* see xs_event_vanish */
+
 static void
 cross(int type, xs_win *w, int detail, xs_win *sub, Point p, int buttons)
 {
 	XEvent xe;
 	int rx, ry;
 
+	if(vanishing != nil && isinside(vanishing, w))
+		return;		/* unviewable now: X sends it nothing */
 	if(w == nil || !(w->mask & (type == EnterNotify ? EnterWindowMask : LeaveWindowMask)))
 		return;
 	if(grabid != 0 && w->id != grabid)
@@ -196,8 +382,9 @@ cross(int type, xs_win *w, int detail, xs_win *sub, Point p, int buttons)
 	xe.xcrossing.subwindow = sub != nil ? sub->id : None;
 	xe.xcrossing.x = rx;
 	xe.xcrossing.y = ry;
-	xe.xcrossing.x_root = p.x;
-	xe.xcrossing.y_root = p.y;
+	xs_win_rel(xs_win_root(), p.x, p.y, &rx, &ry);
+	xe.xcrossing.x_root = rx;
+	xe.xcrossing.y_root = ry;
 	xe.xcrossing.mode = NotifyNormal;
 	xe.xcrossing.detail = detail;
 	xe.xcrossing.same_screen = True;
@@ -270,6 +457,135 @@ crossing(Point p, int buttons)
 		leavevirtual(a, c, NotifyNonlinearVirtual, p, buttons);
 		entervirtual(c, b, NotifyNonlinearVirtual, p, buttons);
 		cross(EnterNotify, b, NotifyNonlinear, nil, p, buttons);
+	}
+}
+
+/*
+ * The window the pointer is in is being unmapped or destroyed: w, the top of
+ * the subtree going, is already marked unmapped and is still in the tree.
+ * X sends the crossings as though the pointer had moved from the old window
+ * to the one now under it, and none to the windows that are going, since
+ * they are no longer viewable -- so destroying a frame under the pointer
+ * gives its parent EnterNotify, detail Inferior, and nothing else.  Without
+ * this the pointer stayed `in' a window that no longer existed until the
+ * mouse next moved, and Tk's event-9.x saw no crossing at all.
+ */
+void
+xs_event_vanish(xs_win *w)
+{
+	xs_win *a;
+
+	if(underid == 0 || (a = xs_win_find(underid)) == nil || !isinside(w, a))
+		return;
+	vanishing = w;
+	crossing(lastmouse.xy, lastmouse.buttons);
+	vanishing = nil;
+}
+
+/*
+ * The window under the pointer can change with no mouse movement at all: a
+ * window mapped, moved, resized or raised under it.  X sends the crossings
+ * then, as though the pointer had moved, and this does too, lazily, on the
+ * next look at the queue -- the same point as the focus check below.  Without
+ * it the pointer stayed `in' whatever it last moved into, so a frame packed
+ * under a still pointer was never entered, and destroying it then had nothing
+ * to report either (xs_event_vanish needs the pointer to be IN the window
+ * going).  Not before the first position is known: underid 0 is the pointer
+ * nobody has seen yet, and the screen corner is not a place it has been.
+ * The windows that are going are handled eagerly, by xs_event_vanish, since
+ * once they are gone their ancestry is too.
+ */
+static void
+pointercheck(void)
+{
+	if(underid != 0)
+		crossing(lastmouse.xy, lastmouse.buttons);
+}
+
+/*
+ * Focus events.  The focus window is xs_win_focus(): the one XSetInputFocus
+ * named, or, with none named, the topmost mapped top-level -- the rio window
+ * has the keyboard, so something in it does.  Whenever that changes, by any
+ * call at all (a set, a map, an unmap, a destroy, a restack), X's sequence
+ * is sent between the old and the new: FocusOut up from the old, FocusIn
+ * down to the new, with the same Ancestor/Inferior/Virtual/Nonlinear
+ * details the crossings above use.  It is checked lazily, on the next look
+ * at the queue, which is when a client could first see it.
+ *
+ * Tk on X depends on it outright: it learns that a top-level has the focus
+ * ONLY from a FocusIn on its wrapper with detail Ancestor or Nonlinear
+ * (tkFocus.c, TkFocusFilterEvent), and until then sends no key anywhere --
+ * so `focus -force` answered "" and every key binding in bind.test was
+ * silent.  Xt's and Motif's keyboard traversal read the same events.
+ *
+ * The id, not a pointer, is what is remembered, so a focus window that has
+ * been destroyed reads as None: the next focus comes in Nonlinear from
+ * nowhere, as X has it for a focus that reverted.
+ */
+static XID	focusid;
+
+static void
+focusev(int type, xs_win *w, int detail)
+{
+	XEvent xe;
+
+	if(w == nil || !(w->mask & FocusChangeMask))
+		return;
+	newevent(&xe, type, w);
+	xe.xfocus.mode = NotifyNormal;
+	xe.xfocus.detail = detail;
+	enqueue(&xe);
+}
+
+/* FocusIn on the windows strictly between top and w, top first (top nil:
+ * from the root down) */
+static void
+focusinvirtual(xs_win *top, xs_win *w, int detail)
+{
+	xs_win *c;
+
+	c = top != nil ? childtoward(top, w) : xs_win_root();
+	for(; c != nil && c != w; c = childtoward(c, w))
+		focusev(FocusIn, c, detail);
+}
+
+static void
+focusoutvirtual(xs_win *w, xs_win *top, int detail)
+{
+	xs_win *c;
+
+	for(c = w->parent; c != nil && c != top; c = c->parent)
+		focusev(FocusOut, c, detail);
+}
+
+static void
+focuscheck(void)
+{
+	xs_win *a, *b, *c;
+
+	b = xs_win_focus();
+	if(b == nil || b->id == focusid)
+		return;
+	a = focusid != 0 ? xs_win_find(focusid) : nil;
+	focusid = b->id;
+	if(a == nil){
+		focusinvirtual(nil, b, NotifyNonlinearVirtual);
+		focusev(FocusIn, b, NotifyNonlinear);
+	}else if(isinside(a, b)){
+		focusev(FocusOut, a, NotifyInferior);
+		focusinvirtual(a, b, NotifyVirtual);
+		focusev(FocusIn, b, NotifyAncestor);
+	}else if(isinside(b, a)){
+		focusev(FocusOut, a, NotifyAncestor);
+		focusoutvirtual(a, b, NotifyVirtual);
+		focusev(FocusIn, b, NotifyInferior);
+	}else{
+		for(c = a->parent; c != nil && !isinside(c, b); c = c->parent)
+			;
+		focusev(FocusOut, a, NotifyNonlinear);
+		focusoutvirtual(a, c, NotifyNonlinearVirtual);
+		focusinvirtual(c, b, NotifyNonlinearVirtual);
+		focusev(FocusIn, b, NotifyNonlinear);
 	}
 }
 
@@ -362,8 +678,11 @@ pump(void)
 	xs_win *w;
 	ulong id;
 	int i, changed, press;
+	Time t;
 
 	id = eread(Ekeyboard|Emouse, &ev);
+	t = xs_time();
+	evtime = t > evtime ? t : evtime + 1;
 	/* a paste is a press: an outside snarf has to be seen before it */
 	if((id & Ekeyboard) || ((id & Emouse) && (ev.mouse.buttons & ~lastmouse.buttons)))
 		xs_sel_poll();
@@ -417,6 +736,7 @@ dequeue(int i, XEvent *e)
 		queue[(qhead + j) % QLEN] = queue[(qhead + j - 1) % QLEN];
 	qhead = (qhead + 1) % QLEN;
 	qlen--;
+	xs_setqlen(xs_xdisplay(), qlen);
 }
 
 /* block until the queue holds something */
@@ -474,6 +794,7 @@ XPutBackEvent(Display *dpy, XEvent *e)
 	qhead = (qhead + QLEN - 1) % QLEN;
 	queue[qhead] = *e;
 	qlen++;
+	xs_setqlen(xs_xdisplay(), qlen);
 	return 0;
 }
 
@@ -576,6 +897,215 @@ XCheckTypedWindowEvent(Display *dpy, Window w, int type, XEvent *e)
 	return checktyped(w, 0, type, e);
 }
 
+/*
+ * The masked forms: an event matches when its type is one the mask selects,
+ * as libX11's _Xevent_to_mask has it.  Types no mask selects (ClientMessage,
+ * the selection events, MappingNotify) never match, which is X's rule too:
+ * they reach a client only through XNextEvent and the typed calls.
+ */
+/* the event names xshim_types.h does not carry, with X.h's values */
+#ifndef Button2MotionMask
+#define Button2MotionMask	(1L<<9)
+#endif
+#ifndef Button3MotionMask
+#define Button3MotionMask	(1L<<10)
+#endif
+#ifndef Button4MotionMask
+#define Button4MotionMask	(1L<<11)
+#endif
+#ifndef Button5MotionMask
+#define Button5MotionMask	(1L<<12)
+#endif
+#ifndef CirculateNotify
+#define CirculateNotify	26
+#endif
+#ifndef CirculateRequest
+#define CirculateRequest	27
+#endif
+#ifndef ColormapChangeMask
+#define ColormapChangeMask	(1L<<23)
+#endif
+#ifndef ColormapNotify
+#define ColormapNotify	32
+#endif
+#ifndef ConfigureRequest
+#define ConfigureRequest	23
+#endif
+#ifndef CreateNotify
+#define CreateNotify	16
+#endif
+#ifndef FocusChangeMask
+#define FocusChangeMask	(1L<<21)
+#endif
+#ifndef FocusIn
+#define FocusIn	9
+#endif
+#ifndef FocusOut
+#define FocusOut	10
+#endif
+#ifndef GraphicsExpose
+#define GraphicsExpose	13
+#endif
+#ifndef GravityNotify
+#define GravityNotify	24
+#endif
+#ifndef KeymapNotify
+#define KeymapNotify	11
+#endif
+#ifndef KeymapStateMask
+#define KeymapStateMask	(1L<<14)
+#endif
+#ifndef MapRequest
+#define MapRequest	20
+#endif
+#ifndef NoExpose
+#define NoExpose	14
+#endif
+#ifndef PointerMotionHintMask
+#define PointerMotionHintMask	(1L<<7)
+#endif
+#ifndef ReparentNotify
+#define ReparentNotify	21
+#endif
+#ifndef ResizeRedirectMask
+#define ResizeRedirectMask	(1L<<18)
+#endif
+#ifndef ResizeRequest
+#define ResizeRequest	25
+#endif
+#ifndef SubstructureRedirectMask
+#define SubstructureRedirectMask	(1L<<20)
+#endif
+#ifndef VisibilityChangeMask
+#define VisibilityChangeMask	(1L<<16)
+#endif
+#ifndef VisibilityNotify
+#define VisibilityNotify	15
+#endif
+
+static long
+typemask(int type)
+{
+	enum { SN = StructureNotifyMask|SubstructureNotifyMask };
+
+	switch(type){
+	case KeyPress:		return KeyPressMask;
+	case KeyRelease:	return KeyReleaseMask;
+	case ButtonPress:	return ButtonPressMask;
+	case ButtonRelease:	return ButtonReleaseMask;
+	case MotionNotify:	return PointerMotionMask|PointerMotionHintMask|
+					Button1MotionMask|Button2MotionMask|
+					Button3MotionMask|Button4MotionMask|
+					Button5MotionMask|ButtonMotionMask;
+	case EnterNotify:	return EnterWindowMask;
+	case LeaveNotify:	return LeaveWindowMask;
+	case FocusIn:
+	case FocusOut:		return FocusChangeMask;
+	case KeymapNotify:	return KeymapStateMask;
+	case Expose:
+	case GraphicsExpose:
+	case NoExpose:		return ExposureMask;
+	case VisibilityNotify:	return VisibilityChangeMask;
+	case CreateNotify:	return SubstructureNotifyMask;
+	case DestroyNotify:
+	case UnmapNotify:
+	case MapNotify:
+	case ReparentNotify:
+	case ConfigureNotify:
+	case GravityNotify:
+	case CirculateNotify:	return SN;
+	case MapRequest:
+	case ConfigureRequest:
+	case CirculateRequest:	return SubstructureRedirectMask;
+	case ResizeRequest:	return ResizeRedirectMask;
+	case PropertyNotify:	return PropertyChangeMask;
+	case ColormapNotify:	return ColormapChangeMask;
+	}
+	return 0;
+}
+
+/* the first queued event the mask selects, for w unless any; never blocks */
+static int
+findmasked(Window w, int any, long mask)
+{
+	int i;
+	XEvent *q;
+
+	for(i = 0; i < qlen; i++){
+		q = &queue[(qhead + i) % QLEN];
+		if((typemask(q->type) & mask) && (any || q->xany.window == w))
+			return i;
+	}
+	return -1;
+}
+
+static void
+waitmasked(Window w, int any, long mask, XEvent *e)
+{
+	int i;
+
+	for(;;){
+		flushexpose();
+		if((i = findmasked(w, any, mask)) >= 0){
+			dequeue(i, e);
+			return;
+		}
+		pump();
+	}
+}
+
+static Bool
+checkmasked(Window w, int any, long mask, XEvent *e)
+{
+	int i;
+
+	XEventsQueued(xs_xdisplay(), QueuedAfterReading);
+	if((i = findmasked(w, any, mask)) < 0)
+		return False;
+	dequeue(i, e);
+	return True;
+}
+
+int
+XMaskEvent(Display *dpy, long mask, XEvent *e)
+{
+	USED(dpy);
+	waitmasked(None, 1, mask, e);
+	return 0;
+}
+
+int
+XWindowEvent(Display *dpy, Window w, long mask, XEvent *e)
+{
+	USED(dpy);
+	waitmasked(w, 0, mask, e);
+	return 0;
+}
+
+Bool
+XCheckMaskEvent(Display *dpy, long mask, XEvent *e)
+{
+	USED(dpy);
+	return checkmasked(None, 1, mask, e);
+}
+
+Bool
+XCheckWindowEvent(Display *dpy, Window w, long mask, XEvent *e)
+{
+	USED(dpy);
+	return checkmasked(w, 0, mask, e);
+}
+
+/* nothing is ever grabbed or frozen, so there is nothing to release */
+int
+XAllowEvents(Display *dpy, int mode, Time t)
+{
+	USED(dpy);
+	USED(mode);
+	USED(t);
+	return 1;
+}
+
 /* there is no input method, so nothing is ever filtered */
 Bool
 XFilterEvent(XEvent *e, Window w)
@@ -641,10 +1171,11 @@ XQueryPointer(Display *dpy, Window w, Window *root, Window *child,
 	wn = xs_win_find(w);
 	if(root != nil)
 		*root = XSHIM_ROOT;
+	xs_win_rel(xs_win_root(), p.x, p.y, &rx, &ry);
 	if(root_x != nil)
-		*root_x = p.x;
+		*root_x = rx;
 	if(root_y != nil)
-		*root_y = p.y;
+		*root_y = ry;
 	target = xs_win_at(p.x, p.y);
 	if(child != nil){
 		*child = None;
@@ -704,6 +1235,9 @@ XWarpPointer(Display *dpy, Window src, Window dst, int sx, int sy,
 		p = Pt(ax + dx, ay + dy);
 	}
 	emoveto(p);
+	/* X: `just as if the user had instantaneously moved the pointer', so
+	 * the crossings now and not when the mouse next reports */
+	crossing(p, lastmouse.buttons);
 	lastmouse.xy = p;
 	xs_cursor_track(p);
 	return 1;

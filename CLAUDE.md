@@ -2883,6 +2883,14 @@ silent:
   the pid are what worked.
 - **itcl** — done. 10 failures, all upstream or Tcl 9's, two settled at
   source, none ours.
+- **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
+  xmdemo) and neither has run on 9front; out of the default build.
+  `docs/notes/xshim.md` has the build order and what each found in xshim.
+- **Tk is on xshim now too** — built from its stock `unix/` backend;
+  `tk/plan9` and `tk/xlib` are DELETED. Headless on the host only, so
+  **the 177-failure Tk baseline below is the retired backend's and must
+  be re-measured on 9front** (`mk distclean` first), compared by name.
+  `docs/notes/xshim.md`, "Tk on its stock UNIX backend".
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE
@@ -3139,7 +3147,7 @@ covers what you are about to touch; do not re-derive from scratch.
 | `docs/notes/kencc.md` | the Plan 9 compilers: every patch to `cc`, `[1-9]c`, `[1-9]l` and `cpp`, C99/C11/C23 status, and the silent code-generation bugs (the 6c spill, the sign of zero, hex floats, `bool`, mixed-signedness `op=`) |
 | `docs/notes/libap.md` | `sys/src/ape/lib/ap/` by directory: locale, math, malloc, thread, signal, process, aio |
 | `docs/notes/invariants.md` | the traps that bite silently: ABI widths, variadic sentinels, missing prototypes, `free()`'s contract, amd64 setjmp/longjmp, the FP environment, header search order, and the stdio bugs found through flex |
-| `docs/notes/tk-plan9.md` | the `sys/src/external/tk/plan9/` backend and Tk's own suite, runs 1 to 16. Also the `HFILES` trap and the gcc syntax check, which apply tree-wide |
+| `docs/notes/tk-plan9.md` | the RETIRED `sys/src/external/tk/plan9/` backend and Tk's own suite, runs 1 to 16. Also the `HFILES` trap and the gcc syntax check, which apply tree-wide |
 | `docs/notes/vts.md` | the VT emulator and its two clients: what `vtwin` and `vts-attach` are, why the missing piece is inside `vts/session.c`, and the order of work |
 | `docs/notes/tcl-suite.md` | Tcl's suite: the allocator, sockets and the missing loopback, `shutdown()`, `listen()`, `select()` and `ap/plan9/_buf.c`, `fd_set`, the `chan-io` hangs, the per-name baselines (43, then 42), and itcl |
 | `docs/notes/bash.md` | the bash campaign: the allocation storm and the twelve instrument faults it cost, the fourteen `config.h` features, printf, strftime, strtoull, strerror, dup, readdir, and the per-file state of its suite |
@@ -3768,7 +3776,8 @@ lists are BY NAME in `docs/notes/tcl-suite.md` with the extraction
 command; the log is `tmp/tcl-all.out`. *That a change of this size moved
 exactly one test is the result the re-run existed to get.*
 
-**Tk's suite**: 97 files, `Total 10027 Passed 8926 Skipped 924 Failed
+**Tk's suite** (*the retired `plan9/` backend's; Tk is on xshim now
+and this needs re-measuring*): 97 files, `Total 10027 Passed 8926 Skipped 924 Failed
 177`, marker, exit 0 — **restored, and `Failed` is identical to the
 pre-regression run.** It had been a white window frozen on `bell.test`,
 the first of the 97, and the cause was libap's: `select()`'s new

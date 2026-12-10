@@ -20,8 +20,10 @@ extern void	xs_cursor_grab(XID c);
 
 static XErrorHandler	errorhandler;
 
-/* nothing raises protocol errors, but the handler is kept and returned as X
- * does, so a client that installs and restores one sees its own */
+extern void	*xs_xdisplay(void);
+
+/* the handler is kept and returned as X does, so a client that installs and
+ * restores one sees its own -- and xs_xerror calls it */
 XErrorHandler
 XSetErrorHandler(XErrorHandler h)
 {
@@ -30,6 +32,38 @@ XSetErrorHandler(XErrorHandler h)
 	old = errorhandler;
 	errorhandler = h;
 	return old;
+}
+
+/*
+ * A protocol error, reported as X reports one: to the installed handler, with
+ * the serial of the request that failed -- counted, as xs_serial counts, so a
+ * handler set up just before the request (Tk_CreateErrorHandler's range opens
+ * at NextRequest) finds the error inside it.  With no handler installed it is
+ * dropped: X's default handler would print it and EXIT, which no request
+ * here is worth.  Few requests raise one yet (see their callers); the first
+ * was a property change on a window that does not exist, which is how Tk's
+ * send learns that an application in its registry is gone -- it writes to
+ * the comm window it has on record and waits for the BadWindow.  Answering
+ * nothing, it waited out the timeout instead and said `target application
+ * died' for an application that was never there.
+ */
+void
+xs_xerror(int code, int major, unsigned long resource)
+{
+	Display *d;
+	XErrorEvent e;
+
+	d = xs_xdisplay();
+	if(errorhandler == NULL || d == NULL)
+		return;
+	memset(&e, 0, sizeof e);
+	e.type = 0;
+	e.display = d;
+	e.resourceid = resource;
+	e.serial = ++((struct _XDisplay*)d)->request;
+	e.error_code = code;
+	e.request_code = major;
+	(*errorhandler)(d, &e);
 }
 
 /* every request is already synchronous */

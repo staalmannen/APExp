@@ -10,17 +10,22 @@
 
 /*
  * Tk build configuration for Plan 9 / APExp.
+ *
+ * NOTHING INCLUDES THIS FILE: the defines that matter are on the mkfile's
+ * command line, as upstream's configure puts them in DEFS.  It records the
+ * answers, and stays in HFILES so that editing it rebuilds the library.
+ * Tk is its stock UNIX backend over xshim's Xlib (sys/src/ape/lib/xshim).
  */
 
 #define HAVE_STDLIB_H	1
 #define HAVE_STRING_H	1
 #define HAVE_UNISTD_H	1
 
-/* We do NOT have X11 proper; we have our own draw.h backend */
+/* No libX11: the Xlib is xshim, over libdraw */
 #undef HAVE_LIBX11
 #undef HAVE_X11
 
-/* Font support: Plan 9 native fonts */
+/* Font support: core X fonts (tkUnixFont.c), which xshim serves from Plan 9 fonts */
 #undef HAVE_XRENDER
 #undef HAVE_XFT
 #undef HAVE_FONTCONFIG

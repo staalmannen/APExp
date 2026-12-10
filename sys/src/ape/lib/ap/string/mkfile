@@ -46,6 +46,7 @@ OFILES=\
 	bcopy.$O\
 	bzero.$O\
 	index.$O\
+	rindex.$O\
 	memcpy.$O\
 	mempcpy.$O\
 	memmem.$O\

@@ -41,6 +41,14 @@ in this Software without prior written authorization from The Open Group.
 #pragma lib "/$M/lib/ape/libxshim.a"
 #pragma lib "/$M/lib/ape/libdraw.a"
 
+/*
+ * APExp: XSHIM says this Xlib is xshim -- one display, in this process, with
+ * no connection (ConnectionNumber is -1) -- for the few places a client must
+ * act on that rather than on a capability it can test, such as Tk's default
+ * display name when $DISPLAY is unset.
+ */
+#define XSHIM 1
+
 #define XlibSpecificationRelease 6
 
 #include <sys/types.h>

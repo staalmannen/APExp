@@ -12,9 +12,23 @@
  * The CATALOGUE is every font file under xs_fontroot (/lib/font/bit), read once
  * on first use: <family>/<name>.font, where a font file's first line is its
  * height and ascent, so every size here is MEASURED rather than parsed out of a
- * file name.  Each entry is offered to X under a synthesized XLFD name,
+ * file name.  Each entry is offered to X under TWO synthesized XLFD names,
+ *	-plan9-<family>-<weight>-<slant>-normal--<px>-<pt>-75-75-<spacing>-0-iso8859-1
  *	-plan9-<family>-<weight>-<slant>-normal--<px>-<pt>-75-75-<spacing>-0-iso10646-1
  * so XListFonts can show what exists and a client can ask for it back by name.
+ * They are one font described two ways, as an X server describes a Unicode
+ * font: the first is ONE-byte (the 256 code points of Latin-1, what XTextWidth
+ * and XDrawString draw) and the second TWO-byte (XChar2b, the BMP, what the
+ * *16 calls draw) -- xs_xdisplay.c builds the structure to match.  Only the
+ * iso10646 name existed until Tk's stock X11 backend, which believes what the
+ * name says: an iso10646-1 font is ucs-2be to it, two bytes a character, and a
+ * structure saying one byte (max_byte1 0) put every character's high byte
+ * outside the font, so Tk measured all text as nothing.  Tk asks for iso8859-1
+ * first and takes the iso10646 name for what Latin-1 lacks; Xt, Xaw and Motif
+ * get the one-byte form whenever they do not ask by name, since the aliases
+ * and the FONT property of anything else resolve to it -- and Motif draws a
+ * font whose max_byte1 is not 0 with XDrawString16, so a two-byte default
+ * would garble every string it shows.
  *
  * Resolving a name (xs_fontpath), in order:
  *	a path ('/' or './' first)	used as it is
@@ -45,7 +59,8 @@ struct Fent {
 	int	bold;
 	int	italic;
 	int	mono;
-	char	*xlfd;
+	char	*xlfd;		/* the iso8859-1 name, one byte a character */
+	char	*xlfd16;	/* the iso10646-1 name, two */
 };
 
 static Fent	*fents;
@@ -142,8 +157,11 @@ addentry(char *family, char *file, char *path, int height, int ascent)
 	snprintf(buf, sizeof buf, "-plan9-%s-%s-%s-normal--%d-%d-75-75-%c-0-iso10646-1",
 		family, e->bold ? "bold" : "medium", e->italic ? "i" : "r",
 		height, height * 720 / 75, e->mono ? 'c' : 'p');
+	e->xlfd16 = strdup(buf);
+	strcpy(buf + strlen(buf) - strlen("iso10646-1"), "iso8859-1");
 	e->xlfd = strdup(buf);
-	if(e->path == NULL || e->family == NULL || e->file == NULL || e->xlfd == NULL)
+	if(e->path == NULL || e->family == NULL || e->file == NULL || e->xlfd == NULL
+	|| e->xlfd16 == NULL)
 		return;
 	nfents++;
 }
@@ -252,6 +270,32 @@ fields(const char *name, char f[NFIELD][64])
 	return *s == '\0';
 }
 
+static void	families(const char*, const char*[6]);
+
+/*
+ * Is native family 'fam' what X family 'xfam' resolves to?  A literal family
+ * in a pattern LISTS what the same name would LOAD, the first family of its
+ * alias list that the catalogue has: Tk asks XListFonts for
+ * "-*-Helvetica-*-...", never loads a name it was not shown, and with no
+ * helvetica here it fell all the way back to "fixed".  It is told
+ * lucidasans, which is what XLoadFont of a helvetica name gives anyway.
+ */
+static int
+aliased(const char *xfam, const char *fam)
+{
+	const char *fams[6];
+	int i, k;
+
+	if(strchr(xfam, '*') != NULL || strchr(xfam, '?') != NULL || strcasecmp(xfam, fam) == 0)
+		return 0;	/* a pattern, or the name itself: glob decides */
+	families(xfam, fams);
+	for(i = 0; fams[i] != NULL; i++)
+		for(k = 0; k < nfents; k++)
+			if(strcasecmp(fents[k].family, fams[i]) == 0)
+				return strcasecmp(fams[i], fam) == 0;
+	return 0;
+}
+
 /*
  * Does an entry's name match a pattern?  An XLFD-shaped pattern is matched
  * field by field so that registry and encoding can be ignored (see the top);
@@ -264,9 +308,12 @@ matches(const char *pat, Fent *e)
 	int i;
 
 	if(fields(pat, pf) && fields(e->xlfd, ef)){
-		for(i = 0; i < NFIELD - 2; i++)
+		for(i = 0; i < NFIELD - 2; i++){
+			if(i == 1 && aliased(pf[1], ef[1]))
+				continue;
 			if(!glob(pf[i], ef[i]))
 				return 0;
+		}
 		return 1;
 	}
 	return glob(pat, e->xlfd) || glob(pat, e->path);
@@ -427,6 +474,24 @@ xs_fontpath(const char *name)
 }
 
 /*
+ * Which of an entry's two names a LIST shows: those whose registry and
+ * encoding the pattern's match.  Resolving a name ignores the two fields (see
+ * the top) and listing does not, because a client that lists by charset then
+ * encodes its text for the charset it was given -- Tk asking for koi8-r and
+ * told iso10646 would be right, told koi8-r for a font that is not would draw
+ * mojibake.  A pattern that is not an XLFD is matched against the whole name.
+ */
+static int
+charsetok(const char *pat, const char *name)
+{
+	char pf[NFIELD][64], nf[NFIELD][64];
+
+	if(fields(pat, pf) && fields(name, nf))
+		return glob(pf[NFIELD-2], nf[NFIELD-2]) && glob(pf[NFIELD-1], nf[NFIELD-1]);
+	return glob(pat, name);
+}
+
+/*
  * XListFonts: the synthesized names that match, at most max.  "fixed" and
  * "variable" are listed too when they match the pattern and resolve, as X's
  * own aliases are.  The list is one malloc'd block of pointers, each string
@@ -443,7 +508,7 @@ xs_listfonts(const char *pat, int max, int *count)
 	if(pat == NULL || max <= 0)
 		return NULL;
 	scan();
-	v = malloc((nfents + 3) * sizeof *v);
+	v = malloc((2 * nfents + 3) * sizeof *v);
 	if(v == NULL)
 		return NULL;
 	n = 0;
@@ -451,8 +516,12 @@ xs_listfonts(const char *pat, int max, int *count)
 		if(glob(pat, coreal[i]) && lookup(coreal[i]) != NULL)
 			v[n++] = strdup(coreal[i]);
 	for(i = 0; i < nfents && n < max; i++)
-		if(matches(pat, &fents[i]))
-			v[n++] = strdup(fents[i].xlfd);
+		if(matches(pat, &fents[i])){
+			if(charsetok(pat, fents[i].xlfd))
+				v[n++] = strdup(fents[i].xlfd);
+			if(n < max && charsetok(pat, fents[i].xlfd16))
+				v[n++] = strdup(fents[i].xlfd16);
+		}
 	if(n == 0){
 		free(v);
 		return NULL;
@@ -474,14 +543,24 @@ xs_freefontnames(char **v)
 	free(v);
 }
 
-/* the synthesized name of the font a name resolves to, for the FONT property */
+/*
+ * The synthesized name of the font a name resolves to, for the FONT property:
+ * the iso10646 one only when that is what was asked for by name, since it is
+ * the property's charset that tells a client how many bytes a character takes
+ * (xs_xdisplay.c's xs_newfont reads it back for the same reason).
+ */
 char*
 xs_fontxlfd(const char *name)
 {
 	Fent *e;
+	char f[NFIELD][64];
 
 	if(name == NULL)
 		return NULL;
 	e = lookup(name);
-	return e != NULL ? e->xlfd : NULL;
+	if(e == NULL)
+		return NULL;
+	if(fields(name, f) && strncasecmp(f[NFIELD-2], "iso10646", 8) == 0)
+		return e->xlfd16;
+	return e->xlfd;
 }

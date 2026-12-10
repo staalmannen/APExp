@@ -1,0 +1,21 @@
+# xmdemo -- Motif (libXm) on libXt and libxshim.
+#
+# Not in the default build.  Build it by hand, after libxshim.a, libXt.a,
+# libXtvendor.a and libXm.a are installed:
+#	cd sys/src/ape/demo/xmdemo
+#	mk install
+# The Xm, Xt, Xlib and libdraw link libraries come from the #pragma lib lines in
+# the installed headers (sys/include/ape/Xm and sys/include/ape/X11), so this
+# mkfile names none.
+
+APEXPROOT=../../../../../
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+BIN=$APEXPROOT/$objtype/bin/ape
+TARG=xmdemo
+OFILES=xmdemo.$O
+
+</sys/src/cmd/mkone
+
+CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_PLAN9_SOURCE -D_C99_SNPRINTF_EXTENSION -I../../lib/ap/include

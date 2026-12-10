@@ -239,6 +239,8 @@ XCopyPlane(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 	if(si == nil || di == nil || width == 0 || height == 0)
 		return 0;
 	sr = Rect(so.x + sx, so.y + sy, so.x + sx + width, so.y + sy + height);
+	if(gc->graphics_exposures)	/* as XCopyArea, xs_pixmap.c */
+		xs_event_copyexpose(dst, sr, sclip, Pt(dx, dy), 63);	/* X_CopyPlane */
 	if(!rectclip(&sr, si->r))
 		return 1;
 	m = planemask(si, sr, plane, &own);

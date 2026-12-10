@@ -5,7 +5,7 @@
 #include "xshim_p.h"
 
 /* xs_xdisplay.c: the standard font structure */
-extern void	*xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd);
+extern void	*xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd, int *widths);
 extern XID	xs_fontfid(void *fs);
 extern void	xs_freefontstruct(void *fs);
 
@@ -36,7 +36,11 @@ corealias(char *name)
 {
 	return strcmp(name, "fixed") == 0 || strcmp(name, "variable") == 0
 		|| strcmp(name, "FIXED") == 0 || strcmp(name, "VARIABLE") == 0
-		|| strcmp(name, "Fixed") == 0 || strcmp(name, "Variable") == 0;
+		|| strcmp(name, "Fixed") == 0 || strcmp(name, "Variable") == 0
+		/* the cursor font: Tk and Xmu load it by name and hand its id
+		 * to XCreateGlyphCursor, which reads the shape from the source
+		 * character and never the font -- so it only has to LOAD */
+		|| strcmp(name, "cursor") == 0;
 }
 
 static XID
@@ -106,21 +110,30 @@ static void*
 newfont(XID id)
 {
 	Font *f;
+	char *xlfd;
+	int w[256], i;
+	Rune r;
 
 	f = fontof(id);
 	if(f == nil)
 		return nil;
+	xlfd = id != None && id <= nfonts ? names[id - 1] : nil;
 	/*
 	 * libdraw's Font.width is the widest character LOADED so far, which for
 	 * a font just opened can be nothing; 'M' is loaded here so the width is
-	 * at least that of a wide character.  Per-character widths are not
-	 * kept (per_char is nil), so X clients measure with XTextWidth, which
-	 * asks libdraw.
+	 * at least that of a wide character.  A one-byte font also gets its 256
+	 * widths, X's per_char, which a client measuring a byte at a time
+	 * believes over XTextWidth (Tk's stock backend reads nothing else for
+	 * Latin-1); the C0 and C1 controls are 0, as an X font that has no
+	 * glyph for them says.  A two-byte font has none: see xs_newfont.
 	 */
 	stringwidth(f, "M");
+	for(i = 0; i < 256; i++){
+		r = i;
+		w[i] = (i < 0x20 || (i >= 0x7F && i < 0xA0)) ? 0 : runestringnwidth(f, &r, 1);
+	}
 	return xs_newfont(id, f->ascent, f->height - f->ascent,
-		f->width > 0 ? f->width : stringwidth(f, "M"),
-		id != None && id <= nfonts ? names[id - 1] : nil);
+		f->width > 0 ? f->width : stringwidth(f, "M"), xlfd, w);
 }
 
 void*
