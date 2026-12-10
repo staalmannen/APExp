@@ -248,6 +248,10 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`promote-test`** (the integer promotions are VALUE-preserving:
+`cc/sub.c`'s `tab` kept unsignedness, so `int >= unsigned char` compared
+unsigned and Lua 5.5's `freereg(fs, -1)` wrapped a register count --
+`too many registers` on NetHack's `nhlib.lua`; `docs/notes/kencc.md`).
 **`condvoid-test`** (two front-end rules Xaw's sources found: a `void *`
 conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an

@@ -1,3 +1,4 @@
+extern int p9darkmode;
 void p9init(void);
 int p9ecan(void);
 int p9eget(void);
