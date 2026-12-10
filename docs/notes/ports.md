@@ -3794,6 +3794,30 @@ white" on white would otherwise be invisible and is drawn as ink.
 entirely. Checked with the host `6c` (`pdcutil.c` needs a stand-in for
 the native `<event.h>`, which only Plan 9 has); not yet seen on screen.
 
-The font is still forced to `unicode.9x15` by `initdraw()`. That is
-deliberate rather than an oversight: curses needs a fixed-width grid,
-and rio's own font may be proportional.
+The font defaults to `unicode.9x15` rather than rio's, deliberately:
+curses needs a fixed-width grid and rio's own font may be proportional.
+`APEXP_CURSES_FONT` names another (`/lib/font/bit/vga/unicode.font` is
+the 8x16 PC console one); it must be fixed-width too, since the cell
+width is the width of `"0"`, and one that will not open falls back to
+the default.
+
+### Every box was drawn as `X____W`, with diamonds for its sides
+
+The screenshot of NetHack's role menu was read as a font or `wchar`
+problem and is neither. `plan9/pdcdisp.c` carried its own `acs_map[]`,
+a copy of the OLD PDCurses table, indexed by the VT100 letters (`l` for
+the upper-left corner, `q` for a horizontal line, `x` for a vertical).
+**This PDCursesMod's `curses.h` codes the ACS characters with different
+letters** -- `ACS_ULCORNER` is `PDC_ACS('X')`, `ACS_HLINE` is `'_'`,
+`ACS_VLINE` is `` '`' `` -- so a corner indexed a slot holding the
+plain letter and came out as `X`, `W`, `Y`, `V`, a line came out as
+`_`, and the vertical's slot was the old table's DIAMOND, `U+25C6`.
+*Every glyph on the screen was a faithful rendering of the wrong code
+point*, which is why it looked like the font's fault.
+
+The backend now includes `common/acs_defs.h` with
+`USE_UNICODE_ACS_CHARS`, the table every other PDCursesMod backend
+uses, so the table and `curses.h` come from one source and cannot drift
+apart again. Checked on the host: the table maps `X W Y V _` and
+`` ` `` to `U+250C 2510 2514 2518 2500 2502`, and `pdcdisp.c` compiles
+under the host `6c`. Not yet seen on screen.
