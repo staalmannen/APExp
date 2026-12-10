@@ -653,7 +653,9 @@ runs**: the include guard is a `#define` like any other and was
 demanded of the answered file, and a name the template both `#define`s
 in a dead arm and `#undef`s elsewhere is a QUESTION rather than
 verbatim text),
-`asmout-sweep.py` (**does NOT gate**: 403 GNU extended asm sites
+`ptrout-sweep.py` (**GATES**: `(char **)&x` on a 4-byte X ID -- Motif's
+`XFindContext` into a `Window` overwrote a return address; `--control`
+reads the pre-fix files out of git), `asmout-sweep.py` (**does NOT gate**: 403 GNU extended asm sites
 with an OUTPUT operand under `external/`, classified by their
 enclosing `#if`. **278 are guarded by `__GNUC__`/`_MSC_VER` and so
 are correct as written**, 97 are other-arch, and **28 are the
@@ -2890,7 +2892,8 @@ silent:
   source, none ours.
 - **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
   xmdemo); the libraries are in the default build, the demos are not,
-  and **xmdemo crashes on 9front** (an LLP64-shaped fault, unlocated).
+  and xmdemo's two 9front crashes are fixed (libap's `wcstombs`; an 8-byte
+  `XFindContext` result stored into a 4-byte `Window`, `ptrout-sweep.py`).
   `docs/notes/xshim.md` has the build order and what each found in xshim.
 - **Tk is on xshim now too** — built from its stock `unix/` backend;
   `tk/plan9` and `tk/xlib` are DELETED. Headless on the host only, so

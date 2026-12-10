@@ -9291,6 +9291,7 @@ df_LoadGCs(
    XGCValues values;
    static XContext context = 0;
    static Pixmap tf_cache_pixmap;
+   XPointer found_pixmap;
    unsigned long value_mask = (GCFunction | GCForeground | GCBackground | 
 			      GCClipMask | GCArcMode);
    unsigned long dynamic_mask;
@@ -9306,8 +9307,11 @@ df_LoadGCs(
    if (context == 0)
       context = XUniqueContext();
 
+   /* APExp: XFindContext stores a POINTER and Pixmap is 4 bytes under kencc */
    if (XFindContext(display, (Window)screen, 
-		    context, (char **) &tf_cache_pixmap)){
+		    context, &found_pixmap) == 0)
+     tf_cache_pixmap = (Pixmap) found_pixmap;
+   else {
      XmTextContextData ctx_data;
      Widget xm_display = (Widget) XmGetXmDisplay(display);
 

@@ -1146,6 +1146,38 @@ read as one pointer. `sys/lib/tests/wcstombs-test.c`, `_wcstombsmark`;
 its control is the pre-fix file compiled on the host beside glibc's
 `wcsrtombs`, which segfaults in section 0.
 
+### The second 9front crash: a pointer stored into a 4-byte `Window`
+
+With `wcstombs` fixed xmdemo died at `pc=0x0`, and the stack said why
+rather than where: `*SP` held data, not a return address, so a function
+had RETURNED to 0 -- its saved return address overwritten. The words
+around SP, printed symbolically (`mem(*SP-0x80, "40a")`), named the
+frames: `_XmInitTargetsTable` -> `GetAtomsTable` -> `SetMotifWindow` /
+`CreateMotifWindow` / `GetMotifWindow`, all in `DragBS.c`. Both
+`GetMotifWindow` and `SetMotifWindow` do
+
+	Window motifWindow;
+	XFindContext(dpy, root, ctx, (char **)&motifWindow);
+
+`XFindContext` stores an `XPointer`, 8 bytes; `Window` is `unsigned long`,
+8 on the LP64 systems Motif was written for and **4 under kencc**, so four
+bytes of the frame past the variable are overwritten. ***The cast is what
+hides it*** -- without it the call would not compile -- and the host
+harness cannot see it, gcc's `long` being 8. `DataF.c` had the same shape
+on a `static Pixmap` (overwriting the static after it rather than a
+frame). All three read into an `XPointer` now and narrow afterwards.
+`sys/lib/tests/ptrout-sweep.py` asks the question over the whole X stack
+and GATES: 3 on the pre-fix files, 0 now. *Its first version reported
+I18List.c against a `short value` two functions above the call*, so it
+looks for the declaration only within the enclosing function.
+
+**How the stack was read is the reusable part.** xmdemo takes over its
+rio window's keyboard, so acid in the same window cannot be typed to after
+`cont()`. Two windows: `echo hang > /proc/$pid/ctl; exec ./6.out` in one,
+`acid <pid>` in the other. And in acid `SP` is the register's SAVED
+LOCATION, so the stack is `mem(*SP, ...)`, not `mem(SP, ...)` -- the
+latter prints SP, SS and the FPU control word `0x37f`.
+
 ### Unmeasured on 9front
 
 The whole of it. The checks: xmdemo's buttons count, the File menu posts and
