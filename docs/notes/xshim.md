@@ -1492,3 +1492,40 @@ goes 1 -> 3 and that is newly MEASURED, not newly broken***: its
 skipped tests run, and the two that fail (`9.8`/`9.9`, `2.15` where
 `2.1[678]` is wanted) depend on real glyph widths the fake fontsrv
 does not have. *Only 9front, with real fonts, can answer them.*
+
+### fontsrv for every APExp session
+
+**`apexp-sh` starts its own fontsrv**, so xshim's scalable fonts do not
+depend on whether the machine runs one. The pieces:
+
+- **Fonts in the tree**: `sys/lib/fonts` gains NotoSans Bold/Italic,
+  NotoSerif Regular/Bold/Italic and NotoSansMono Regular/Bold (from
+  `notofonts.github.io`, hinted TTF, 4.5MB) beside the NotoSans-Regular
+  already there, with `OFL.txt`. Noto because `notosans`, `notoserif`
+  and `notosansmono` were already in xshim's helvetica/times/courier
+  alias chains.
+- **`sys/lib/fonts/fontsrv.map`** names them. The first word is the
+  `/mnt/font` directory name, and xshim derives family and style from
+  it, so `NotoSans-Bold` is helvetica bold.
+- **fontsrv `-f map`**: the map was hardcoded to `/sys/lib/fontsrv.map`.
+  A RELATIVE font path in a map is now taken relative to the map's own
+  directory, so the tree's map needs no absolute path and works wherever
+  the tree is checked out.
+- **fontsrv `-s ''` posts nothing.** apexp-sh mounts it at `/mnt/font`
+  inside the namespace `rfork en` already made private, so the session
+  sees APExp's fonts and the rest of the system sees its own (or none).
+  Posting would have collided with a system `/srv/font` and left an
+  entry behind; unposted, the server goes away with the session.
+- **`$cputype/bin/fontsrv` by path**, because stock 9front's fontsrv has
+  no `-f` and would answer with its usage.
+
+`fontsrv-xcheck.sh` has a third mode, **`noto`**, whose fake fontsrv
+holds exactly the names in the map -- **read out of the map, not
+transcribed** -- and asks where helvetica, times and courier land, plain,
+bold and italic: 9 cases, 0 failures. Its control renames two map
+entries and fires 3. *One of its first cases was wrong*: courier at 13
+answered the `pelm` 13 bitmap, which is the rule working (an exact
+bitmap beats fontsrv), so the case asks for 15. **Not measured on
+9front, and fontsrv's two changes are not compiled here** (no native
+headers on the host); `mappath` was checked standalone with gcc.
+

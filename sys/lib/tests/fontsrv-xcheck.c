@@ -64,6 +64,47 @@ listed(const char *pat, const char *want)
 	return hit;
 }
 
+/*
+ * Mode "noto": the fake fontsrv holds exactly the names in
+ * sys/lib/fonts/fontsrv.map (the script reads them out of the map), so
+ * this asks whether the fonts apexp-sh serves land in the families X
+ * programs ask for.  A name that derived the wrong family or the wrong
+ * style would fail here and nowhere else before the VM.
+ */
+static int
+noto(void)
+{
+	char *p;
+
+	p = xs_fontpath("-*-helvetica-medium-r-*-*-13-*-*-*-*-*-*-*");
+	check("N1 helvetica 13 is NotoSans", ends(p, "/NotoSans/13a/font"), p);
+	free(p);
+	p = xs_fontpath("-*-helvetica-bold-r-*-*-13-*-*-*-*-*-*-*");
+	check("N2 helvetica bold is NotoSans-Bold", ends(p, "/NotoSans-Bold/13a/font"), p);
+	free(p);
+	p = xs_fontpath("-*-helvetica-medium-o-*-*-13-*-*-*-*-*-*-*");
+	check("N3 helvetica oblique is NotoSans-Italic", ends(p, "/NotoSans-Italic/13a/font"), p);
+	free(p);
+	p = xs_fontpath("-*-times-medium-r-*-*-13-*-*-*-*-*-*-*");
+	check("N4 times 13 is NotoSerif", ends(p, "/NotoSerif/13a/font"), p);
+	free(p);
+	p = xs_fontpath("-*-times-bold-r-*-*-20-*-*-*-*-*-*-*");
+	check("N5 times bold is NotoSerif-Bold", ends(p, "/NotoSerif-Bold/20a/font"), p);
+	free(p);
+	p = xs_fontpath("-*-courier-medium-r-*-*-15-*-*-*-*-*-*-*");
+	check("N6 courier 15 (no bitmap) is NotoSansMono", ends(p, "/NotoSansMono/15a/font"), p);
+	free(p);
+	check("N7 courier lists a mono (spacing m)",
+		listed("-*-courier-*-*-*-*-*-*-*-*-*-*-*-*", "-courier-medium-r-normal--0-0-75-75-m-"), "");
+	check("N8 helvetica lists proportional (spacing p)",
+		listed("-*-helvetica-*-*-*-*-*-*-*-*-*-*-*-*", "-helvetica-medium-r-normal--0-0-75-75-p-"), "");
+	p = xs_fontpath("-*-times-medium-r-*-*-14-*-*-*-*-*-*-*");
+	check("N9 exact bitmap times 14 still wins", ends(p, "/times/latin1.14.font"), p);
+	free(p);
+	printf("fontsrv-xcheck: %d failure(s)\n", fails);
+	return fails;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -71,12 +112,14 @@ main(int argc, char **argv)
 	char *p, *x;
 
 	if(argc < 3){
-		fprintf(stderr, "usage: fontsrv-xcheck fontroot on|off\n");
+		fprintf(stderr, "usage: fontsrv-xcheck fontroot on|off|noto\n");
 		return 99;
 	}
 	xs_fontroot = argv[1];
 	on = strcmp(argv[2], "on") == 0;
 	printf("fontsrv-xcheck: mode %s\n", argv[2]);
+	if(strcmp(argv[2], "noto") == 0)
+		return noto();
 
 	/* 1. listing a times pattern shows a scalable name (pixel size 0),
 	 * under the family ASKED FOR, as an X font alias is listed */

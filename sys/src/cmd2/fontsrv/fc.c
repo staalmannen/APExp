@@ -6,6 +6,24 @@
 #include <memdraw.h>
 #include "dat.h"
 
+/*
+ * APExp: -f names the map, so a tree can carry its own fonts (apexp-sh
+ * serves sys/lib/fonts this way).  A font file named by a RELATIVE path
+ * is taken relative to the map's own directory, so such a map needs no
+ * absolute path and works wherever the tree is checked out.
+ */
+char *fontmap = "/sys/lib/fontsrv.map";
+
+static char*
+mappath(char *f)
+{
+	char *slash;
+
+	if(f[0] == '/' || (slash = strrchr(fontmap, '/')) == nil)
+		return strdup(f);
+	return smprint("%.*s/%s", (int)(slash - fontmap), fontmap, f);
+}
+
 static FcFontSet*
 allocfontset(void)
 {
@@ -60,7 +78,7 @@ FcConfigGetFonts(FcConfig*, int)
 
 	fset = allocfontset();
 
-	file = "/sys/lib/fontsrv.map";
+	file = fontmap;
 	b = Bopen(file, OREAD);
 	if(b == 0)
 		return fset;
@@ -73,7 +91,7 @@ FcConfigGetFonts(FcConfig*, int)
 		switch(ntok){
 		case 1:
 			d = allocpat();
-			d->fontfile = strdup(f[0]);
+			d->fontfile = mappath(f[0]);
 			pr = utfrrune(f[0], '/');
 			if(pr)
 				pr++;
@@ -85,7 +103,7 @@ FcConfigGetFonts(FcConfig*, int)
 		case 2:
 			d = allocpat();
 			d->name = strdup(f[0]);
-			d->fontfile = strdup(f[1]);
+			d->fontfile = mappath(f[1]);
 			appendfontset(fset, d);
 			break;
 		}

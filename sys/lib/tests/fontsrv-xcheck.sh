@@ -2,7 +2,10 @@
 # fontsrv-xcheck.sh: build xshim's REAL xs_xlfd.c with gcc beside
 # fontsrv-xcheck.c, against a fake bitmap font tree and a fake fontsrv
 # mount, and run it twice -- "on", and "off" (XS_FONTSRV=off) as the
-# control.  Both must report 0 failures; see fontsrv-xcheck.c.
+# control.  Both must report 0 failures; see fontsrv-xcheck.c.  A third
+# run, "noto", serves the names in sys/lib/fonts/fontsrv.map -- the
+# fonts apexp-sh starts fontsrv with -- and asks which X family each
+# lands in.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -24,5 +27,16 @@ gcc -Wall -Wextra -o "$t/x" "$here/fontsrv-xcheck.c" "$root/sys/src/ape/lib/xshi
 st=0
 XS_FONTSRV="$t/srv" "$t/x" "$t/bit" on || st=$((st + $?))
 XS_FONTSRV=off "$t/x" "$t/bit" off || st=$((st + $?))
+# The names apexp-sh actually serves, DERIVED from the map rather than
+# transcribed: the first word of every non-comment line.
+map="$root/sys/lib/fonts/fontsrv.map"
+[ -f "$map" ] || { echo "no $map"; exit 99; }
+mkdir -p "$t/noto"
+n=0
+for f in $(sed 's/#.*//' "$map" | awk 'NF { print $1 }'); do
+	mkdir -p "$t/noto/$f"; n=$((n + 1))
+done
+[ "$n" -gt 0 ] || { echo "map names nothing"; exit 99; }
+XS_FONTSRV="$t/noto" "$t/x" "$t/bit" noto || st=$((st + $?))
 echo "fontsrv-xcheck.sh: total failures $st"
 exit $st
