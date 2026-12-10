@@ -1229,7 +1229,7 @@ answers keys at once. Tk was never affected, its notifier calling
 harness's prebuilt xshim objects were stale (`xs_emask` undefined at link),
 so a host result is only current after `shimgcc.sh` rebuilds them all.
 
-## Tk on its stock UNIX backend (runs on 9front; suite not yet comparable)
+## Tk on its stock UNIX backend (on 9front: 102 failures against 177)
 
 **Tk no longer has a Plan 9 backend of its own.** `sys/src/external/tk/plan9`
 and `tk/xlib` are deleted (about 21000 lines), and `sys/src/ape/lib/tk`
@@ -1411,3 +1411,26 @@ then the comparison by name against `tk-baseline-failing.txt` is the
 measurement. Rebuild order: `lib/draw`, `lib/xshim`, then RELINK
 `tktest` (`cmd/wish`), since a library change does not reach a built
 binary.
+
+### On 9front: run 9, the first comparable one
+
+**`Total 10027 Passed 9070 Skipped 855 Failed 102`**
+(`tmp/tk-runall-xshim9.out`), every file run, **no `Test file
+error`**. `Total` is the retired backend's to the digit, so the two
+are the same population and the comparison by name is valid: **80
+failures shared, 97 fixed, 22 new**. The 102 names are
+`docs/notes/tk-xshim-baseline-failing.txt`, the baseline from here on.
+
+***The 22 new are EXACTLY the 22 the headless host run predicted***,
+name for name: `send` 6 and `focus` 6 (cross-process -- xshim's
+"server" lives inside each process, so nothing is shared between two
+`tktest`s), `unixWm-51.7/51.9/53.2`, `wm-transient-4.1/8.1` and
+`wm-stackorder-5.2` (window-manager behaviour xshim does not model),
+and `canvas-23.1/23.3`, `font-44.1/44.2`. *The last four were filed on
+the host as harness artefacts, since its libdraw draws nothing* -- 9front
+really draws and they fail anyway, so they are real and unread.
+
+The 80 shared are mostly the same two limits: `select` 23, `unixEmbed`
+18, `unixSelect` 14, `focus` 10, `unixWm` 5, `clipboard` 4, and six
+singletons (`wm-colormapwindows`, `winWm`, `textDisp`, `text`,
+`pkgconfig`, `filebox`).

@@ -2896,13 +2896,14 @@ silent:
   8-byte `XFindContext` result stored into a 4-byte `Window`, `ptrout-sweep.py`).
   `docs/notes/xshim.md` has the build order and what each found in xshim.
 - **Tk is on xshim now too** — built from its stock `unix/` backend;
-  `tk/plan9` and `tk/xlib` are DELETED. **On 9front it runs at 28
-  failures and is NOT yet comparable to the old 177**: 611 tests did not
-  run, 12 files erroring in ONE cascade from `bell.test`'s child dying in
-  libdraw's `einit`, which opened `/dev/mouse` whatever mask it was given,
-  then (run 8) on `/dev/consctl`, rio's one-per-window too -- so a second
-  process in a window gets NO input events now. `docs/notes/xshim.md`,
-  "On 9front: runs 6, 7 and 8".
+  `tk/plan9` and `tk/xlib` are DELETED. **On 9front: `Total 10027 Failed 102` against the old backend's 177**,
+  same total, by name 97 fixed and 22 new -- exactly the 22 the host run
+  predicted (cross-process `send`/`focus`, unmodelled wm behaviour, and
+  `canvas-23.x`/`font-44.x`, unread). Getting there took libdraw's
+  `einit` not opening `/dev/mouse` and xshim giving a second process in
+  a window NO input (rio's `/dev/consctl` is one-per-window too).
+  Baseline `docs/notes/tk-xshim-baseline-failing.txt`;
+  `docs/notes/xshim.md`, "On 9front: run 9".
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE
