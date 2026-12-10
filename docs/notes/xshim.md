@@ -1223,7 +1223,8 @@ since Xt asks after every wakeup. **Measured on the host by an A/B over
 after each echo with the fix and **no flush anywhere in the run** without
 it. *The harness could not see this before*: its `flushimage` was a silent
 stub and its display had no buffer, so it now marks the buffer dirty on
-every draw and logs each flush. Tk was never affected, its notifier calling
+every draw and logs each flush. **Confirmed on 9front**: after the rebuild xmdemo
+answers keys at once. Tk was never affected, its notifier calling
 `XFlush` itself; Xaw demos were, by the same route. **Also found**: the
 harness's prebuilt xshim objects were stale (`xs_emask` undefined at link),
 so a host result is only current after `shimgcc.sh` rebuilds them all.
