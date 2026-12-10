@@ -1024,7 +1024,7 @@ Two faults of its own, worth knowing:
 - **Its `stringn` printed n BYTES where libdraw's n is RUNES**, so correct
   multibyte drawing printed as garbage.
 
-## Motif (libXm 2.3.8) on Xt and xshim (headless on the host; not yet on 9front)
+## Motif (libXm 2.3.8) on Xt and xshim (runs on 9front)
 
 **Motif runs on xshim, headless on the build host.** `sys/src/ape/demo/xmdemo`
 is an `XmMainWindow` with a menu bar (File > Quit), a label, two push buttons,
@@ -1178,12 +1178,55 @@ rio window's keyboard, so acid in the same window cannot be typed to after
 LOCATION, so the stack is `mem(*SP, ...)`, not `mem(SP, ...)` -- the
 latter prints SP, SS and the FPU control word `0x37f`.
 
-### Unmeasured on 9front
+### First working run on 9front
 
-The whole of it. The checks: xmdemo's buttons count, the File menu posts and
-Quit exits, the text field takes typing, and the scale drags. **A menu that
-posts and does not select is the timestamp rule again**; a button that
-arms and does not activate is the root-coordinate rule.
+**xmdemo runs on 9front** with both fixes in: Count activates
+(`label: count 1`), the text field takes typing and scrolls, Copy puts its
+text in the label (`label: type here`), the scale drags and reports
+(`scale: 57`), and the radio box calls back. So the root-coordinate and
+timestamp rules hold on the real thing, not only in the harness.
+File > Quit posts and exits, and the radio box is ONE-OF-MANY:
+selecting `large` printed `small: unset` then `large: set`, and back
+again, in that order. *Its first screenshot showed `small: set` twice*,
+which had been left unread rather than taken as a fault, because which
+button was pressed is not in the log.
+
+**The diamonds ARE filled, measured in the harness**: `fillpoly` is
+reached for both, white for the unset one and `#cccccc` (the select
+colour) for the set one, which is also drawn SUNKEN (dark edge on top).
+It reads as unfilled on 9front because the indicator is about eleven
+pixels across and the select colour Motif derives from a light-grey
+background is itself a light grey. *The harness had stubbed `fillpoly`
+and `line` as no-ops*, so until they logged, "is the fill drawn" had no
+answer there. ***And the clipped left edge was RIO, not xshim, measured***:
+`mdemo:` for `xmdemo:` on 9front, while the harness -- with the clip
+rectangle now logged beside every text draw -- put every label inside its
+own clip. xmdemo prints each callback to stdout, which is the same rio
+window it draws in, and rio writing a line repaints its own text frame,
+the ~12-pixel scroll bar strip included, over the left of the widgets.
+`./6.out >/tmp/xmdemo.log` gives an intact window. *A demo that reports
+to the console it draws in corrupts its own picture*; the demo's header
+says to redirect.
+
+***AND TYPING SHOWED UP LATE BECAUSE NOTHING EVER FLUSHED.*** On 9front
+characters appeared in xmdemo's text field after a delay, so a key was
+pressed again and came out twice (`tTesst typping`). Real Xlib flushes its
+output buffer in `XPending`, in `XNextEvent` when it is about to block, and
+in `XEventsQueued(..., QueuedAfterFlush)` -- and that last one is the ONLY
+flush an Xt program makes before it waits (`NextEvent.c`'s
+`XtAppNextEvent`). xshim's three did not flush at all, under a comment
+saying `QueuedAfterFlush` was "the same here", so a keystroke's echo sat in
+libdraw's buffer until it filled or something else wrote. Now `flushout()`
+runs `flushimage` in all three, and only when libdraw HAS buffered drawing,
+since Xt asks after every wakeup. **Measured on the host by an A/B over
+`event.c`**: two scripted keys into the text field give a `flush` straight
+after each echo with the fix and **no flush anywhere in the run** without
+it. *The harness could not see this before*: its `flushimage` was a silent
+stub and its display had no buffer, so it now marks the buffer dirty on
+every draw and logs each flush. Tk was never affected, its notifier calling
+`XFlush` itself; Xaw demos were, by the same route. **Also found**: the
+harness's prebuilt xshim objects were stale (`xs_emask` undefined at link),
+so a host result is only current after `shimgcc.sh` rebuilds them all.
 
 ## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
 

@@ -2892,8 +2892,8 @@ silent:
   source, none ours.
 - **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
   xmdemo); the libraries are in the default build, the demos are not,
-  and xmdemo's two 9front crashes are fixed (libap's `wcstombs`; an 8-byte
-  `XFindContext` result stored into a 4-byte `Window`, `ptrout-sweep.py`).
+  and **xmdemo runs on 9front** after two crashes (libap's `wcstombs`; an
+  8-byte `XFindContext` result stored into a 4-byte `Window`, `ptrout-sweep.py`).
   `docs/notes/xshim.md` has the build order and what each found in xshim.
 - **Tk is on xshim now too** — built from its stock `unix/` backend;
   `tk/plan9` and `tk/xlib` are DELETED. Headless on the host only, so

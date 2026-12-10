@@ -11,7 +11,11 @@
  *	XmScale		a slider; moving it prints its value
  *
  * Every callback prints what it did, so a scripted run can be read without
- * looking at the window.
+ * looking at the window.  ON 9front RUN IT WITH STDOUT REDIRECTED
+ * (./6.out >/tmp/xmdemo.log): this process draws in the very rio window
+ * its stdout goes to, and rio, writing a line of text there, repaints its
+ * own text frame -- scroll bar included -- over the left of the widgets.
+ * That looked exactly like a clipping bug in xshim and was not one.
  */
 #include <Xm/Xm.h>
 #include <Xm/MainW.h>
