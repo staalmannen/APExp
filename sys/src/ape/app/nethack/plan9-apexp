@@ -35,11 +35,14 @@ VARDIR=/sys/games/nethackdir
 # Suggest leaving /usr/games as-is from bsdgames.tgz.
 SHELLDIR=/rc/bin/ape
 
-CFLAGS=-O -I../include -I../nhlua/lua/src -USYSV -DBSD -DPLAN9 -DHACKDIR='"$(HACKDIR)"' -DVAR_PLAYGROUND='"$(VARDIR)"' -DNOTTYGRAPHICS -DCURSES_GRAPHICS -DCURSES_DEFINE_ERASE_CHAR -DCURSES_UNICODE -DPDC_WIDE -DUSE_CURSES_PUTMIXED -DCHANGE_COLOR -DPDCURSES
+CFLAGS=-O -I../include -USYSV -DBSD -DPLAN9 -DHACKDIR='"$(HACKDIR)"' -DVAR_PLAYGROUND='"$(VARDIR)"' -DNOTTYGRAPHICS -DCURSES_GRAPHICS -DCURSES_DEFINE_ERASE_CHAR -DCURSES_UNICODE -DPDC_WIDE -DUSE_CURSES_PUTMIXED -DCHANGE_COLOR -DPDCURSES
 
 SYSCFLAGS=-DLUA_USE_POSIX
 NHCFLAGS+=-DDEFAULT_WINDOW_SYS=\"curses\"
 
+# NetHack 5.0 wants Lua 5.5 (nhlua.c checks LUA_VERSION_NUM == 505), which
+# is what APExp's liblua is.  CFLAGS deliberately has no -I../nhlua/lua/src,
+# so the headers come from the same Lua that liblua.a was built from.
 LUAINC=/sys/include/ape
 LUALIB=/$(objtype)/lib/ape/liblua.a
 
@@ -47,9 +50,14 @@ LUALIB=/$(objtype)/lib/ape/liblua.a
 
 LINK=$(CC)
 
-WINSRC = $(WINTTYSRC)
-WINOBJ = $(WINTTYOBJ)
-WINLIB = $(WINTTYLIB)
+# The curses window port.  CFLAGS above says -DCURSES_GRAPHICS and
+# -DNOTTYGRAPHICS, so windows.c and report.c reference curses_procs and
+# curses_uncurse_terminal, which only the curs*.o objects define.
+# WINLIB is empty on purpose: <curses.h> carries #pragma lib for
+# libcurses.a, so the loader finds PDCursesMod by itself.
+WINSRC = $(WINCURSESSRC)
+WINOBJ = $(WINCURSESOBJ)
+WINLIB =
 
 CHOWN=true
 CHGRP=true
