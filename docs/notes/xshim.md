@@ -1024,7 +1024,7 @@ Two faults of its own, worth knowing:
 - **Its `stringn` printed n BYTES where libdraw's n is RUNES**, so correct
   multibyte drawing printed as garbage.
 
-## Motif (libXm 2.3.8) on Xt and xshim (headless on the host; not yet on 9front)
+## Motif (libXm 2.3.8) on Xt and xshim (runs on 9front)
 
 **Motif runs on xshim, headless on the build host.** `sys/src/ape/demo/xmdemo`
 is an `XmMainWindow` with a menu bar (File > Quit), a label, two push buttons,
@@ -1178,12 +1178,17 @@ rio window's keyboard, so acid in the same window cannot be typed to after
 LOCATION, so the stack is `mem(*SP, ...)`, not `mem(SP, ...)` -- the
 latter prints SP, SS and the FPU control word `0x37f`.
 
-### Unmeasured on 9front
+### First working run on 9front
 
-The whole of it. The checks: xmdemo's buttons count, the File menu posts and
-Quit exits, the text field takes typing, and the scale drags. **A menu that
-posts and does not select is the timestamp rule again**; a button that
-arms and does not activate is the root-coordinate rule.
+**xmdemo runs on 9front** with both fixes in: Count activates
+(`label: count 1`), the text field takes typing and scrolls, Copy puts its
+text in the label (`label: type here`), the scale drags and reports
+(`scale: 57`), and the radio box calls back. So the root-coordinate and
+timestamp rules hold on the real thing, not only in the harness.
+**Not yet looked at**: the File menu posting and Quit exiting, and the
+radio box printed `toggle small: set` twice in the run shown, where
+selecting `large` should print `large: set` and `small: unset` -- unread,
+since which button was pressed is not in the log.
 
 ## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
 
