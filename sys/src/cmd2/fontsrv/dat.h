@@ -33,6 +33,7 @@ void	drawpjw(Memimage*, Fontchar*, int, int, int, int);
 
 extern XFont *xfont;
 extern int nxfont;
+extern char *fontmap;	/* the map file, /sys/lib/fontsrv.map unless -f */
 
 // FontConfig-like API
 typedef struct FcConfig FcConfig;

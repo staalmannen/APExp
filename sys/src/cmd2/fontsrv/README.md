@@ -59,6 +59,11 @@ The file is line-oriented. It supports either:
 
 Lines may include comments (`# ...`) when the `#` is at the start of the line or preceded by whitespace.
 
+APExp adds `-f map` to read another map (a relative font path is taken
+relative to the map's directory) and lets an empty `-s ''` post nothing;
+`apexp-sh` uses both to serve `sys/lib/fonts/fontsrv.map` to its own
+session only.
+
 This repo includes an example map file at `lib/fontsrv`, and the top-level `mkfile` installs it as `/sys/lib/fontsrv.map`.
 
 ## Build (Plan 9 mk)

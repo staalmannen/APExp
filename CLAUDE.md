@@ -2899,7 +2899,11 @@ silent:
   `tk/plan9` and `tk/xlib` are DELETED. **On 9front: `Total 10027 Failed 102` against the old backend's 177**,
   same total, by name 97 fixed and 22 new -- exactly the 22 the host run
   predicted (cross-process `send`/`focus`, unmodelled wm behaviour, and
-  `canvas-23.x`/`font-44.x`, unread). Getting there took libdraw's
+  `canvas-23.x`/`font-44.x`). **Run 10 is 100**: `canvas-23.x` was
+  xshim's `XDrawRectangle`, fixed; `font-44.x` needs scalable fonts,
+  which xshim now takes from fontsrv (`fontsrv-xcheck.sh`, unmeasured on
+  9front) -- and **`apexp-sh` starts a session-private fontsrv** over
+  the Noto faces in `sys/lib/fonts` (`fontsrv -f`, empty `-s`). Getting there took libdraw's
   `einit` not opening `/dev/mouse` and xshim giving a second process in
   a window NO input (rio's `/dev/consctl` is one-per-window too).
   Baseline `docs/notes/tk-xshim-baseline-failing.txt`;

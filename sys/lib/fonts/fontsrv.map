@@ -1,0 +1,19 @@
+# APExp's own fonts, served by the fontsrv that apexp-sh starts.
+#
+# fontsrv -f reads this file; a font named by a RELATIVE path is taken
+# relative to this file's directory, so the map works wherever the tree
+# is checked out.  The first word names the font's directory under
+# /mnt/font, and xshim derives an X family from it by dropping the
+# style words (-Bold, -Italic, ...): NotoSans, NotoSerif and
+# NotoSansMono are the stand-ins for helvetica, times and courier.
+#
+# The fonts are Noto, under the SIL Open Font License (OFL.txt).
+
+NotoSans		NotoSans-Regular.ttf
+NotoSans-Bold		NotoSans-Bold.ttf
+NotoSans-Italic		NotoSans-Italic.ttf
+NotoSerif		NotoSerif-Regular.ttf
+NotoSerif-Bold		NotoSerif-Bold.ttf
+NotoSerif-Italic	NotoSerif-Italic.ttf
+NotoSansMono		NotoSansMono-Regular.ttf
+NotoSansMono-Bold	NotoSansMono-Bold.ttf

@@ -45,6 +45,22 @@ bind -b rc/bin /bin
 bind -b rc/bin/ape /bin
 bind -b $cputype/bin/ape /bin
 
+# APExp's OWN fonts, served by a fontsrv PRIVATE TO THIS SESSION.
+#
+# The Noto faces in sys/lib/fonts are what xshim offers for helvetica,
+# times and courier at any size (sys/lib/fonts/fontsrv.map says which).
+# The mount lands in the namespace `rfork en' made above, so it replaces
+# /mnt/font for this session only: the rest of the system keeps its own
+# fontsrv, or none.  -s '' posts nothing in /srv, so it cannot collide
+# with a system /srv/font, leaves nothing behind, and the server goes
+# away with the session's last process.  The path is $cputype/bin's by
+# name because stock 9front's fontsrv has no -f.  XS_FONTSRV=off turns
+# xshim's use of it off without touching this.
+if(test -d /mnt/font && test -x $cputype/bin/fontsrv && test -f sys/lib/fonts/fontsrv.map)
+	$cputype/bin/fontsrv -f `{pwd}^/sys/lib/fonts/fontsrv.map -s '' -m /mnt/font
+if not
+	echo 'apexp-sh: no session fontsrv (needs /mnt/font, a built fontsrv and sys/lib/fonts/fontsrv.map)'
+
 # The shell for THIS window. $SHELL above is what vts execs inside a
 # session and is deliberately left as bash.
 if(~ $1 -v v vts){

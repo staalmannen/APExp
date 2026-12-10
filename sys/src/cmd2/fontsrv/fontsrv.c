@@ -19,7 +19,7 @@ int pflag;
 void
 usage(void)
 {
-	fprint(2, "usage: fontsrv [-m mtpt] [-s service]\n");
+	fprint(2, "usage: fontsrv [-f map] [-m mtpt] [-s service]\n");
 	exits("usage");
 }
 
@@ -412,6 +412,9 @@ threadmain(int argc, char **argv)
 	case 'D':
 		chatty9p++;
 		break;
+	case 'f':
+		fontmap = EARGF(usage());
+		break;
 	case 'm':
 		mtpt = EARGF(usage());
 		break;
@@ -438,6 +441,14 @@ threadmain(int argc, char **argv)
 	loadfonts();
 	qsort(xfont, nxfont, sizeof xfont[0], fontcmp);
 	
+	/*
+	 * APExp: an empty -s posts nothing, so the server is reachable only
+	 * through the mount in the caller's namespace.  apexp-sh starts it
+	 * that way: it neither collides with a system fontsrv's /srv/font
+	 * nor leaves a /srv entry behind, and it goes away with the session.
+	 */
+	if(service != nil && service[0] == '\0')
+		service = nil;
 	threadpostmountsrv(&xsrv, service, mtpt, MREPL);
 	threadexits(nil);
 }

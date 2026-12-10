@@ -4,6 +4,10 @@ fontsrv \- file system access to scalable fonts
 .SH SYNOPSIS
 .B fontsrv
 [
+.B -f
+.I map
+]
+[
 .B -m
 .I mtpt
 ]
@@ -25,6 +29,17 @@ and posted at
 .I srvname
 (default
 .IR font ).
+An empty
+.I srvname
+posts nothing, leaving the mount as the only way in.
+.PP
+The fonts served are those listed in
+.I map
+(default
+.BR /sys/lib/fontsrv.map ),
+one per line: a file name, or a font name followed by a file name.
+A relative file name is taken relative to the directory holding
+.IR map .
 .PP
 The fonts are arranged in a two-level tree.
 The root contains directories named for each system font.
@@ -77,6 +92,14 @@ using the same font:
 .TP
 .B /sys/lib/fontsrv.map
 Font definitions.
+.TP
+.B sys/lib/fonts/fontsrv.map
+APExp's own fonts, which
+.I apexp-sh
+serves with
+.B -f
+and an empty
+.BR -s .
 .SH SOURCE
 .B https://github.com/yrk-lab/fontsrv
 .SH SEE ALSO

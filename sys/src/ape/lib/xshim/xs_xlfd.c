@@ -45,9 +45,25 @@
  * the catalogue says iso10646 would turn a font that can draw the text into no
  * font at all.  A name that resolves to nothing gives NULL; the caller then uses
  * the display's default font, which is also libdraw's.
+ *
+ * SCALABLE FONTS come from fontsrv, when it is mounted (xs_fontsrv,
+ * /mnt/font, or $XS_FONTSRV; "off" disables it).  Each font it serves is
+ * offered as an X scalable font -- pixel and point size 0 in the name,
+ * which is how X says "any size" -- and a name asking for N pixels of it
+ * opens <xs_fontsrv>/<font>/<N>a/font, which fontsrv renders at exactly
+ * that size.  The family is the fontsrv name lower-cased with its style
+ * suffix ("-Bold", "-Italic", ...) and any '-' or ' ' removed, so
+ * "DejaVuSerif-Bold" is family dejavuserif, bold.  WHY: with bitmap fonts
+ * alone every size is the nearest one on disk, and a client that asks for
+ * 13 pixels and is told 14 computes every point size from the 14 -- Tk's
+ * font-44.x; a real X server has scalable fonts and gives what is asked.
+ * When an X family's alias list (below) reaches a scalable family, that
+ * family is used unless a bitmap font of the EXACT size exists earlier in
+ * the list, so an exact bitmap still wins, as it does in Tk's own scoring.
  */
 
 char	*xs_fontroot = "/lib/font/bit";
+char	*xs_fontsrv = "/mnt/font";
 
 typedef struct Fent Fent;
 struct Fent {
@@ -61,6 +77,7 @@ struct Fent {
 	int	mono;
 	char	*xlfd;		/* the iso8859-1 name, one byte a character */
 	char	*xlfd16;	/* the iso10646-1 name, two */
+	int	scalable;	/* a fontsrv font: path is its directory */
 };
 
 static Fent	*fents;
@@ -78,14 +95,20 @@ static char *monofam[] = {
 };
 
 /* what X programs ask for, and the native families to try for each, in order */
-static char *aliases[][5] = {
-	{ "helvetica", "helvetica", "lucidasans", "dejavusans", NULL },
-	{ "times", "times", "lucida", "dejavuserif", NULL },
-	{ "new century schoolbook", "times", "lucida", NULL },
-	{ "courier", "courier", "pelm", "lucm", "fixed" },
-	{ "lucidatypewriter", "lucm", "pelm", "courier", "fixed" },
-	{ "lucida", "lucida", "lucidasans", NULL },
-	{ "fixed", "fixed", "pelm", "lucm", "courier" },
+#define NALIAS	14
+static char *aliases[][NALIAS] = {
+	{ "helvetica", "helvetica", "lucidasans", "dejavusans", "liberationsans",
+	  "notosans", "arial", "goregular", "go", NULL },
+	{ "times", "times", "lucida", "dejavuserif", "liberationserif",
+	  "notoserif", "timesnewroman", "tinos", NULL },
+	{ "new century schoolbook", "times", "lucida", "dejavuserif",
+	  "liberationserif", "notoserif", NULL },
+	{ "courier", "courier", "pelm", "lucm", "fixed", "dejavusansmono",
+	  "liberationmono", "notosansmono", "couriernew", "gomono", NULL },
+	{ "lucidatypewriter", "lucm", "pelm", "courier", "fixed",
+	  "dejavusansmono", "gomono", NULL },
+	{ "lucida", "lucida", "lucidasans", "dejavusans", NULL },
+	{ "fixed", "fixed", "pelm", "lucm", "courier", NULL },
 	{ "misc", "fixed", NULL },
 	{ NULL }
 };
@@ -166,6 +189,76 @@ addentry(char *family, char *file, char *path, int height, int ascent)
 	nfents++;
 }
 
+/* the style words a fontsrv name may end in, longest first */
+static char *styles[] = {
+	"bolditalic", "boldoblique", "semibolditalic", "semibold", "extrabold",
+	"bold", "italic", "oblique", "regular", "book", "roman", "medium",
+	"normal", NULL
+};
+
+/*
+ * A fontsrv font as a scalable entry: "DejaVuSerif-BoldItalic.ttf" is
+ * family dejavuserif, bold and italic.  The name may still carry the file's
+ * extension (fontsrv names a map line without a name after the file).
+ */
+static void
+addscalable(char *srvname)
+{
+	Fent *t, *e;
+	char fam[128], low[128], buf[512], *p;
+	int i, k, n, changed;
+
+	snprintf(low, sizeof low, "%s", srvname);
+	if((p = strrchr(low, '.')) != NULL && (strcasecmp(p, ".ttf") == 0
+	|| strcasecmp(p, ".otf") == 0 || strcasecmp(p, ".ttc") == 0 || strcasecmp(p, ".pfb") == 0))
+		*p = '\0';
+	for(p = low; *p != '\0'; p++)
+		*p = tolower((unsigned char)*p);
+	/* strip trailing style words, with the '-' or ' ' before them */
+	do{
+		changed = 0;
+		n = strlen(low);
+		for(i = 0; styles[i] != NULL; i++){
+			k = strlen(styles[i]);
+			if(n > k && strcmp(low + n - k, styles[i]) == 0
+			&& (low[n-k-1] == '-' || low[n-k-1] == ' ' || low[n-k-1] == '_')){
+				low[n-k-1] = '\0';
+				changed = 1;
+				break;
+			}
+		}
+	}while(changed);
+	for(i = k = 0; low[i] != '\0' && k < (int)sizeof fam - 1; i++)
+		if(isalnum((unsigned char)low[i]))
+			fam[k++] = low[i];
+	fam[k] = '\0';
+	if(k == 0)
+		return;
+	t = realloc(fents, (nfents + 1) * sizeof *t);
+	if(t == NULL)
+		return;
+	fents = t;
+	e = &fents[nfents];
+	memset(e, 0, sizeof *e);
+	snprintf(buf, sizeof buf, "%s/%s", xs_fontsrv, srvname);
+	e->path = strdup(buf);
+	e->family = strdup(fam);
+	e->file = strdup(srvname);
+	e->scalable = 1;
+	e->bold = contains(srvname, "bold") || contains(srvname, "black");
+	e->italic = contains(srvname, "italic") || contains(srvname, "oblique");
+	e->mono = ismono(fam) || contains(fam, "mono");
+	snprintf(buf, sizeof buf, "-plan9-%s-%s-%s-normal--0-0-75-75-%c-0-iso10646-1",
+		fam, e->bold ? "bold" : "medium", e->italic ? "i" : "r", e->mono ? 'm' : 'p');
+	e->xlfd16 = strdup(buf);
+	strcpy(buf + strlen(buf) - strlen("iso10646-1"), "iso8859-1");
+	e->xlfd = strdup(buf);
+	if(e->path == NULL || e->family == NULL || e->file == NULL || e->xlfd == NULL
+	|| e->xlfd16 == NULL)
+		return;
+	nfents++;
+}
+
 static int
 fentcmp(const void *a, const void *b)
 {
@@ -187,13 +280,14 @@ scan(void)
 	char dir[512], path[1024];
 	size_t n;
 	int h, a;
+	char *p;
 
 	if(scanned)
 		return;
 	scanned = 1;
 	root = opendir(xs_fontroot);
 	if(root == NULL)
-		return;
+		goto scalables;
 	while((fam = readdir(root)) != NULL){
 		if(fam->d_name[0] == '.')
 			continue;
@@ -212,6 +306,16 @@ scan(void)
 		closedir(d);
 	}
 	closedir(root);
+scalables:
+	if((p = getenv("XS_FONTSRV")) != NULL)
+		xs_fontsrv = p;
+	if(xs_fontsrv[0] != '\0' && strcmp(xs_fontsrv, "off") != 0
+	&& (root = opendir(xs_fontsrv)) != NULL){
+		while((fam = readdir(root)) != NULL)
+			if(fam->d_name[0] != '.')
+				addscalable(fam->d_name);
+		closedir(root);
+	}
 	qsort(fents, nfents, sizeof *fents, fentcmp);
 }
 
@@ -270,7 +374,7 @@ fields(const char *name, char f[NFIELD][64])
 	return *s == '\0';
 }
 
-static void	families(const char*, const char*[6]);
+static void	families(const char*, const char*[NALIAS+1]);
 
 /*
  * Is native family 'fam' what X family 'xfam' resolves to?  A literal family
@@ -283,16 +387,32 @@ static void	families(const char*, const char*[6]);
 static int
 aliased(const char *xfam, const char *fam)
 {
-	const char *fams[6];
-	int i, k;
+	const char *fams[NALIAS+1];
+	int i, k, plain, scal;
 
 	if(strchr(xfam, '*') != NULL || strchr(xfam, '?') != NULL || strcasecmp(xfam, fam) == 0)
 		return 0;	/* a pattern, or the name itself: glob decides */
+	/*
+	 * Two families can answer: the first the catalogue has, and the first
+	 * that is scalable -- so a client that scores sizes itself (Tk) sees
+	 * both a nearest bitmap and an exact scalable font, as on X.
+	 */
 	families(xfam, fams);
+	plain = scal = 0;
 	for(i = 0; fams[i] != NULL; i++)
 		for(k = 0; k < nfents; k++)
-			if(strcasecmp(fents[k].family, fams[i]) == 0)
-				return strcasecmp(fams[i], fam) == 0;
+			if(strcasecmp(fents[k].family, fams[i]) == 0){
+				if(!plain && !fents[k].scalable){
+					plain = 1;
+					if(strcasecmp(fams[i], fam) == 0)
+						return 1;
+				}
+				if(!scal && fents[k].scalable){
+					scal = 1;
+					if(strcasecmp(fams[i], fam) == 0)
+						return 1;
+				}
+			}
 	return 0;
 }
 
@@ -343,15 +463,17 @@ best(const char *fam, int px, int bold, int italic)
 	for(e = fents; e < fents + nfents; e++){
 		if(fam != NULL && strcasecmp(e->family, fam) != 0)
 			continue;
-		d = px > 0 ? abs(e->height - px) : 0;
+		d = px > 0 && !e->scalable ? abs(e->height - px) : 0;
 		score = d * 2L;	/* a pixel of size is worth less than a style */
 		if(bold >= 0 && e->bold != bold)
 			score += 3;
 		if(italic >= 0 && e->italic != italic)
 			score += 3;
 		/* among equals, the plainest file: unicode.* before the rest */
-		if(strncmp(e->file, "unicode.", 8) != 0)
+		if(strncmp(e->file, "unicode.", 8) != 0 && !e->scalable)
 			score += 1;
+		if(e->scalable)
+			score += 1;	/* an exact bitmap first, as X clients score it */
 		if(b == NULL || score < bs){
 			b = e;
 			bs = score;
@@ -362,14 +484,14 @@ best(const char *fam, int px, int bold, int italic)
 
 /* the native families to try for an X family name, NULL-terminated */
 static void
-families(const char *xfam, const char *out[6])
+families(const char *xfam, const char *out[NALIAS+1])
 {
 	int i, k, n;
 
 	n = 0;
 	for(i = 0; aliases[i][0] != NULL; i++)
 		if(strcasecmp(aliases[i][0], xfam) == 0){
-			for(k = 1; k < 5 && aliases[i][k] != NULL; k++)
+			for(k = 1; k < NALIAS && aliases[i][k] != NULL; k++)
 				out[n++] = aliases[i][k];
 			break;
 		}
@@ -378,12 +500,23 @@ families(const char *xfam, const char *out[6])
 	out[n] = NULL;
 }
 
+static int	lookpx;	/* the pixel size the last lookup asked for, 0 if none */
+
+/* how far an entry is from a size: a scalable one is exact, behind an exact bitmap */
+static int
+sizedist(Fent *e, int px)
+{
+	if(e->scalable)
+		return 1;
+	return 2 * abs(e->height - px);
+}
+
 static Fent*
 fromxlfd(const char *name)
 {
 	char f[NFIELD][64];
-	const char *fams[6];
-	Fent *e;
+	const char *fams[NALIAS+1];
+	Fent *e, *first, *scal;
 	int px, bold, italic, i, res;
 
 	if(!fields(name, f))
@@ -401,18 +534,32 @@ fromxlfd(const char *name)
 	italic = (strchr(f[3], '*') || strchr(f[3], '?')) ? -1
 		: (f[3][0] == 'i' || f[3][0] == 'I' || f[3][0] == 'o' || f[3][0] == 'O');
 	/* a named family, through the alias table, the first that exists */
+	lookpx = px;
 	if(f[1][0] != '\0' && strchr(f[1], '*') == NULL && strchr(f[1], '?') == NULL){
+		/*
+		 * The first family the catalogue has, unless it is a bitmap of
+		 * the wrong size and a scalable family follows in the list.
+		 */
 		families(f[1], fams);
+		first = scal = NULL;
 		for(i = 0; fams[i] != NULL; i++)
-			if((e = best(fams[i], px, bold, italic)) != NULL)
-				return e;
-		return NULL;
+			if((e = best(fams[i], px, bold, italic)) != NULL){
+				if(first == NULL)
+					first = e;
+				if(e->scalable){
+					scal = e;
+					break;
+				}
+				if(px <= 0 || e->height == px)
+					return e;
+			}
+		return scal != NULL ? scal : first;
 	}
 	/* a pattern family: the nearest of everything that matches it */
 	e = NULL;
 	for(i = 0; i < nfents; i++)
 		if(matches(name, &fents[i])
-		&& (e == NULL || abs(fents[i].height - px) < abs(e->height - px)))
+		&& (e == NULL || sizedist(&fents[i], px) < sizedist(e, px)))
 			e = &fents[i];
 	if(e == NULL)	/* nothing matches the other fields: the size still counts */
 		e = best(NULL, px, bold, italic);
@@ -428,6 +575,7 @@ lookup(const char *name)
 	char c;
 
 	scan();
+	lookpx = 0;
 	if(sscanf(name, "%dx%d%c", &w, &h, &c) == 2 && w > 0 && h > 0){
 		snprintf(wh, sizeof wh, ".%dx%d.", w, h);
 		for(i = 0; i < nfents; i++)
@@ -470,7 +618,81 @@ xs_fontpath(const char *name)
 	if(name[0] == '/' || strncmp(name, "./", 2) == 0)
 		return strdup(name);
 	e = lookup(name);
-	return e != NULL ? strdup(e->path) : NULL;
+	if(e == NULL)
+		return NULL;
+	if(e->scalable){
+		char buf[1024];
+
+		snprintf(buf, sizeof buf, "%s/%da/font", e->path, lookpx > 0 ? lookpx : 13);
+		return strdup(buf);
+	}
+	return strdup(e->path);
+}
+
+/*
+ * Put X family 'fam' in place of a name's family field.  A scalable font
+ * reached through the alias table is offered under the family the client
+ * asked for, as an X server's font alias is: Tk penalises a family that
+ * differs from the one it asked for above any size difference, so a
+ * scalable dejavuserif listed as itself loses to a bitmap times of the
+ * wrong size -- and "font actual {times ...} -family" would say
+ * dejavuserif.  The bitmap aliases keep their own names (see aliased).
+ */
+static void
+renamed(char *buf, const char *fam)
+{
+	char tmp[512], *a, *b;
+
+	a = strchr(buf + 1, '-');		/* end of foundry */
+	if(a == NULL || (b = strchr(a + 1, '-')) == NULL)
+		return;
+	snprintf(tmp, sizeof tmp, "%.*s%s%s", (int)(a + 1 - buf), buf, fam, b);
+	strcpy(buf, tmp);
+}
+
+/* the X family a name asks for literally, or NULL */
+static const char*
+literalfamily(const char *name, char f[NFIELD][64])
+{
+	if(!fields(name, f) || f[1][0] == '\0' || strchr(f[1], '*') != NULL || strchr(f[1], '?') != NULL)
+		return NULL;
+	return f[1];
+}
+
+/*
+ * A scalable entry's name at the size it was opened: the pixel and point
+ * fields filled in, which is what a client reads its actual size from.
+ * Kept for the life of the process, as the bitmap entries' names are.
+ */
+static char*
+sizedname(const char *xlfd, int px, const char *fam)
+{
+	static char **made;
+	static int nmade;
+	char buf[512], **t;
+	const char *z;
+	int i;
+
+	z = strstr(xlfd, "--0-0-");
+	if(z == NULL)
+		return (char*)xlfd;
+	if(px > 0)
+		snprintf(buf, sizeof buf, "%.*s--%d-%d-%s", (int)(z - xlfd), xlfd,
+			px, px * 720 / 75, z + 6);
+	else
+		snprintf(buf, sizeof buf, "%s", xlfd);
+	if(fam != NULL)
+		renamed(buf, fam);
+	for(i = 0; i < nmade; i++)
+		if(strcmp(made[i], buf) == 0)
+			return made[i];
+	t = realloc(made, (nmade + 1) * sizeof *t);
+	if(t == NULL)
+		return (char*)xlfd;
+	made = t;
+	if((made[nmade] = strdup(buf)) == NULL)
+		return (char*)xlfd;
+	return made[nmade++];
 }
 
 /*
@@ -500,7 +722,8 @@ charsetok(const char *pat, const char *name)
 char**
 xs_listfonts(const char *pat, int max, int *count)
 {
-	char **v;
+	char **v, buf[512], pf[NFIELD][64];
+	const char *xfam;
 	int n, i;
 	static char *coreal[] = { "fixed", "variable", NULL };
 
@@ -517,10 +740,22 @@ xs_listfonts(const char *pat, int max, int *count)
 			v[n++] = strdup(coreal[i]);
 	for(i = 0; i < nfents && n < max; i++)
 		if(matches(pat, &fents[i])){
-			if(charsetok(pat, fents[i].xlfd))
-				v[n++] = strdup(fents[i].xlfd);
-			if(n < max && charsetok(pat, fents[i].xlfd16))
-				v[n++] = strdup(fents[i].xlfd16);
+			xfam = NULL;
+			if(fents[i].scalable && (xfam = literalfamily(pat, pf)) != NULL
+			&& strcasecmp(xfam, fents[i].family) == 0)
+				xfam = NULL;
+			if(charsetok(pat, fents[i].xlfd)){
+				snprintf(buf, sizeof buf, "%s", fents[i].xlfd);
+				if(xfam != NULL)
+					renamed(buf, xfam);
+				v[n++] = strdup(buf);
+			}
+			if(n < max && charsetok(pat, fents[i].xlfd16)){
+				snprintf(buf, sizeof buf, "%s", fents[i].xlfd16);
+				if(xfam != NULL)
+					renamed(buf, xfam);
+				v[n++] = strdup(buf);
+			}
 		}
 	if(n == 0){
 		free(v);
@@ -553,14 +788,20 @@ char*
 xs_fontxlfd(const char *name)
 {
 	Fent *e;
-	char f[NFIELD][64];
+	char f[NFIELD][64], g[NFIELD][64];
+	const char *xfam;
+	int px;
 
 	if(name == NULL)
 		return NULL;
 	e = lookup(name);
 	if(e == NULL)
 		return NULL;
+	px = lookpx > 0 ? lookpx : 13;
+	xfam = NULL;
+	if(e->scalable && (xfam = literalfamily(name, g)) != NULL && strcasecmp(xfam, e->family) == 0)
+		xfam = NULL;
 	if(fields(name, f) && strncasecmp(f[NFIELD-2], "iso10646", 8) == 0)
-		return e->xlfd16;
-	return e->xlfd;
+		return e->scalable ? sizedname(e->xlfd16, px, xfam) : e->xlfd16;
+	return e->scalable ? sizedname(e->xlfd, px, xfam) : e->xlfd;
 }
