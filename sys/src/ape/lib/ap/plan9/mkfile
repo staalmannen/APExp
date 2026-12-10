@@ -5,6 +5,7 @@ LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
 	_apdbg.$O\
 	_buf.$O\
+	_shexec.$O\
 	_dirconv.$O\
 	_envsetup.$O\
 	_fdinfo.$O\

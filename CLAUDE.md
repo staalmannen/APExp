@@ -248,6 +248,10 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`promote-test`** (the integer promotions are VALUE-preserving:
+`cc/sub.c`'s `tab` kept unsignedness, so `int >= unsigned char` compared
+unsigned and Lua 5.5's `freereg(fs, -1)` wrapped a register count --
+`too many registers` on NetHack's `nhlib.lua`; `docs/notes/kencc.md`).
 **`condvoid-test`** (two front-end rules Xaw's sources found: a `void *`
 conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
@@ -295,6 +299,10 @@ the answer rather than the rule. **The version marker matters more
 here than usual**: the OLD library's ENOSYS is a legitimate output of
 the NEW one under `strict`, so a stale libap looks exactly like a
 working `strict` run),
+`fcntllock-test` (**TWO RUNS** like `statvfs-test`: record locks
+are ACCEPTED AND NOT ENFORCED by default, `APEXP_FCNTLLOCK=strict`
+restores EINVAL; they used to refuse everything, and NetHack read
+that as "somebody holds `perm`"),
 `fsync-test` (**a stub that answers
 FAILURE is not one that answers NOTHING TO DO** — and its section 2 is
 there because section 0 passes for an `fsync` that returns 0 to
@@ -369,6 +377,17 @@ gates if the `sed` matches nothing.
 header, so it renames the SOURCE with `sed`), and `strerror-xcheck.py`,
 which has to be a script because **APE's errno NUMBERS are its own**, so
 only the NAMES line up.
+**`lzmacrc-xcheck.{c,sh}` GATES, and it is the cheapest thing in this
+family**: it compiles the real `liblzma/check/crc{32,64}_{small,fast}.c`
+with gcc — flags DERIVED from `lib/lzma/mkfile` — and asks for the
+published check values, which needs no reference implementation because
+a CRC is a pure function of its input and no ABI question enters the
+answer. **It also gates on WHICH ARM the mkfile selects**, upstream's
+`Makefile.inc` being an either/or that this tree had made a both, so
+`lzma_crc32` had two definitions in one archive. *Its control replays
+the pre-fix config and prints the VM's own `00 00 ff ff`*, which is
+what makes the finding positive rather than an absence; 11 failures,
+every assertion in the file, where the prediction said 7.
 **`malloc-xcheck.{c,sh}` is the ALLOCATOR's**, and the one here that
 builds its subject out of the real sources with no extraction at all —
 `malloc.c`, `free.c`, `realloc.c`, `aligned_alloc.c` and
@@ -2805,22 +2824,62 @@ silent:
   wrote and its own `unxz` read back byte-identically must be
   listable, which is a rule and not a question. *It is also the
   discriminator*: if those fail too, the listing path is broken for
-  everything and the reproducer needs no download. The historical
-  statement follows:
-  `unxz xz_sample_file_1MB.xz` says `Compressed data is corrupt` and
-  `unlz4 sample.txt.lz4` says `Error 26 : LZ4F frame decoding could
-  not complete: invalid frame`, `Decompressed : 0 MiB`. **Both files
-  were produced ELSEWHERE**, so each has two explanations — a bad
-  download, or a path only those files reach — and *an absence of a
-  local round trip is what keeps them unseparated*. ***The positive
-  result is hidden inside the sync error***: `unxz /tmp/t.xz` reached
-  `io_sync_dest`, which runs AFTER decoding, so **encoder and decoder
-  already agree on a small file.** The discriminators are a local
-  round trip at 1MB and `-T1` against the default `-T0`, since the
-  threaded encoder is ground nothing has ever covered — *a fix that
-  makes a process reach code it never reached before can expose
-  anything on that path*. `unarj` lists a 1MB archive correctly;
-  unrar, unace, zstd and clzip untried.
+  everything and the reproducer needs no download.
+  ***AND IT IS FOUND, AND IT IS EVERY CRC32 AND CRC64 FROM AN
+  ALL-ZERO TABLE.*** Section 5c compressed a FIXED 78-byte input and
+  printed the bytes: magic right, stream flags right, **LZMA2 payload
+  byte-identical to GNU's**, and the stream-header CRC32 `00 00 ff ff`
+  where every CRC64-check xz file carries `e6 d6 b4 46` — a CONSTANT,
+  CRC32 of the two flag bytes, so checkable with no compressor
+  involved. `check/crc32_small.c` fills `lzma_crc32_table` in a
+  function **nothing calls**: its
+  `__attribute__((__constructor__))` is commented out in this tree
+  (kencc swallows the attribute whole) while `config.h` claimed
+  `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR`, which compiles out the fallback
+  `mythread_once` call as well. *Two files, each locally consistent,
+  and nothing reads both* — **the hand-answered-capability family for
+  the fifth time** after clisp's `mprotect`/`vfork`/
+  `VALID_FILENAME_CHAR` and php's `HAVE_STATVFS`. A zero table makes
+  the answer a function of the LENGTH alone, `0xFFFF0000` for two
+  bytes and `0xFFFFFFFF` for four or more, which is why the other
+  three CRC32 fields read `ff ff ff ff`. **CRC64 shares it**, so the
+  block check was equally wrong.
+  ***WRITER AND READER SHARED THE MISUNDERSTANDING, WHICH IS WHY
+  EVERY MEASUREMENT PASSED***: APExp's `xz` wrote files its own `unxz`
+  read back byte-identically and its own `xz -lvv` listed, while every
+  correctly made xz file in existence was rejected — with
+  `LZMA_DATA_ERROR` and not a format error, the magic matching and the
+  CRC not, which is exactly the `Compressed data is corrupt` the
+  exonerated sample produced. **And the line this entry used to lean
+  on is the one that hid it**: "encoder and decoder already agree on a
+  small file" was read as a positive result, and *agreement between
+  two halves that share one misunderstanding is not evidence about
+  either*. Fixed at the root (`config.h` answers no) and, for
+  upstream's own either/or, `lib/lzma/mkfile` drops the two `_small`
+  objects. **`mk nuke` in `lib/lzma` is required, not `install`**: a
+  name dropped from `OFILES` leaves its member in `liblzma.a` and it
+  keeps winning the link, the `mcontext.$O` rule again — and `xz` must
+  then be RELINKED.
+  ***AND IT IS CONFIRMED ON THE VM: `e6 d6 b4 46`, AND BOTH SAMPLES
+  DECODE.*** After the rebuild section 5c's tiny stream carries the
+  right stream-header CRC32 where it carried `00 00 ff ff`, and
+  section 7 answers `sample xz: decodes` beside `sample lz4: decodes`
+  — **the archivers item is CLOSED**, `COMPLETE, 0 failure(s)`.
+  *The instrument that named the field is the one that confirmed the
+  fix*, which is what a fixed input bought.
+  **One difference remains and it is NOT the CRC's**: 144 bytes
+  against GNU's 136, and the stream was 144 BEFORE the fix too, so it
+  is pre-existing and independent. The LZMA2 payload is byte-identical
+  to GNU's and all 8 bytes are in the BLOCK HEADER — APExp's size byte
+  is `04` (20 bytes) with flags `0xc0`, so the optional compressed and
+  uncompressed size fields are PRESENT (`53` = 83, `4e` = 78, and 78
+  is exactly the fixed input), where GNU writes `02`/`0x00` and omits
+  them. **Legal xz either way**, and this tree's own `xz -lvv` and
+  `unxz` both accept it. *Recorded and not chased*: what it would take
+  to call it a fault is GNU xz refusing an APExp stream, and nothing
+  on the VM can ask that — **the direction that IS measured is
+  foreign → APExp, and it now works.** `unarj` lists a 1MB archive
+  correctly; unace, zstd and clzip untried.
   **`pcc -9` is NOT available as an A/B**: one package rebuilt under
   the old layout rule against a `-J` libap is the silent ABI split, so
   it cannot separate "`-J` broke it" from "it never worked".
