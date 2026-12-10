@@ -1198,8 +1198,15 @@ It reads as unfilled on 9front because the indicator is about eleven
 pixels across and the select colour Motif derives from a light-grey
 background is itself a light grey. *The harness had stubbed `fillpoly`
 and `line` as no-ops*, so until they logged, "is the fill drawn" had no
-answer there. **Not measured**: the left edge of the content looking
-clipped (`mdemo:` for `xmdemo:`) in the 9front screenshot.
+answer there. ***And the clipped left edge was RIO, not xshim, measured***:
+`mdemo:` for `xmdemo:` on 9front, while the harness -- with the clip
+rectangle now logged beside every text draw -- put every label inside its
+own clip. xmdemo prints each callback to stdout, which is the same rio
+window it draws in, and rio writing a line repaints its own text frame,
+the ~12-pixel scroll bar strip included, over the left of the widgets.
+`./6.out >/tmp/xmdemo.log` gives an intact window. *A demo that reports
+to the console it draws in corrupts its own picture*; the demo's header
+says to redirect.
 
 ## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
 
