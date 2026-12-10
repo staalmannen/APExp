@@ -226,10 +226,21 @@ einit(ulong keys)
 		drawerror(display, "events: einit pipe");
 	atexit(ekill);
 	atnotify(enote, 1);
-	snprint(buf, sizeof buf, "%s/mouse", display->devdir);
-	mousefd = open(buf, ORDWR|OCEXEC);
-	if(mousefd < 0)
-		drawerror(display, "einit: can't open mouse\n");
+	/*
+	 * APExp: the mouse only for a caller that asked for it.  rio lets one
+	 * process per window open /dev/mouse, so a second program in the same
+	 * window (Tk's suite runs a child tktest beside itself) can only ever
+	 * have the keyboard -- and opening the mouse regardless killed it here,
+	 * whatever it had asked for.  Without it mousefd is -1: emoveto's write
+	 * and ereadmouse's read then fail quietly, and nothing else reads it.
+	 */
+	mousefd = -1;
+	if(keys&Emouse){
+		snprint(buf, sizeof buf, "%s/mouse", display->devdir);
+		mousefd = open(buf, ORDWR|OCEXEC);
+		if(mousefd < 0)
+			drawerror(display, "einit: can't open mouse\n");
+	}
 	snprint(buf, sizeof buf, "%s/cursor", display->devdir);
 	cursorfd = open(buf, ORDWR|OCEXEC);
 	if(cursorfd < 0)

@@ -84,7 +84,10 @@ inputmask(void)
 
 	fd = open("/dev/mouse", OREAD);
 	if(fd < 0){
-		if(getenv("XS_QUIET") == nil)
+		/* only on request: Tcl's exec reads any stderr as failure, and
+		 * Tk's suite runs exactly such a child (XS_QUIET is no longer
+		 * read; the default is quiet) */
+		if(getenv("XS_VERBOSE") != nil)
 			fprint(2, "xshim: no mouse for this process (%r); keyboard only\n");
 		return Ekeyboard;
 	}
