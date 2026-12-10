@@ -538,17 +538,36 @@ XFillRectangles(Display *dpy, Drawable d, GC gc, XRectangle *rects, int n)
 	return 1;
 }
 
-/* the outline is four one-pixel strips, so it works at any size */
+/*
+ * X's outline of (x, y, w, h) runs THROUGH the corner points (x, y) and
+ * (x+w, y+h), so a thin one covers w+1 by h+1 pixels, and w == 0 is a
+ * vertical line, not nothing.  A wide line is centred on that path with
+ * mitred corners, which for a rectangle is an outer box less an inner
+ * one.  This used to draw w by h and skip a zero side, so Tk's
+ * one-pixel-wide canvas rectangle (canvas-23.x) vanished.
+ */
 int
 XDrawRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	unsigned int width, unsigned int height)
 {
-	if(width == 0 || height == 0)
-		return 1;
-	if(!XFillRectangle(dpy, d, gc, x, y, width, 1)
-	|| !XFillRectangle(dpy, d, gc, x, y + height - 1, width, 1)
-	|| !XFillRectangle(dpy, d, gc, x, y, 1, height)
-	|| !XFillRectangle(dpy, d, gc, x + width - 1, y, 1, height))
+	int lw, half, ox0, oy0, ox1, oy1, ix0, iy0, ix1, iy1;
+
+	lw = gc->line_width > 1 ? gc->line_width : 1;
+	half = lw / 2;
+	ox0 = x - half;
+	oy0 = y - half;
+	ox1 = x + (int)width - half + lw;
+	oy1 = y + (int)height - half + lw;
+	ix0 = ox0 + lw;
+	iy0 = oy0 + lw;
+	ix1 = x + (int)width - half;
+	iy1 = y + (int)height - half;
+	if(ix0 >= ix1 || iy0 >= iy1)
+		return XFillRectangle(dpy, d, gc, ox0, oy0, ox1 - ox0, oy1 - oy0);
+	if(!XFillRectangle(dpy, d, gc, ox0, oy0, ox1 - ox0, lw)
+	|| !XFillRectangle(dpy, d, gc, ox0, iy1, ox1 - ox0, oy1 - iy1)
+	|| !XFillRectangle(dpy, d, gc, ox0, iy0, lw, iy1 - iy0)
+	|| !XFillRectangle(dpy, d, gc, ix1, iy0, ox1 - ix1, iy1 - iy0))
 		return 0;
 	return 1;
 }

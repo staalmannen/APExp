@@ -1434,3 +1434,24 @@ The 80 shared are mostly the same two limits: `select` 23, `unixEmbed`
 18, `unixSelect` 14, `focus` 10, `unixWm` 5, `clipboard` 4, and six
 singletons (`wm-colormapwindows`, `winWm`, `textDisp`, `text`,
 `pkgconfig`, `filebox`).
+
+**`canvas-23.1`/`23.3` are FIXED; `font-44.1`/`44.2` are a platform
+limit.** The canvas pair was xshim's `XDrawRectangle`: X's outline of
+(x, y, w, h) runs THROUGH (x, y) and (x+w, y+h), so a thin one covers
+w+1 by h+1 pixels and `w == 0` is a vertical line -- xshim drew w by h
+and returned early on a zero side, so Tk's one-pixel-wide rectangle
+vanished from `.c image`. It now draws X's shape, line width included
+(an outer box less an inner one, which is what a mitred wide line
+round a rectangle is). Host: `canvas.test` 2 failures -> 0, and
+`canvRect`, `canvText`, `frame`, `entry`, `button`, `listbox` and
+`text` identical before and after. **The font pair is the font SET**:
+Tk reports a font's size from its XLFD pixel field, and xshim offers
+only libdraw's bitmap fonts, each at the sizes on disk -- so `{times
+-13}` at `tk scaling 0.5` comes back as the nearest one (14 px, so 28
+pt where 26 is wanted), and `{times 12}` lands on a different
+neighbour at each scaling. A real X server passes because it has
+SCALABLE fonts (pixel size 0 in the name). *Not fixed and deliberately
+not faked*: echoing the requested size in the FONT property would make
+the test pass with 14-pixel glyphs behind it. The honest route is
+`fontsrv`, which serves any size of a TrueType font at
+`/mnt/font/<name>/<px>a/font` and which xshim does not use yet.
