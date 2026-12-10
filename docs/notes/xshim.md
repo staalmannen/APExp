@@ -1185,8 +1185,7 @@ latter prints SP, SS and the FPU control word `0x37f`.
 text in the label (`label: type here`), the scale drags and reports
 (`scale: 57`), and the radio box calls back. So the root-coordinate and
 timestamp rules hold on the real thing, not only in the harness.
-**Not yet looked at**: the File menu posting and Quit exiting, and the
-radio box printed `toggle small: set` twice in the run shown, where
+File > Quit posts and exits. **Not yet read**: the radio box printed `toggle small: set` twice in the run shown, where
 selecting `large` should print `large: set` and `small: unset` -- unread,
 since which button was pressed is not in the log.
 
