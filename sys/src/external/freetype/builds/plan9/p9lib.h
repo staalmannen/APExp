@@ -35,17 +35,81 @@
 
 #define ft_ptrdiff_t  ptrdiff_t
 
-#define FT_CHAR_BIT    8
-#define FT_USHORT_MAX  0xFFFF
-#define FT_INT_MAX     0x7FFFFFFF
-#define FT_INT_MIN     (-FT_INT_MAX-1)
-#define FT_UINT_MAX    0xFFFFFFFFU
-#define FT_LONG_MAX    0x7FFFFFFFL
-#define FT_LONG_MIN    (-FT_LONG_MAX-1)
-#define FT_ULONG_MAX   0xFFFFFFFFUL
-#define FT_LLONG_MAX   0x7FFFFFFFFFFFFFFFLL
-#define FT_LLONG_MIN   (-FT_LLONG_MAX-1)
-#define FT_ULLONG_MAX  0xFFFFFFFFFFFFFFFFULL
+/*
+ * AND the plain <limits.h> names too, not only the FT_ ones: upstream
+ * uses them directly -- ftimage.h's FT_OUTLINE_POINTS_MAX is USHRT_MAX,
+ * ftgrays.c's CELL_MAX_X_VALUE is INT_MAX, bdflib.c tests SHRT_MAX --
+ * because its own ftstdlib.h includes <limits.h>.  Native Plan 9 has no
+ * <limits.h>, so writing out only the FT_ names gave
+ * `ftgloadr.c:229 name not declared: USHRT_MAX'.  Guarded, in case a
+ * file has already defined one.
+ */
+#ifndef CHAR_BIT
+#define CHAR_BIT	8
+#endif
+#ifndef SCHAR_MAX
+#define SCHAR_MAX	127
+#endif
+#ifndef SCHAR_MIN
+#define SCHAR_MIN	(-SCHAR_MAX-1)
+#endif
+#ifndef UCHAR_MAX
+#define UCHAR_MAX	255
+#endif
+#ifndef CHAR_MAX
+#define CHAR_MAX	SCHAR_MAX	/* kencc's char is signed */
+#endif
+#ifndef CHAR_MIN
+#define CHAR_MIN	SCHAR_MIN
+#endif
+#ifndef SHRT_MAX
+#define SHRT_MAX	0x7FFF
+#endif
+#ifndef SHRT_MIN
+#define SHRT_MIN	(-SHRT_MAX-1)
+#endif
+#ifndef USHRT_MAX
+#define USHRT_MAX	0xFFFF
+#endif
+#ifndef INT_MAX
+#define INT_MAX		0x7FFFFFFF
+#endif
+#ifndef INT_MIN
+#define INT_MIN		(-INT_MAX-1)
+#endif
+#ifndef UINT_MAX
+#define UINT_MAX	0xFFFFFFFFU
+#endif
+#ifndef LONG_MAX
+#define LONG_MAX	0x7FFFFFFFL
+#endif
+#ifndef LONG_MIN
+#define LONG_MIN	(-LONG_MAX-1)
+#endif
+#ifndef ULONG_MAX
+#define ULONG_MAX	0xFFFFFFFFUL
+#endif
+#ifndef LLONG_MAX
+#define LLONG_MAX	0x7FFFFFFFFFFFFFFFLL
+#endif
+#ifndef LLONG_MIN
+#define LLONG_MIN	(-LLONG_MAX-1)
+#endif
+#ifndef ULLONG_MAX
+#define ULLONG_MAX	0xFFFFFFFFFFFFFFFFULL
+#endif
+
+#define FT_CHAR_BIT    CHAR_BIT
+#define FT_USHORT_MAX  USHRT_MAX
+#define FT_INT_MAX     INT_MAX
+#define FT_INT_MIN     INT_MIN
+#define FT_UINT_MAX    UINT_MAX
+#define FT_LONG_MIN    LONG_MIN
+#define FT_LONG_MAX    LONG_MAX
+#define FT_ULONG_MAX   ULONG_MAX
+#define FT_LLONG_MAX   LLONG_MAX
+#define FT_LLONG_MIN   LLONG_MIN
+#define FT_ULLONG_MAX  ULLONG_MAX
 
 #define ft_memchr   memchr
 #define ft_memcmp   memcmp
