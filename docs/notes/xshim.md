@@ -1208,6 +1208,26 @@ the ~12-pixel scroll bar strip included, over the left of the widgets.
 to the console it draws in corrupts its own picture*; the demo's header
 says to redirect.
 
+***AND TYPING SHOWED UP LATE BECAUSE NOTHING EVER FLUSHED.*** On 9front
+characters appeared in xmdemo's text field after a delay, so a key was
+pressed again and came out twice (`tTesst typping`). Real Xlib flushes its
+output buffer in `XPending`, in `XNextEvent` when it is about to block, and
+in `XEventsQueued(..., QueuedAfterFlush)` -- and that last one is the ONLY
+flush an Xt program makes before it waits (`NextEvent.c`'s
+`XtAppNextEvent`). xshim's three did not flush at all, under a comment
+saying `QueuedAfterFlush` was "the same here", so a keystroke's echo sat in
+libdraw's buffer until it filled or something else wrote. Now `flushout()`
+runs `flushimage` in all three, and only when libdraw HAS buffered drawing,
+since Xt asks after every wakeup. **Measured on the host by an A/B over
+`event.c`**: two scripted keys into the text field give a `flush` straight
+after each echo with the fix and **no flush anywhere in the run** without
+it. *The harness could not see this before*: its `flushimage` was a silent
+stub and its display had no buffer, so it now marks the buffer dirty on
+every draw and logs each flush. Tk was never affected, its notifier calling
+`XFlush` itself; Xaw demos were, by the same route. **Also found**: the
+harness's prebuilt xshim objects were stale (`xs_emask` undefined at link),
+so a host result is only current after `shimgcc.sh` rebuilds them all.
+
 ## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
 
 **Tk no longer has a Plan 9 backend of its own.** `sys/src/external/tk/plan9`

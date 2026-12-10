@@ -715,11 +715,27 @@ pump(void)
 	}
 }
 
+/*
+ * Asking for events flushes the drawing first, as Xlib's own output buffer
+ * is flushed by XPending, XNextEvent and XEventsQueued(QueuedAfterFlush):
+ * that is the ONLY flush an Xt program makes before it waits, so without it
+ * a keystroke's echo sat in libdraw's buffer until something else flushed
+ * it -- typing in xmdemo appeared late, a character or several at a time.
+ */
+static void
+flushout(void)
+{
+	flushexpose();
+	/* only when there is drawing to send: Xt asks after every wakeup */
+	if(xs_dpy->bufp > xs_dpy->buf)
+		flushimage(xs_dpy, 1);
+}
+
 int
 XPending(Display *dpy)
 {
 	USED(dpy);
-	flushexpose();
+	flushout();
 	if(qlen == 0 && ecanread(xs_emask))
 		pump();
 	return qlen;
@@ -744,7 +760,7 @@ static void
 waitevent(void)
 {
 	for(;;){
-		flushexpose();
+		flushout();
 		if(qlen > 0)
 			return;
 		pump();
@@ -771,13 +787,19 @@ XPeekEvent(Display *dpy, XEvent *e)
 
 /*
  * QueuedAlready counts what is queued; QueuedAfterReading also reads what the
- * devices have ready; QueuedAfterFlush flushes first, which here is the same.
+ * devices have ready; QueuedAfterFlush also flushes the drawing first, which
+ * is how Xt's XtAppNextEvent gets a widget's redraw onto the screen before it
+ * waits.  This comment used to say the two were "the same here", and the
+ * flush was missing from all three calls.
  */
 int
 XEventsQueued(Display *dpy, int mode)
 {
 	USED(dpy);
-	flushexpose();
+	if(mode == QueuedAfterFlush)
+		flushout();
+	else
+		flushexpose();
 	if(mode != QueuedAlready)
 		while(qlen < QLEN && ecanread(xs_emask))
 			pump();
