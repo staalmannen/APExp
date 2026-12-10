@@ -14,6 +14,11 @@
  *
  *	32-126	ASCII, keysym = character; 'a'-'z' carry their capital as
  *		the shifted keysym, so a capital is its letter plus ShiftMask
+ *		-- and 'A'-'Z' are therefore EMPTY, as on a real keyboard.
+ *		With the capital in both places XKeysymToKeycode found it on
+ *		keycode 65-90 in column 0, no Shift, and the lookup's case
+ *		rule then turned it back into lower case: Tk's `event
+ *		generate <Key-H>' typed `h'
  *	160-255	Latin-1, keysym = character in BOTH columns, so case comes
  *		from the rune and not from Shift: with the second column
  *		empty Xlib's case rule supplied one, and an unshifted
@@ -81,7 +86,8 @@ setup(void)
 		return;
 	ready = 1;
 	for(c = 32; c <= 126; c++)
-		map[c][0] = c;
+		if(c < 'A' || c > 'Z')
+			map[c][0] = c;
 	for(c = 'a'; c <= 'z'; c++)
 		map[c][1] = c - 'a' + 'A';
 	for(c = 160; c <= 255; c++)
@@ -185,7 +191,37 @@ XKeycodeToKeysym(Display *dpy, unsigned int kc, int index)
 KeySym
 XLookupKeysym(XKeyEvent *e, int index)
 {
-	return XKeycodeToKeysym(e->display, e->keycode, index);
+	/* the event's display is X's; in this file `Display' is libdraw's, and
+	 * nothing here reads it */
+	return XKeycodeToKeysym((Display*)e->display, e->keycode, index);
+}
+
+/* XKB with one group: the level is the column (<X11/XKBlib.h>) */
+KeySym
+XkbKeycodeToKeysym(Display *dpy, unsigned int kc, int group, int level)
+{
+	USED(group);
+	return XKeycodeToKeysym(dpy, kc, level);
+}
+
+/* there is no XKB extension to negotiate, so this is XOpenDisplay */
+Display*
+XkbOpenDisplay(char *name, int *ev, int *err, int *major, int *minor, int *reason)
+{
+	Display *d;
+
+	d = XOpenDisplay(name);
+	if(ev != NULL)
+		*ev = 0;
+	if(err != NULL)
+		*err = 0;
+	if(major != NULL)
+		*major = 1;
+	if(minor != NULL)
+		*minor = 0;
+	if(reason != NULL)
+		*reason = d != NULL ? 0 : 2;	/* XkbOD_Success, XkbOD_ConnectionRefused */
+	return d;
 }
 
 int

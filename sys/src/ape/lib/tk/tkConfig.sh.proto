@@ -8,11 +8,11 @@
 # hand-maintained capability files keep doing.
 #
 # `TK_LIBS' is the rest of what `cmd/wish/mkfile' links beside libtk:
-# libtcl, libdraw, libpng, libz, libap -- in that order, because the
-# link is sequential and libdraw is what the Plan 9 backend calls.
-# **There is no X here**, so nothing names X11; `tk/plan9' draws on
-# `/dev/draw' directly, which is why `TK_XINCLUDES' and `TK_XLIBSW' are
-# empty rather than missing.
+# libtcl, libxshim, libdraw, libpng, libz, libap -- in that order,
+# because the link is sequential: Tk is its stock UNIX backend, which
+# calls Xlib, which is xshim, which draws with libdraw.  xshim's headers
+# are APE's own <X11/...>, already on the default include path, so
+# `TK_XINCLUDES' and `TK_XLIBSW' are empty rather than missing.
 
 TK_VERSION='@TKVER@'
 TK_MAJOR_VERSION='@TKMAJOR@'
@@ -22,7 +22,7 @@ TK_PATCH_LEVEL='@TKPATCH@'
 TK_CC='pcc'
 
 # Exactly ../mkfile's CFLAGS defines.
-TK_DEFS='-DHAVE_TCL_CONFIG_H -DHAVE_TK_CONFIG_H -DPLAN9 -DMODULE_SCOPE=extern -DWCHAR=char -DTK_PLATFORM="plan9" -DSTATIC_BUILD'
+TK_DEFS='-D_POSIX_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DHAVE_SYS_SELECT_H=1 -DHAVE_SYS_TIME_H=1 -DTIME_WITH_SYS_TIME=1 -DHAVE_UNISTD_H=1 -DHAVE_LIMITS_H=1 -DMODULE_SCOPE=extern -DWCHAR=char -DSTATIC_BUILD'
 
 TK_SHARED_BUILD='0'
 TK_LIB_FILE='libtk.a'
@@ -32,12 +32,12 @@ TK_BUILD_LIB_SPEC='/@OBJTYPE@/lib/ape/libtk.a'
 TK_SRC_DIR='@ROOT@/sys/src/external/tk'
 TK_INCLUDE_SPEC='-I/sys/include/ape'
 
-TK_LIBS='/@OBJTYPE@/lib/ape/libtcl.a /@OBJTYPE@/lib/ape/libdraw.a /@OBJTYPE@/lib/ape/libpng.a /@OBJTYPE@/lib/ape/libz.a /@OBJTYPE@/lib/ape/libap.a'
+TK_LIBS='/@OBJTYPE@/lib/ape/libtcl.a /@OBJTYPE@/lib/ape/libxshim.a /@OBJTYPE@/lib/ape/libdraw.a /@OBJTYPE@/lib/ape/libpng.a /@OBJTYPE@/lib/ape/libz.a /@OBJTYPE@/lib/ape/libap.a'
 
 TK_PREFIX='/'
 TK_EXEC_PREFIX='/'
 
-# No X server and no dlopen: both of these are facts, not omissions.
+# No dlopen, and X is xshim's headers on the default path: facts, not omissions.
 TK_XINCLUDES=''
 TK_XLIBSW=''
 TK_SHARED_LIB_SUFFIX=''

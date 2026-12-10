@@ -57,7 +57,11 @@ XChangeProperty(Display *dpy, Window w, Atom property, Atom type, int format,
 	USED(dpy);
 	win = xs_win_find(w);
 	es = elemsize(format);
-	if(win == nil || es == 0 || nelements < 0)
+	if(win == nil){
+		xs_xerror(3, 18, w);	/* BadWindow, X_ChangeProperty */
+		return 0;
+	}
+	if(es == 0 || nelements < 0)
 		return 0;
 	p = findprop(win, property, nil);
 	if(p != nil && mode != PropModeReplace && (p->type != type || p->format != format))

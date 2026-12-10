@@ -33,10 +33,44 @@ extern void	xs_defaultgc(void *dpy);
 /* the extension close hooks, xs_xlib.c */
 extern void	xs_closehooks(void *dpy);
 
+/*
+ * Whether name is this display.  X's syntax is [host]:display[.screen], and
+ * there is one display, number 0, with one screen, on this machine; nil or
+ * "" means the default, as with $DISPLAY unset.  Anything else is refused,
+ * as a real Xlib refuses a display it cannot reach: Tk's `toplevel -screen
+ * bogus` must fail (frame-2.17), and when it succeeded Tk built a second
+ * TkDisplay over the same Display and the next toplevel on it crashed.
+ */
+static int
+ourname(char *name)
+{
+	char *c, *e;
+	long n;
+
+	if(name == nil || *name == '\0')
+		return 1;
+	c = strrchr(name, ':');
+	if(c == nil)
+		return 0;
+	if(c != name && strncmp(name, "unix:", 5) != 0 && strncmp(name, "localhost:", 10) != 0)
+		return 0;
+	n = strtol(c+1, &e, 10);
+	if(e == c+1 || n != 0)
+		return 0;
+	if(*e == '.'){
+		c = e;
+		n = strtol(c+1, &e, 10);
+		if(e == c+1 || n != 0)
+			return 0;
+	}
+	return *e == '\0';
+}
+
 Display*
 XOpenDisplay(char *name)
 {
-	USED(name);
+	if(!ourname(name))
+		return nil;
 	if(xs_xdpy != nil){
 		nopen++;
 		return (Display*)xs_xdpy;

@@ -75,9 +75,10 @@ XFreePixmap(Display *dpy, Pixmap p)
 }
 
 /*
- * Between any two drawables.  No GraphicsExpose is generated for parts of the
- * source that were obscured: a window's obscured parts are simply what is on
- * the rio window there.
+ * Between any two drawables.  With the GC's graphics_exposures set, the parts
+ * whose source could not be read are reported (xs_event_copyexpose, event.c);
+ * a window's parts obscured by a sibling are read as what is on the rio
+ * window there, and so are not among them.
  */
 int
 XCopyArea(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
@@ -89,7 +90,6 @@ XCopyArea(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 	Rectangle sclip, dclip;
 
 	USED(dpy);
-	USED(gc);
 	si = xs_target(src, &so, &sclip);
 	di = xs_target(dst, &dorg, &dclip);
 	if(si == nil || di == nil)
@@ -99,5 +99,8 @@ XCopyArea(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 		draw(di, Rect(dorg.x + dx, dorg.y + dy, dorg.x + dx + width, dorg.y + dy + height),
 			si, nil, Pt(so.x + sx, so.y + sy));
 	}
+	if(gc != nil && gc->graphics_exposures)
+		xs_event_copyexpose(dst, Rect(so.x + sx, so.y + sy, so.x + sx + width, so.y + sy + height),
+			sclip, Pt(dx, dy), 62);	/* X_CopyArea */
 	return 1;
 }

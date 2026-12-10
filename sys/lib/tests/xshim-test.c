@@ -30,6 +30,19 @@ check(int ok, char *what)
 		fails++;
 }
 
+/* T10's error handler: counts and keeps the last error */
+static int t10err;
+static XErrorEvent t10ev;
+
+static int
+t10handler(Display *d, XErrorEvent *e)
+{
+	(void)d;
+	t10err++;
+	t10ev = *e;
+	return 0;
+}
+
 int
 main(void)
 {
@@ -757,6 +770,289 @@ main(void)
 		t2 = XCheckTypedWindowEvent(dpy, mw, PropertyNotify, &got) ? got.xproperty.time : 0;
 		check(t1 != 0 && t2 >= t1, "M8: events carry a real, non-decreasing server time");
 		XDestroyWindow(dpy, mw);
+	}
+
+	/*
+	 * T1-T5 came from moving Tk onto its stock UNIX backend over xshim.
+	 * T1: any display name opened this display, so Tk's `-screen bogus`
+	 * succeeded and a second TkDisplay over the same Display crashed the
+	 * next toplevel.  T2: an event's serial was the last request number
+	 * and not the next, so Tk's WaitForConfigureNotify (which takes
+	 * NextRequest before a resize and waits for an event at or past it)
+	 * waited out its two-second timeout on every toplevel resize.  T3/T4:
+	 * no FocusIn or FocusOut was ever sent, and Tk learns that it has the
+	 * focus from nothing else.  T5: no VisibilityNotify, which Tk waits
+	 * for before focusing a window that was not mapped when asked.  T6: no
+	 * GraphicsExpose or NoExpose, which TkScrollWindow spins waiting for.
+	 */
+	{
+		Display *other;
+		Window fa, fb, fc, va, vb;
+		unsigned long want;
+		XEvent got;
+		int okv;
+
+		check(XOpenDisplay("bogus") == NULL && XOpenDisplay(":1") == NULL
+			&& XOpenDisplay(":0.1") == NULL,
+			"T1: a display name that is not this display is refused");
+		other = XOpenDisplay(":0.0");
+		check(other == dpy && XCloseDisplay(other), "T1: :0.0 is this display");
+		other = XOpenDisplay("unix:0");
+		check(other == dpy && XCloseDisplay(other), "T1: unix:0 is this display");
+
+		fa = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 0, 40, 40, 0, 0, 0);
+		XSelectInput(dpy, fa, StructureNotifyMask|FocusChangeMask);
+		XMapWindow(dpy, fa);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
+		want = NextRequest(dpy);
+		XMoveResizeWindow(dpy, fa, 1, 2, 41, 42);
+		check(XCheckTypedWindowEvent(dpy, fa, ConfigureNotify, &got)
+			&& (long)(got.xconfigure.serial - want) >= 0,
+			"T2: the ConfigureNotify a resize causes has a serial at or past the NextRequest taken before it");
+
+		fb = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 50, 0, 40, 40, 0, 0, 0);
+		XSelectInput(dpy, fb, FocusChangeMask);
+		XMapWindow(dpy, fb);
+		XSetInputFocus(dpy, fa, RevertToParent, CurrentTime);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
+		XSetInputFocus(dpy, fb, RevertToParent, CurrentTime);
+		check(XCheckTypedWindowEvent(dpy, fa, FocusOut, &got) && got.xfocus.detail == NotifyNonlinear
+			&& XCheckTypedWindowEvent(dpy, fb, FocusIn, &got) && got.xfocus.detail == NotifyNonlinear,
+			"T3: focus moving between two top-levels is FocusOut and FocusIn, Nonlinear");
+
+		fc = XCreateSimpleWindow(dpy, fb, 1, 1, 10, 10, 0, 0, 0);
+		XSelectInput(dpy, fc, FocusChangeMask);
+		XMapWindow(dpy, fc);
+		XSetInputFocus(dpy, fc, RevertToParent, CurrentTime);
+		check(XCheckTypedWindowEvent(dpy, fb, FocusOut, &got) && got.xfocus.detail == NotifyInferior
+			&& XCheckTypedWindowEvent(dpy, fc, FocusIn, &got) && got.xfocus.detail == NotifyAncestor,
+			"T4: focus moving into a child is Inferior for the parent and Ancestor for the child");
+
+		va = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 50, 40, 40, 0, 0, 0);
+		vb = XCreateSimpleWindow(dpy, va, 1, 1, 10, 10, 0, 0, 0);
+		XSelectInput(dpy, va, VisibilityChangeMask);
+		XSelectInput(dpy, vb, VisibilityChangeMask);
+		XMapWindow(dpy, vb);
+		okv = !XCheckTypedWindowEvent(dpy, vb, VisibilityNotify, &got);
+		XMapWindow(dpy, va);
+		check(okv && XCheckTypedWindowEvent(dpy, va, VisibilityNotify, &got)
+			&& got.xvisibility.state == VisibilityUnobscured
+			&& XCheckTypedWindowEvent(dpy, vb, VisibilityNotify, &got),
+			"T5: a window and its mapped child get VisibilityNotify when they become viewable, not before");
+
+		/*
+		 * T6: a copy whose source runs off the window is a GraphicsExpose
+		 * for the destination rows that had no source, and a copy wholly
+		 * inside is one NoExpose: TkScrollWindow loops until it sees one
+		 * or the other, with no other way out.
+		 */
+		{
+			GC cg;
+			int okn;
+
+			cg = XCreateGC(dpy, va, 0, NULL);
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+			XCopyArea(dpy, va, va, cg, 0, 5, 40, 30, 0, 0);
+			okn = XCheckTypedWindowEvent(dpy, va, NoExpose, &got)
+				&& got.xnoexpose.major_code == 62
+				&& !XCheckTypedWindowEvent(dpy, va, GraphicsExpose, &got);
+			XCopyArea(dpy, va, va, cg, 0, 10, 40, 40, 0, 0);
+			check(okn && XCheckTypedWindowEvent(dpy, va, GraphicsExpose, &got)
+				&& got.xgraphicsexpose.x == 0 && got.xgraphicsexpose.y == 30
+				&& got.xgraphicsexpose.width == 40 && got.xgraphicsexpose.height == 10
+				&& got.xgraphicsexpose.count == 0
+				&& !XCheckTypedWindowEvent(dpy, va, NoExpose, &got),
+				"T6: a copy inside the window is NoExpose, one off its edge a GraphicsExpose for the rows with no source");
+			XSetGraphicsExposures(dpy, cg, False);
+			XCopyArea(dpy, va, va, cg, 0, 10, 40, 40, 0, 0);
+			check(!XCheckTypedWindowEvent(dpy, va, GraphicsExpose, &got)
+				&& !XCheckTypedWindowEvent(dpy, va, NoExpose, &got),
+				"T6: with graphics_exposures off a copy reports nothing");
+			XFreeGC(dpy, cg);
+		}
+
+		/*
+		 * T7: a capital is its letter's keycode plus Shift, and nowhere
+		 * else -- with 'H' also on a keycode of its own, column 0, Tk's
+		 * `event generate <Key-H>' found that one, sent no Shift, and the
+		 * lookup's case rule made it `h'.
+		 */
+		{
+			KeyCode kh = XKeysymToKeycode(dpy, XK_H);
+
+			check(kh != 0 && kh == XKeysymToKeycode(dpy, XK_h)
+				&& XKeycodeToKeysym(dpy, kh, 0) == XK_h
+				&& XKeycodeToKeysym(dpy, kh, 1) == XK_H,
+				"T7: XK_H is on XK_h's keycode, in the shifted column");
+		}
+
+		/*
+		 * T8: destroying the window the pointer is in moves the pointer
+		 * to the window now under it, with X's crossings, and the
+		 * destroyed one gets none: its parent hears EnterNotify, detail
+		 * Inferior.  Until then the pointer stayed `in' a window that was
+		 * gone until the mouse next moved, and Tk's event-9.x saw no
+		 * crossing at all.  The warp is half of it: X crosses on a warp.
+		 * And so is a MAP: a window mapped under a still pointer is
+		 * entered, which is how the pointer gets into the window whose
+		 * destruction is then reported -- without it Tk's frames were
+		 * never entered and event-9.11 saw nothing either way.
+		 */
+		{
+			Window pw, pc, pd;
+			int oke;
+
+			pw = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 200, 0, 60, 60, 0, 0, 0);
+			pc = XCreateSimpleWindow(dpy, pw, 10, 10, 20, 20, 0, 0, 0);
+			XSelectInput(dpy, pw, EnterWindowMask|LeaveWindowMask);
+			XSelectInput(dpy, pc, EnterWindowMask|LeaveWindowMask);
+			XMapWindow(dpy, pc);
+			XMapWindow(dpy, pw);
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+			XWarpPointer(dpy, None, pc, 0, 0, 0, 0, 5, 5);
+			oke = XCheckTypedWindowEvent(dpy, pc, EnterNotify, &got);
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+			check(oke, "T8: a warp into a window is an EnterNotify there");
+			pd = XCreateSimpleWindow(dpy, pc, 0, 0, 20, 20, 0, 0, 0);
+			XSelectInput(dpy, pd, EnterWindowMask|LeaveWindowMask);
+			XMapWindow(dpy, pd);
+			check(XPending(dpy) && XCheckTypedWindowEvent(dpy, pc, LeaveNotify, &got)
+				&& got.xcrossing.detail == NotifyInferior
+				&& XCheckTypedWindowEvent(dpy, pd, EnterNotify, &got)
+				&& got.xcrossing.detail == NotifyAncestor,
+				"T8: a window mapped under a still pointer is entered, Leave Inferior / Enter Ancestor");
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+			XDestroyWindow(dpy, pc);
+			check(XCheckTypedWindowEvent(dpy, pw, EnterNotify, &got)
+				&& got.xcrossing.detail == NotifyInferior
+				&& !XCheckTypedWindowEvent(dpy, pw, LeaveNotify, &got),
+				"T8: destroying the window under the pointer is EnterNotify, Inferior, for its parent");
+			XDestroyWindow(dpy, pw);
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+		}
+
+		/*
+		 * T9: each font is listed twice, iso8859-1 (one byte, with
+		 * per_char) and iso10646-1 (two bytes, max_byte1 255), and the
+		 * structure agrees with the name it was loaded by.  Only the
+		 * iso10646 name existed, on a one-byte structure with no per_char,
+		 * and Tk's stock backend -- which takes the charset at its word --
+		 * found the high byte of every character outside the font and
+		 * measured all text as 0 wide.
+		 */
+		{
+			char **l8, **l16;
+			int n8, n16, i, ok8;
+			XFontStruct *f8, *f16;
+			unsigned long v;
+			char *nm;
+
+			l8 = XListFonts(dpy, "-*-*-*-*-*-*-*-*-*-*-*-*-iso8859-1", 100, &n8);
+			l16 = XListFonts(dpy, "-*-*-*-*-*-*-*-*-*-*-*-*-iso10646-1", 100, &n16);
+			ok8 = l8 != NULL && n8 > 0 && l16 != NULL && n16 == n8;
+			for(i = 0; ok8 && i < n8; i++)
+				ok8 = strstr(l8[i], "iso8859-1") != NULL && strstr(l16[i], "iso10646-1") != NULL;
+			check(ok8, "T9: every font is listed once as iso8859-1 and once as iso10646-1, and a charset in the pattern is honoured");
+			f8 = ok8 ? XLoadQueryFont(dpy, l8[0]) : NULL;
+			f16 = ok8 ? XLoadQueryFont(dpy, l16[0]) : NULL;
+			check(f8 != NULL && f8->max_byte1 == 0 && f8->per_char != NULL
+				&& f8->per_char['a'].width == XTextWidth(f8, "a", 1)
+				&& f8->per_char['a'].width > 0 && f8->per_char[0x01].width == 0,
+				"T9: an iso8859-1 font is one byte, with per_char agreeing with XTextWidth");
+			check(f16 != NULL && f16->min_byte1 == 0 && f16->max_byte1 == 255,
+				"T9: an iso10646-1 font is two bytes");
+			nm = NULL;
+			if(f8 != NULL)
+				XFreeFont(dpy, f8);
+			if(f16 != NULL)
+				XFreeFont(dpy, f16);
+			f8 = XLoadQueryFont(dpy, "fixed");
+			if(f8 != NULL && XGetFontProperty(f8, XA_FONT, &v))
+				nm = XGetAtomName(dpy, v);
+			check(f8 != NULL && f8->max_byte1 == 0 && (nm == NULL || strstr(nm, "iso8859-1") != NULL),
+				"T9: the alias fixed is the one-byte form, so Xt, Xaw and Motif keep drawing bytes");
+			if(f8 != NULL)
+				XFreeFont(dpy, f8);
+			XFreeFontNames(l8);
+			XFreeFontNames(l16);
+			l8 = XListFonts(dpy, "-*-helvetica-*-*-*-*-*-*-*-*-*-*-*-*", 100, &n8);
+			printf("INFO: -*-helvetica-* lists %d (the helvetica alias family)%s%s\n", n8,
+				n8 > 0 ? ", first " : "", n8 > 0 ? l8[0] : "");
+			XFreeFontNames(l8);
+		}
+
+		/*
+		 * T10: Tk's send.  A property change on a window that does not
+		 * exist is a BadWindow to the installed error handler, with a
+		 * serial at or past the NextRequest taken before it -- send
+		 * writes to the comm window its registry names and learns from
+		 * that error that the application is gone; with no error it
+		 * waited out its timeout and blamed a death.  And host access
+		 * control is ON with an empty list, since nothing else can
+		 * connect here: OFF made send refuse every command as
+		 * `X server insecure'.
+		 */
+		{
+			XErrorHandler old;
+			unsigned long nr;
+			int nh;
+			Bool on;
+
+			t10err = 0;
+			old = XSetErrorHandler(t10handler);
+			nr = NextRequest(dpy);
+			XChangeProperty(dpy, (Window)0x7ffff0, XA_WM_NAME, XA_STRING, 8,
+				PropModeAppend, (unsigned char*)"x", 1);
+			XSetErrorHandler(old);
+			check(t10err == 1 && t10ev.error_code == BadWindow
+				&& t10ev.request_code == 18 && t10ev.resourceid == 0x7ffff0
+				&& t10ev.serial >= nr,
+				"T10: a property change on no window is one BadWindow, X_ChangeProperty, to the handler");
+			nh = -1;
+			on = False;
+			XListHosts(dpy, &nh, &on);
+			check(nh == 0 && on == True, "T10: host access control is on, with no hosts");
+		}
+
+		/*
+		 * T11: a window created in a parent that selected
+		 * SubstructureNotifyMask is a CreateNotify to the parent, naming
+		 * the new window and its geometry.  A Tk container learns its
+		 * embedded wrapper from that alone; without it every
+		 * `toplevel -use' stayed 1x1.
+		 */
+		{
+			Window cp, cc;
+
+			cp = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 100, 50, 50, 0, 0, 0);
+			XSelectInput(dpy, cp, SubstructureNotifyMask);
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+			cc = XCreateSimpleWindow(dpy, cp, 3, 4, 20, 10, 1, 0, 0);
+			check(XCheckTypedWindowEvent(dpy, cp, CreateNotify, &got)
+				&& got.xcreatewindow.parent == cp && got.xcreatewindow.window == cc
+				&& got.xcreatewindow.x == 3 && got.xcreatewindow.y == 4
+				&& got.xcreatewindow.width == 20 && got.xcreatewindow.height == 10
+				&& got.xcreatewindow.border_width == 1,
+				"T11: creating a window is a CreateNotify to a parent selecting SubstructureNotify");
+			XDestroyWindow(dpy, cp);
+			while(XPending(dpy))
+				XNextEvent(dpy, &got);
+		}
+
+		XSetInputFocus(dpy, None, RevertToParent, CurrentTime);
+		XDestroyWindow(dpy, va);
+		XDestroyWindow(dpy, fb);
+		XDestroyWindow(dpy, fa);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
 	}
 
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");

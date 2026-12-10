@@ -1032,7 +1032,9 @@ a radio box, a `XmTextField` and a horizontal `XmScale`. Under the host
 harness a scripted run clicks, toggles, types and drags, and gets the right
 callback for each: `label: count 1`, `count 2`, `toggle large: set`,
 `label: type hereXY`, `scale: 10`, `scale: 20`, then `quit` from the menu,
-exit 0. *Sound for Motif's and Xt's logic; VOID for real drawing, fonts and
+exit 0. **`scale: 20` is flaky** -- missing in 4 of 6 runs, at this commit
+as well as later ones -- because XmScale's auto-repeat timer races the
+scripted button release; every other callback is steady. *Sound for Motif's and Xt's logic; VOID for real drawing, fonts and
 timing*, the same bargain as Xaw.
 
 - **Import**: `sys/src/external/motif` holds `lib/Xm` (all of it but the
@@ -1121,8 +1123,10 @@ and a zero property time fails exactly M8.
 - **`<X11/bitmaps/gray>`** (the 2x2 xbm) was missing. `I18List.c` and
   `IconButton.c` include it.
 
-**Tk is untouched**: it pulls only `xs_atom.o`, `xs_clip.o`, `xs_gc.o` and
-`xs_region.o`, and none of those changed, so no tk-runall gate is needed.
+**Tk was untouched by this round**: it then pulled only `xs_atom.o`,
+`xs_clip.o`, `xs_gc.o` and `xs_region.o`, and none of those changed. *That
+stopped being true with the next section*, where Tk moved onto all of
+xshim.
 
 ### Unmeasured on 9front
 
@@ -1130,3 +1134,141 @@ The whole of it. The checks: xmdemo's buttons count, the File menu posts and
 Quit exits, the text field takes typing, and the scale drags. **A menu that
 posts and does not select is the timestamp rule again**; a button that
 arms and does not activate is the root-coordinate rule.
+
+## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
+
+**Tk no longer has a Plan 9 backend of its own.** `sys/src/external/tk/plan9`
+and `tk/xlib` are deleted (about 21000 lines), and `sys/src/ape/lib/tk`
+builds upstream's object list from `unix/Makefile.in` -- 76 generic, 30
+ttk and 24 `unix/` objects, `FONT_OBJS=tkUnixFont` (core fonts, no Xft) --
+over xshim, the same Xlib Xaw and Motif use. `PLAN9` is no longer defined
+for Tk, and the five vendored files that had `PLAN9` arms
+(`tkUnixDraw.c`, `tkUnixFocus.c`, `tkUnixMenu.c`, `tkIcu.c`,
+`tkWindow.c`) are upstream's again. *The old backend kept its own window
+table, event ring and mouse/keyboard reader beside xshim's, and defined
+102 X functions a second time*, so deleting `xlib/` alone was never
+possible: xshim's functions did not know Tk's windows.
+
+- **Why this route and not swapping pieces one at a time**: 23 of the 26
+  `unix/` files compiled against xshim's headers on the first try. The
+  other three wanted `<X11/XKBlib.h>`, which is new and small
+  (`XkbOpenDisplay` answers "no Xkb", so Tk takes its core-keyboard arm,
+  and `XkbKeycodeToKeysym` is `XKeycodeToKeysym`).
+- **Build files**: `lib/tk/mkfile` rewritten, `lib/tk/tkUuid.h` (upstream
+  generates it from the git id; a fixed string here), `tkConfig.h`,
+  `tkConfig.sh.proto`, and `cmd/wish/mkfile`. `libtk.a` names
+  `libxshim.a` by `#pragma lib`, so `wish` and `tktest` link as before.
+- **`<fdset_generic.h>`** gained `fd_mask` and `NFDBITS`, which
+  `tkUnixEvent.c` uses for its connection-number select.
+
+### What the stock backend found in xshim (`xshim-test` T1–T11)
+
+**T7–T11 each had their fix broken again on purpose, one edit at a
+time, and exactly their own case failed**: the key map, the vanish
+crossing, the two-byte font struct, `per_char`, `pointercheck`,
+`xs_xerror`, host access and CreateNotify, eight controls.
+
+- **T1, display names.** `XOpenDisplay` answered any name. Tk's `send`
+  and `-screen` open a *second* display by name and expect a name that is
+  not this display to fail. `:0`, `:0.0` and `unix:0` are this display,
+  anything else is refused.
+- **T2, serials.** A `ConfigureNotify` caused by a call carried a serial
+  below the `NextRequest` taken before the call, and Tk tells an old
+  event from a new one by exactly that comparison.
+  `xs_serial` is `++request` now.
+- **T3/T4, focus.** There were no FocusIn/FocusOut events at all. They
+  are generated lazily from `flushexpose()` by X's algorithm (Nonlinear
+  between top-levels, Inferior/Ancestor up and down a tree).
+- **T5, VisibilityNotify**, when a window and its mapped children become
+  viewable, and not before. Tk's `tkwait visibility` is that event.
+- **T6, GraphicsExpose/NoExpose** after `XCopyArea`/`XCopyPlane`: a copy
+  wholly inside the source is one NoExpose, a copy reaching off its edge
+  a GraphicsExpose for the rows with no source. Tk's text and canvas
+  scroll by copying and then wait for exactly these.
+- **T7, capitals.** Keycodes `'A'`–`'Z'` were also mapped, in column 0,
+  so a generated `<Key-H>` found keycode 72, and Tk's case rule
+  lowercased it to `h`. The capitals are empty now and a capital is its
+  lowercase letter's keycode in the shifted column, which is what a real
+  server's map looks like.
+- **T8, crossings with no motion.** When the window under the pointer is
+  unmapped or destroyed, X sends the crossing events (`xs_event_vanish`,
+  run after the UnmapNotify, with the vanishing window's own events
+  suppressed); a window MAPPED under a still pointer gets an Enter and
+  its parent a Leave Inferior (`pointercheck()` beside `focuscheck()`);
+  and `XWarpPointer` crosses. `event.test` went from 23 failures to 0.
+- **T9, every font measured as 0 wide.** Fonts were listed under an
+  `iso10646-1` name only, and loaded as a one-byte struct with no
+  `per_char`, so Tk's `tkUnixFont.c` -- which measures from `per_char` --
+  got 0 for every character. Every font is now listed twice: the
+  `iso8859-1` name is one byte with a 256-entry `per_char` (0 for C0 and
+  C1), the `iso10646-1` name is two bytes (`max_byte1` 255) with none.
+  The aliases (`fixed` …) and the FONT property resolve to the one-byte
+  form, **because Motif draws any font whose `max_byte1` is not 0 with
+  `XDrawString16`**, so a two-byte default would garble every Motif label.
+  A charset in a LISTING pattern is honoured; resolving a name still
+  ignores it. And a literal family lists the alias family it would load
+  (`-*-helvetica-*` lists lucidasans), so Tk's font matching stopped
+  falling back to `fixed`. `entry.test` and `spinbox.test` went from 22
+  failures each to 0.
+- **T10, protocol errors and host access.** xshim raised no X errors at
+  all. `xs_xerror(code, major, resource)` builds an `XErrorEvent` with a
+  proper serial and calls the installed handler (none installed: dropped);
+  `XChangeProperty` on a window that does not exist is the first user,
+  BadWindow -- it is how Tk's `send` learns an interpreter's window is
+  gone. `XListHosts` said access control was OFF, and Tk's `ServerSecure`
+  then refused every `send`; it answers ON with no hosts, which is the
+  truth: the "server" is inside the process and no other client can
+  connect.
+- **T11, CreateNotify** to a parent selecting SubstructureNotify. Tk's
+  embedding finds its container's wrapper by it, so without it every
+  embedded toplevel stayed 1x1.
+- **Also**: the cursor font (`XCreateFontCursor`'s font name is an alias
+  now), `XCopyGC`, `XKeycodeToKeysym`'s Xkb twins, and `QLength` kept in
+  step with the event queue.
+
+### Harness
+
+The headless harness gained `XS_SCREEN=WxH` (default 400x300; the Tk suite
+wants 1400x1000, since `wm.test` places windows past 400) and
+`XS_QUIET`. **`xs_xlfd.c` must be compiled with the HOST headers after
+every `shimgcc.sh` run**, as above, or the catalogue is empty and every
+font is the stub -- which this round's first suite run measured as 122
+failures before the cause was seen.
+
+### Tk's suite, headless on the host
+
+Every file in its own `tktest`, 240 s each, at 1400x1000: **97 files,
+all exit 0, `Total 10010 Passed 9062 Skipped 866 Failed 82`.** By name
+against the retired backend's 177: **60 are in both, 117 are gone, and 22
+are new** -- and every new one is classified, none of them a Tk bug:
+
+- **cross-process (12)**: `send-8.1`, `8.18`, `8.19`, `10.18`, `10.19`,
+  `12.2`, and `focus-1.1`/`1.3`/`1.12`/`3.5`/`3.6`/`5.1`'s focus of a
+  child process (part). They use `childTkProcess`, and xshim's server is
+  inside the process.
+- **window manager (6)**: `wm-stackorder-5.2`, `wm-transient-4.1`/`8.1`,
+  `unixWm-51.7`/`51.9`/`53.2`.
+- **harness (4)**: `canvas-23.1`/`23.3` read drawn pixels back, which the
+  host harness does not draw; `font-44.1`/`44.2` want a second size of
+  `times`, which its catalogue has not got.
+
+*Read the 117 with care*: some were the old backend's bugs, and some may
+only pass because the harness answers questions a real display would
+answer differently (it draws nothing). The 9front run is the measurement.
+`Total` is 17 lower than the 9front baseline's 10027, uninvestigated --
+**so compare by name, not by count**, as the rule above already says.
+
+Getting here took three runs: 122 failures with an empty font catalogue
+(the host-header rule), 109 with fonts but before the crossing, `send`
+and CreateNotify fixes, 82 after.
+
+**The 9front baseline has to be re-measured**, and compared by NAME
+against `docs/notes/tk-baseline-failing.txt` (177, the retired backend).
+The host numbers are not that baseline: the harness draws nothing, has
+one size of `times`, and runs every file in its own process.
+
+### Unmeasured on 9front
+
+All of it. `mk distclean` first (the whole of `libtk.a` changes, and
+`<X11/Xlib.h>`, `xshim_types.h` and `fdset_generic.h` moved), then
+`mk install`, then `tk-runall.tcl` under `tktest`.

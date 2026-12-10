@@ -1184,3 +1184,113 @@ XEqualRegion(Region a, Region b)
 	return ra.x == rb.x && ra.y == rb.y && ra.width == rb.width
 		&& ra.height == rb.height;
 }
+
+/*
+ * For Tk's unix backend (tkUnixEvent.c, tkUnixWm.c, tkBind.c, tkUnixSend.c):
+ * there is no screen saver, no host access list and no input-method server,
+ * so each of these answers what an X server with none of them would.
+ */
+int
+XForceScreenSaver(Display *dpy, int mode)
+{
+	(void)dpy; (void)mode;
+	return 1;
+}
+
+int
+XResetScreenSaver(Display *dpy)
+{
+	(void)dpy;
+	return 1;
+}
+
+/* the request round trip that checks a connection: there is no connection */
+int
+XNoOp(Display *dpy)
+{
+	(void)dpy;
+	return 1;
+}
+
+Window
+XRootWindow(Display *dpy, int scr)
+{
+	return RootWindow(dpy, scr);
+}
+
+/*
+ * Host access control is ON with an empty list: the strictest a server can
+ * answer, and the true one here, since this `server' is inside the process
+ * and no other client can connect to it at all.  It said OFF, as an X server
+ * run -ac does, and Tk's send -- which runs a command arriving in a property
+ * only when ServerSecure says nobody else could have put it there -- ignored
+ * every one as `X server insecure'.
+ */
+XHostAddress*
+XListHosts(Display *dpy, int *nhosts, Bool *state)
+{
+	(void)dpy;
+	if(nhosts != NULL)
+		*nhosts = 0;
+	if(state != NULL)
+		*state = True;
+	return NULL;
+}
+
+int
+XSetIconName(Display *dpy, Window w, _Xconst char *name)
+{
+	return XChangeProperty(dpy, w, XA_WM_ICON_NAME, XA_STRING, 8, PropModeReplace,
+		(unsigned char*)name, name != NULL ? (int)strlen(name) : 0);
+}
+
+/*
+ * No input-method server will ever appear, so there is nothing to be told
+ * about: False is libX11's answer when it cannot register the callback, and
+ * Tk then opens its IM (or does without) at startup as it would anyway.
+ */
+Bool
+XRegisterIMInstantiateCallback(Display *dpy, struct _XrmHashBucketRec *rdb,
+	char *name, char *class, XIDProc cb, XPointer data)
+{
+	(void)dpy; (void)rdb; (void)name; (void)class; (void)cb; (void)data;
+	return False;
+}
+
+Bool
+XUnregisterIMInstantiateCallback(Display *dpy, struct _XrmHashBucketRec *rdb,
+	char *name, char *class, XIDProc cb, XPointer data)
+{
+	(void)dpy; (void)rdb; (void)name; (void)class; (void)cb; (void)data;
+	return False;
+}
+
+/* names the first argument not set; every one is, as there is nothing to set */
+char*
+XSetIMValues(XIM im, ...)
+{
+	(void)im;
+	return NULL;
+}
+
+/* every colormap is the default one, but the attribute is the window's to read back */
+int
+XSetWindowColormap(Display *dpy, Window w, Colormap cmap)
+{
+	XSetWindowAttributes a;
+
+	a.colormap = cmap;
+	return XChangeWindowAttributes(dpy, w, CWColormap, &a);
+}
+
+/*
+ * ICCCM's restack of a top-level through the window manager.  There is no
+ * window manager here, so the request goes to the window itself, which is
+ * what libX11 does when the window is not managed.
+ */
+Status
+XReconfigureWMWindow(Display *dpy, Window w, int scr, unsigned int mask, XWindowChanges *changes)
+{
+	(void)scr;
+	return XConfigureWindow(dpy, w, mask, changes) != 0;
+}
