@@ -283,6 +283,7 @@ GetMotifWindow(
 {
     Window	motifWindow;
     XContext	loc_context;
+    XPointer	found;	/* APExp: XFindContext stores a POINTER; Window is 4 bytes under kencc */
 
     _XmProcessLock();
     if (displayToMotifWindowContext == (XContext) NULL) {
@@ -294,9 +295,10 @@ GetMotifWindow(
     if (XFindContext(display, 
                      DefaultRootWindow (display),
 		     loc_context, 
-		     (char **)&motifWindow)) {
+		     &found)) {
         motifWindow = None;
-    }
+    } else
+        motifWindow = (Window) found;
     return (motifWindow);
 }
 
@@ -314,6 +316,7 @@ SetMotifWindow(
 {
     Window oldMotifWindow;
     XContext loc_context;
+    XPointer found;	/* APExp: see GetMotifWindow */
 
     _XmProcessLock();
     if (displayToMotifWindowContext == (XContext) NULL) {
@@ -328,13 +331,13 @@ SetMotifWindow(
      */
     if (XFindContext (display, DefaultRootWindow (display),
 			loc_context,
-			(char **) &oldMotifWindow)) {
+			&found)) {
 	XSaveContext(display, 
                         DefaultRootWindow (display),
 			loc_context, 
 			(char *) motifWindow);
     }
-    else if (oldMotifWindow != motifWindow) {
+    else if ((oldMotifWindow = (Window) found) != motifWindow) {
 	XDeleteContext (display, DefaultRootWindow (display),
 			loc_context);
 	XSaveContext(display, 
