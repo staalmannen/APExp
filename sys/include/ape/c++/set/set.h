@@ -30,6 +30,7 @@
 #include "../utility/general/forward.h"
 #include "../utility/general/move.h"
 #include "../utility/general/swap.h"
+#include "../utility/pair/pair.h"
 #include "../utility/tuple/tuple.h"
 
 #if defined(__cpp_exceptions) || defined(_CPPUNWIND)
@@ -588,7 +589,7 @@ public:
 
   // modifiers:
   template<class... t_args>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> emplace(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> emplace(
     t_args &&...args) {
     return m_tree.emplace_unique(::std::forward<t_args>(args)...);
   }
@@ -603,11 +604,11 @@ public:
    * @brief Inserts value into the set, if the set doesn't already contain an element with an equivalent key.
    *
    * @param value Element value to insert.
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> A pair
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error> A pair
    * consisting of an iterator to the inserted element (or to the element that prevented the insertion) and a bool value
    * set to true if and only if the insertion took place.
    */
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> insert(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> insert(
     value_type const &value) {
     return m_tree.insert_unique(value);
   }
@@ -616,11 +617,11 @@ public:
    * @brief Inserts value into the set, if the set doesn't already contain an element with an equivalent key.
    *
    * @param value Element value to insert.
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> A pair
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error> A pair
    * consisting of an iterator to the inserted element (or to the element that prevented the insertion) and a bool value
    * set to true if and only if the insertion took place.
    */
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> insert(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> insert(
     value_type &&value) {
     return m_tree.insert_unique(::std::move(value));
   }
@@ -1051,13 +1052,13 @@ public:
    * Compares the keys to 'key'.
    *
    * @param key Key value to compare the elements to.
-   * @return ::std::tuple<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
+   * @return ::std::pair<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
    * range: the first pointing to the first element that is not less than key and the second pointing to the first
    * element greater than key.
    * If there are no elements not less than key, past-the-end (see end()) iterator is returned as the first element.
    * Similarly if there are no elements greater than key, past-the-end iterator is returned as the second element.
    */
-  ::std::tuple<iterator, iterator> equal_range(key_type const &key) {
+  ::std::pair<iterator, iterator> equal_range(key_type const &key) {
     return m_tree.equal_range_unique(key);
   }
 
@@ -1069,13 +1070,13 @@ public:
    * Compares the keys to 'key'.
    *
    * @param key Key value to compare the elements to.
-   * @return ::std::tuple<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
+   * @return ::std::pair<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
    * range: the first pointing to the first element that is not less than key and the second pointing to the first
    * element greater than key.
    * If there are no elements not less than key, past-the-end (see end()) iterator is returned as the first element.
    * Similarly if there are no elements greater than key, past-the-end iterator is returned as the second element.
    */
-  ::std::tuple<const_iterator, const_iterator> equal_range(key_type const &key) const {
+  ::std::pair<const_iterator, const_iterator> equal_range(key_type const &key) const {
     return m_tree.equal_range_unique(key);
   }
 
@@ -1089,7 +1090,7 @@ public:
    * constructing an instance of Key.
    *
    * @param key Key value to compare the elements to.
-   * @return ::std::tuple<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
+   * @return ::std::pair<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
    * range: the first pointing to the first element that is not less than key and the second pointing to the first
    * element greater than key.
    * If there are no elements not less than key, past-the-end (see end()) iterator is returned as the first element.
@@ -1098,7 +1099,7 @@ public:
   template<typename key_type,
            ::std::enable_if_bool_constant_t<::std::is_transparent<t_compare, key_type>, void *>
            = nullptr>
-  ::std::tuple<iterator, iterator> equal_range(key_type const &key_value) {
+  ::std::pair<iterator, iterator> equal_range(key_type const &key_value) {
     return m_tree.equal_range_multi(key_value);
   }
 
@@ -1112,7 +1113,7 @@ public:
    * constructing an instance of Key.
    *
    * @param key Key value to compare the elements to.
-   * @return ::std::tuple<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
+   * @return ::std::pair<iterator, iterator> ::tuple containing a pair of iterators defining the wanted
    * range: the first pointing to the first element that is not less than key and the second pointing to the first
    * element greater than key.
    * If there are no elements not less than key, past-the-end (see end()) iterator is returned as the first element.
@@ -1121,7 +1122,7 @@ public:
   template<typename key_type,
            ::std::enable_if_bool_constant_t<::std::is_transparent<t_compare, key_type>, void *>
            = nullptr>
-  ::std::tuple<const_iterator, const_iterator> equal_range(key_type const &key_value) const {
+  ::std::pair<const_iterator, const_iterator> equal_range(key_type const &key_value) const {
     return m_tree.equal_range_multi(key_value);
   }
 };

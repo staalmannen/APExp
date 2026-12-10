@@ -85,6 +85,12 @@
 #include "../cstdlib.stdh"
 #include "../new.stdh"
 
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#  include "../language_support/exception/throw_on_true.h"
+#else
+#  include "../language_support/no_exception/throw_on_true.h"
+#endif
+
 namespace std {
 
 template<class t_type> class valarray final {
@@ -94,9 +100,53 @@ public:
 
   // ---- construction ------------------------------------------------------
 
-  // Empty, and cannot fail.  This is the only public constructor; the
-  // sizing ones are the `make_valarray' factories below.
+  // Empty, and cannot fail.
   valarray() noexcept : m_data{nullptr}, m_size{0U} {
+  }
+
+  // ***AND THE SIZING CONSTRUCTORS, WHICH THIS FILE ONCE SAID IT WOULD
+  // NOT HAVE.***  The comment here used to read "this is the only
+  // public constructor; the sizing ones are the `make_valarray'
+  // factories below", on the reasoning that a constructor which
+  // allocates cannot report failure under this library's
+  // exception-free convention.
+  //
+  // *That reasoning was right about the tension and wrong about the
+  // convention*, and the way to tell was to read the other containers
+  // rather than reason from the one rule: `vector', `basic_string',
+  // `set', `map' and now `unordered_set' ALL have constructors that
+  // allocate, and every one of them resolves it the same way --
+  // `throw_on_true<bad_alloc>'.  The factories stay for callers that
+  // want the failure as a value; these exist because
+  // `std::valarray<bool> loops(n)' is how the one line in re2c that
+  // this whole header was sized for is actually written, and because
+  // a container nobody can construct with a size is not a valarray.
+  //
+  // **EDG's setjmp EH runs on this machine**, measured by
+  // `cxx-ehchain' -- which is what makes `throw_on_true' a report
+  // rather than a `terminate'.
+
+  /**
+   * @brief Constructs n value-initialised elements.
+   * @param in_n Number of elements.
+   */
+  explicit valarray(size_type in_n) : m_data{nullptr}, m_size{0U} {
+    ::std::throw_on_true<::std::bad_alloc>(!this->allocate(in_n));
+    for (size_type i{0U}; i < in_n; ++i) {
+      m_data[i] = t_type();
+    }
+  }
+
+  /**
+   * @brief Constructs n copies of a value.
+   * @param in_value The value.
+   * @param in_n Number of elements.
+   */
+  valarray(t_type const &in_value, size_type in_n) : m_data{nullptr}, m_size{0U} {
+    ::std::throw_on_true<::std::bad_alloc>(!this->allocate(in_n));
+    for (size_type i{0U}; i < in_n; ++i) {
+      m_data[i] = in_value;
+    }
   }
 
   ~valarray() {

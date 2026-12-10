@@ -14,6 +14,7 @@
 
 #include "../metaprogramming/cv_modifications/is_same_uncvref.h"
 #include "../metaprogramming/other_transformations/conditional_bool_constant.h"
+#include "../utility/pair/pair.h"
 #include "../utility/tuple/tuple.h"
 #include "value_type_impl.h"
 
@@ -123,7 +124,7 @@ public:
    * @brief Type used in contatiners.
    *
    */
-  using t_container_value_type = ::std::tuple<t_key_type const, t_mapped_type>;
+  using t_container_value_type = ::std::pair<t_key_type const, t_mapped_type>;
 
   /**
    * @brief Type used in map like contatiner.
@@ -201,9 +202,9 @@ public:
    * @brief
    *
    * @param other
-   * @return ::std::tuple<key_type &&, mapped_type &&>
+   * @return ::std::pair<key_type &&, mapped_type &&>
    */
-  static ::std::tuple<key_type &&, mapped_type &&> make_move(t_node_value_type &other) {
+  static ::std::pair<key_type &&, mapped_type &&> make_move(t_node_value_type &other) {
     return other.make_move();
   }
 };

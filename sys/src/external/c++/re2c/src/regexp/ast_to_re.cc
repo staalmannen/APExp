@@ -156,7 +156,11 @@ LOCAL_NODISCARD(Ret check_tags_used_once(
     std::set<std::string> names;
     for (size_t t = rule.ltag; t < rule.htag; ++t) {
         const char* name = tags[t].name;
-        if (name && !names.insert(name).second) {
+        // APExp: this library's `insert' returns `expected<pair<iterator,bool>>'
+    // (it is exception-free by construction), so the pair is behind
+    // `.value()', which throws `bad_expected_access' on allocation
+    // failure -- the same posture its own containers' constructors take.
+        if (name && !names.insert(name).value().second) {
             RET_FAIL(spec.msg.error(rule.semact->loc,
                                     "tag `%s` is used multiple times in the same rule",
                                     name));
