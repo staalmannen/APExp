@@ -19,7 +19,15 @@
 
 #include <u.h>
 #include <libc.h>
-#include <ape/limits.h>
+/*
+ * NOT <ape/limits.h>: this is NATIVE code (6c, <u.h>), and APExp's
+ * <ape/limits.h> is a wrapper that includes <limits_generic.h>, which
+ * exists only on APE's include path -- so a from-scratch native build
+ * stopped here with `Could not find include file <limits_generic.h>'.
+ * Plan 9's native data model is the same on every architecture
+ * (char 8, short 16, int and long 32, vlong 64), so the limits are
+ * written out rather than borrowed from the other world.
+ */
 #include <stdio.h>
 
 #define size_t   	ulong
@@ -27,17 +35,17 @@
 
 #define ft_ptrdiff_t  ptrdiff_t
 
-#define FT_CHAR_BIT    CHAR_BIT
-#define FT_USHORT_MAX  USHRT_MAX
-#define FT_INT_MAX     INT_MAX
-#define FT_INT_MIN     INT_MIN
-#define FT_UINT_MAX    UINT_MAX
-#define FT_LONG_MIN    LONG_MIN
-#define FT_LONG_MAX    LONG_MAX
-#define FT_ULONG_MAX   ULONG_MAX
-#define FT_LLONG_MAX   LLONG_MAX
-#define FT_LLONG_MIN   LLONG_MIN
-#define FT_ULLONG_MAX  ULLONG_MAX
+#define FT_CHAR_BIT    8
+#define FT_USHORT_MAX  0xFFFF
+#define FT_INT_MAX     0x7FFFFFFF
+#define FT_INT_MIN     (-FT_INT_MAX-1)
+#define FT_UINT_MAX    0xFFFFFFFFU
+#define FT_LONG_MAX    0x7FFFFFFFL
+#define FT_LONG_MIN    (-FT_LONG_MAX-1)
+#define FT_ULONG_MAX   0xFFFFFFFFUL
+#define FT_LLONG_MAX   0x7FFFFFFFFFFFFFFFLL
+#define FT_LLONG_MIN   (-FT_LLONG_MAX-1)
+#define FT_ULLONG_MAX  0xFFFFFFFFFFFFFFFFULL
 
 #define ft_memchr   memchr
 #define ft_memcmp   memcmp
