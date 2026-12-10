@@ -283,7 +283,9 @@ paid once and not on every import.
 `dup-fdinfo-test`, `rmdir-test`, `copyfile-test`, `deeppath-test`,
 `bufexec-test`, `mkstemp-test`, `printfmod-test`, `umask-test`,
 `dupbuf-test`, `dotdir-test`, `getcwd-test`, `progname-test`,
-`select-test`, `cxaatexit-test`, `popen-test` (**`popen`/`system` exec'd stock APE's `/bin/ape/sh`, which apexp-sh does not have**, so every `popen` read nothing -- qjs's `std.urlGet` included; sections 2-3 need the COMMAND's exit status back, which a missing shell cannot fake), `socknonblock-test` (**`SOCK_NONBLOCK`
+`wcstombs-test` (**every `wcstombs` faulted**, the string passed where its
+address belongs; xmdemo's crash, reached by Motif's TextField under UTF-8),
+`select-test`, `cxaatexit-test`, `socknonblock-test` (**`SOCK_NONBLOCK`
 was `0`, so curl skipped its `fcntl` and every https:// curl hung in its
 TLS shutdown**; its last section is a read that BLOCKS against the old
 library, so it runs under `SIGALRM`),
@@ -338,8 +340,7 @@ so a test built from a fresh pull can run days-old library code and say
 nothing. `_sock_listenmark`, `_execmark`, `_ttymark`, `_getcwdmark`,
 `_printfmark`, `_dupmark`, `_dotdirmark`, `_tempmark`, `_fdinfomark`,
 `_umaskmark`, `_bufmark`, `_rdevmark`, `_selregmark`, `_pthreadmark`,
-`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark`, `_shexecmark` each make the test **fail to LINK** against a libap
-
+`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark`, `_wcstombsmark` each make the test **fail to LINK** against a libap
 predating its fix. The idiom has paid thirteen times; bump one when a file changes in a way a test must see — and
 it matters most where the bug's whole symptom is that nothing is
 printed.

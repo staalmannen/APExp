@@ -1128,6 +1128,24 @@ and a zero property time fails exactly M8.
 stopped being true with the next section*, where Tk moved onto all of
 xshim.
 
+### First 9front run: a libap crash, not an xshim one
+
+xmdemo died with `fault read addr=0x7900000000` and `acid`'s
+`src(pc)` put it at `lib/ap/multibyte/wcsrtombs.c:19`, `**ws`. The
+fault was one layer down: libap's `wcstombs` was
+`wcsrtombs(s, (const wchar_t **)ws, n, 0)` -- the STRING cast to a
+pointer-to-pointer, where `mbstowcs` beside it correctly passes `&s` --
+so the first two wide characters were read as an address. **Every
+`wcstombs` call faulted, length queries included**, and nothing had
+called it before. *The host harness could not have seen it for a
+reason that has nothing to do with LLP64*: Motif's TextField keeps its
+value as wide characters only when `MB_CUR_MAX > 1`, and the harness
+ran in the C locale while `apexp-sh` sets `C.UTF-8`. **The fault
+address looked like the LLP64 shape and was not** -- it is two `wchar_t`
+read as one pointer. `sys/lib/tests/wcstombs-test.c`, `_wcstombsmark`;
+its control is the pre-fix file compiled on the host beside glibc's
+`wcsrtombs`, which segfaults in section 0.
+
 ### Unmeasured on 9front
 
 The whole of it. The checks: xmdemo's buttons count, the File menu posts and
