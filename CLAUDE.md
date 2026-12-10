@@ -2896,10 +2896,11 @@ silent:
   8-byte `XFindContext` result stored into a 4-byte `Window`, `ptrout-sweep.py`).
   `docs/notes/xshim.md` has the build order and what each found in xshim.
 - **Tk is on xshim now too** — built from its stock `unix/` backend;
-  `tk/plan9` and `tk/xlib` are DELETED. Headless on the host only, so
-  **the 177-failure Tk baseline below is the retired backend's and must
-  be re-measured on 9front** (`mk distclean` first), compared by name.
-  `docs/notes/xshim.md`, "Tk on its stock UNIX backend".
+  `tk/plan9` and `tk/xlib` are DELETED. **On 9front it runs at 28
+  failures and is NOT yet comparable to the old 177**: 611 tests did not
+  run, 12 files erroring in ONE cascade from `bell.test`'s child dying in
+  libdraw's `einit`, which opened `/dev/mouse` whatever mask it was given
+  (fixed). `docs/notes/xshim.md`, "On 9front: runs 6 and 7".
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE

@@ -1223,12 +1223,13 @@ since Xt asks after every wakeup. **Measured on the host by an A/B over
 after each echo with the fix and **no flush anywhere in the run** without
 it. *The harness could not see this before*: its `flushimage` was a silent
 stub and its display had no buffer, so it now marks the buffer dirty on
-every draw and logs each flush. Tk was never affected, its notifier calling
+every draw and logs each flush. **Confirmed on 9front**: after the rebuild xmdemo
+answers keys at once. Tk was never affected, its notifier calling
 `XFlush` itself; Xaw demos were, by the same route. **Also found**: the
 harness's prebuilt xshim objects were stale (`xs_emask` undefined at link),
 so a host result is only current after `shimgcc.sh` rebuilds them all.
 
-## Tk on its stock UNIX backend (headless on the host; not yet on 9front)
+## Tk on its stock UNIX backend (runs on 9front; suite not yet comparable)
 
 **Tk no longer has a Plan 9 backend of its own.** `sys/src/external/tk/plan9`
 and `tk/xlib` are deleted (about 21000 lines), and `sys/src/ape/lib/tk`
@@ -1360,8 +1361,41 @@ against `docs/notes/tk-baseline-failing.txt` (177, the retired backend).
 The host numbers are not that baseline: the harness draws nothing, has
 one size of `times`, and runs every file in its own process.
 
-### Unmeasured on 9front
+### On 9front: runs 6 and 7
 
-All of it. `mk distclean` first (the whole of `libtk.a` changes, and
-`<X11/Xlib.h>`, `xshim_types.h` and `fdset_generic.h` moved), then
-`mk install`, then `tk-runall.tcl` under `tktest`.
+**`Total 9416 Passed 8031 Skipped 1357 Failed 28`, twice, failing names
+identical** (`tmp/tk-runall-xshim6.out`, `-xshim7.out`). Against the
+retired backend's 177 that looks like a large win and is **not yet
+comparable**: 611 fewer tests ran than the 10027 baseline, because
+**12 files ended in `Test file error`** -- and they are ONE failure.
+
+`bell.test` is first and starts a child `tktest`; the child died, the
+file aborted with Tk's `testutils` "child" domain still imported, and
+every later file importing it answered `domain "child" was already
+imported` (`clipboard`, `focus`, `safePrimarySelection`, `select`,
+`send`, `systray`, `unixEmbed`, `unixSelect`, `winSend`; `visual` the
+same for "colors"). *Eleven file errors that read as eleven bugs and are
+a cascade from the first.*
+
+**Why the child died is two faults, and run 7 measured the first fix
+failing.** rio lets one process per window open `/dev/mouse`. xshim's
+`inputmask()` already fell back to keyboard-only events for a process
+that cannot -- and run 7 printed its notice and then, on the next line,
+`draw: einit: can't open mouse` anyway: **libdraw's `einit` opened the
+mouse UNCONDITIONALLY**, whatever event mask it was given, so the
+fallback could never have worked. `sys/src/ape/lib/draw/event.c` opens
+it only for `Emouse` now; `mousefd` -1 makes `emoveto`'s write and
+`ereadmouse`'s read fail quietly, and nothing else reads it. *The
+fallback was tested on the host, where `einit` is a stub.* And the
+notice itself was the second fault: **Tcl's `exec` reads ANY stderr
+output as failure**, and the child's results came back as
+`1 {xshim: no mouse for this process ...`, so it prints only under
+`XS_VERBOSE` now.
+
+**Next run is the first that can be compared**: it should run the 611
+tests and end with no `Test file error`. The tests that genuinely need a
+second process with a mouse (or `send` between them) will fail, and
+then the comparison by name against `tk-baseline-failing.txt` is the
+measurement. Rebuild order: `lib/draw`, `lib/xshim`, then RELINK
+`tktest` (`cmd/wish`), since a library change does not reach a built
+binary.
