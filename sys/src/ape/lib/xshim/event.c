@@ -763,6 +763,12 @@ waitevent(void)
 		flushout();
 		if(qlen > 0)
 			return;
+		/* a process with no input (display.c) would spin: eread(0) returns
+		 * at once.  Nothing can arrive, so waiting means waiting. */
+		if(xs_emask == 0){
+			sleep(100);
+			continue;
+		}
 		pump();
 	}
 }

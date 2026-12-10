@@ -1361,7 +1361,7 @@ against `docs/notes/tk-baseline-failing.txt` (177, the retired backend).
 The host numbers are not that baseline: the harness draws nothing, has
 one size of `times`, and runs every file in its own process.
 
-### On 9front: runs 6 and 7
+### On 9front: runs 6, 7 and 8
 
 **`Total 9416 Passed 8031 Skipped 1357 Failed 28`, twice, failing names
 identical** (`tmp/tk-runall-xshim6.out`, `-xshim7.out`). Against the
@@ -1391,6 +1391,18 @@ notice itself was the second fault: **Tcl's `exec` reads ANY stderr
 output as failure**, and the child's results came back as
 `1 {xshim: no mouse for this process ...`, so it prints only under
 `XS_VERBOSE` now.
+
+***AND RUN 8 MEASURED THE NEXT LOCK, ONE DEVICE OVER***: identical
+totals, the same twelve file errors, and the child now says `draw:
+events: can't open consctl: file in use: '/dev/consctl'`. **The mouse
+fix worked** -- the message moved -- and `/dev/consctl` is rio's
+one-per-window too, held by the parent that put the window in raw mode.
+*A keyboard-only fallback was the wrong shape*: a second process in a
+window owns no input in it at all. `inputmask()` answers 0 now, and
+`waitevent` sleeps rather than spinning on `eread(0)`, which returns at
+once. **The harness cannot test that path**: its `ecanread`/`eread`
+stand-ins ignore the mask, so it only shows that a normal process still
+gets its events (it does; `xshim-test` 0).
 
 **Next run is the first that can be compared**: it should run the 611
 tests and end with no `Test file error`. The tests that genuinely need a

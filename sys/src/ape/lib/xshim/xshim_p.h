@@ -94,7 +94,7 @@ extern void	xs_event_struct(xs_win *w, int type);
 extern void	xs_event_visibility(xs_win *w);
 extern void	xs_event_vanish(xs_win *w);
 extern void	xs_event_create(xs_win *w);
-extern int	xs_emask;	/* Ekeyboard, plus Emouse when this process could open /dev/mouse */
+extern int	xs_emask;	/* Ekeyboard|Emouse, or 0 when this process could not open /dev/mouse */
 extern void	xs_event_copyexpose(Drawable d, Rectangle sr, Rectangle avail,
 			Point dp, int major);
 
