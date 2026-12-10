@@ -1830,55 +1830,73 @@ header, **refuses to run if `lstat` is not currently const** -- since
 then it could not distinguish anything -- and compares the pre-fix
 spelling against the oracle. It fires.
 
-## `xtlayout-xcheck.{c,sh}` — an LLP64 struct overlay, which a gcc host run cannot see
+## `lzmacrc-xcheck.{c,sh}` — the one whose control printed the VM's own bytes
 
-Xt compiles each widget class's `XtResource` array IN PLACE through
-`XrmResource`, and upstream's header says the two "must match" while
-declaring the quark fields `long`. Under kencc's LLP64 that made the overlay
-32 bytes against 48. The first Xt program on 9front died with
-`pc=0x3c00000001`: `resource_size` 1 and `resource_offset` 60 had been read
-together as an `XtRCallProc` default and called. **The headless host run of
-the same program had passed**, because gcc's `long` is 8 bytes. *A host
-harness built with gcc is sound for logic and VOID for anything keyed on
-`long` being pointer-sized*, which is the `hostkencc` bargain, here from the
-library side. The check is seven negative-array-size assertions, compiled by
-the host-built kencc. **Its control had to be fixed before it meant
-anything**: the first version put the real header's directory ahead of the
-staged old one, so the "old" compile read the fix and passed. The control
-now rebuilds the `long` layout from the current header with `sed`, gates if
-the `sed` matches nothing, and fires on all 7. The two earlier blunders
-that day had the same shape: cpp's `Unknown $objtype` meant nothing was
-compiled (and both arms passed), and the demo-compile script filtered out
-`set and not used`, so "compiles clean" was never measured.
+**From** the xz half of the archivers item: every correctly made `.xz`
+file answered `Compressed data is corrupt` while APExp's own
+round-tripped. The field had already been named by
+`archive-roundtrip` section 5c — a FIXED 78-byte input compressed on
+the VM, the bytes dumped, and the stream-header CRC32 came back
+`00 00 ff ff` where it must be `e6 d6 b4 46` — so what this instrument
+had to settle was the MECHANISM, and it did it on the build host in
+one command.
 
-## `condvoid-test` — two front-end rules Xaw found
+**Why the host is sound here with no reservation.** A CRC is a pure
+function of its input. No ABI, no `long` width, no struct layout, no
+`sizeof` enters the answer, so the usual *sound for compile-time
+questions, void at run time* bargain (`hostkencc`, `edgbaked-xcheck`)
+does not apply: a wrong answer on the host is a wrong answer on the
+VM. This is the shape the main notes mean by "reach for a cross-check
+whenever the thing being tested is a pure function of its input", and
+it is the clearest case in the tree.
 
-`sys/lib/tests/condvoid-test.c`, 0 failures on gcc. It tests two things:
-- a `void *` conditional arm, the `XawStackAlloc` shape, both ways round;
-- `visible`/`hidden` as ordinary names after `if`, `return` and an operator.
+**The subject is the real source, with nothing extracted.** The script
+compiles `liblzma/check/crc32_small.c`, `crc64_small.c`,
+`crc32_fast.c` and `crc64_fast.c` with gcc, and **derives
+`INCLUDES`/`DEFS` from `sys/src/ape/lib/lzma/mkfile` with sed**, with
+a gate if a variable comes back unexpanded — `php-mirror.sh`'s rule,
+since a harness carrying its own copy of a flag set measures the copy.
 
-***ITS FIRST RESULT IS WHETHER IT COMPILES***: the old host `6c` refuses
-all three shapes, with the two messages Xaw's own files gave, and the new
-one compiles it. So the PASS lines are the second question, whether what
-compiled is right. `docs/notes/kencc.md` has the mechanisms.
+	small (config as it was):  crc32=ffffffff  crc64=ffffffffffffffff
+	fast:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+	want:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
 
-## `xshim-test` gained fonts, keys and the input method
+**There IS an oracle and it is not a second liblzma.** `"123456789"`
+is the published check vector for both algorithms, and the xz
+stream-header constant is a third datum nobody here chose. Python's
+`zlib.crc32` agrees with the first and third independently — which is
+how section 5's longer cases were sized, and ***two of the three
+values I wrote down by hand were wrong and the oracle refuted both
+before the file shipped***: the 64- and 63-byte `0x01` cases. *That is
+the "check a new test against gcc first" rule, one layer down: check
+the expected VALUES against something that already knows them.*
 
-The new cases:
-- `XListFonts("*")` starts with `fixed` and `variable`;
-- a listed XLFD loads;
-- an XLFD that matches nothing is REFUSED rather than substituted;
-- keycode 0xC3 is A-tilde as one Latin-1 byte with no Shift;
-- `XOpenIM`/`XCreateIC` open;
-- `Xutf8LookupString` gives the UTF-8 and answers `XBufferOverflow` rather
-  than split a character.
+**It gates on WHICH ARM the mkfile selects**, which is a different
+question from the arithmetic. Upstream's `check/Makefile.inc` is an
+either/or on `COND_SMALL`; this tree listed both, so `lzma_crc32` had
+**two definitions in one archive** and the first member won the link.
+Both listed is a FAIL in its own right, with no compiling at all.
 
-**44 of 44 headless on the host**, over the libdraw stand-in with a fake
-font tree. On the VM it stays a rio-window test, as before.
+**Its control replays the pre-fix build** — `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR`
+forced back on over the `_small` sources, whose
+`__attribute__((__constructor__))` is commented out in this tree — and
+it reads the DIAGNOSTIC rather than the status, demanding sections 1a,
+3a and 3b by name (`cxxlib-host.sh --instantiate`'s lesson: a control
+that fires for the wrong reason is worse than one that does not fire).
+***It prints `(got 0xffff0000; the bytes an xz file would carry are
+00 00 ff ff)`*** — the VM's own four bytes, reproduced on the host.
+**An absence of failures says only that something changed; a control
+that reproduces the observed bytes identifies the bug.**
 
-*Which machine's fonts exist is a probe, not a rule*, so the first listed
-XLFD's name is printed as `INFO` and only its loading is asserted.
+**Section 3 adds no coverage and that is deliberate.** Section 2
+already fails for a zero table; section 3 names the SHAPE — a zero
+table makes the answer `~(~0 >> 8n)`, a function of the LENGTH alone,
+`0xFFFF0000` at two bytes and `0xFFFFFFFF` at four or more — so a
+future regression reports *the table was never initialised* instead of
+*CRC32 is wrong*. **Attribution, not detection.**
 
-**Its key case was checked against the committed `xs_key.c` through a
-scratch twin**, which failed 2. *A case added with a fix has not been shown
-able to fail until it has run against the code before the fix.*
+**The recorded control value is 11 failures, every assertion in the
+file.** The prediction written down first was 7, on the reasoning that
+section 4b's two-piece CRC64 identity would hold trivially for a
+constant answer. It does not — the seed is folded in — and the number
+here is the measured one.

@@ -26,9 +26,51 @@
 #include <keyboard.h>
 #include "pdcplan9.h"
 
+/*
+ * APExp: the window follows rio -- black ink on white paper -- instead
+ * of a black console.  Curses has a mechanism for exactly this, the
+ * terminal's "original" colours: PDC_scr_open (pdcscrn.c) reports Cink
+ * and Cpaper as orig_fore/orig_back, so pair 0 of a program that never
+ * calls start_color(), and every -1 colour of a program that calls
+ * use_default_colors() (NetHack does), lands on them.  A program that
+ * asks for COLOR_WHITE on COLOR_BLACK still gets exactly that, as under
+ * ncurses.  They sit above COLORS (16), so init_pair() cannot name them.
+ *
+ * The 16-colour palette was chosen for black, so on paper a foreground
+ * is drawn from rgbalight[] instead: the bright colours darkened, and
+ * "bright white" -- invisible on white -- drawn as ink.
+ *
+ * APEXP_CURSES_DARK set in the environment restores the old look.
+ */
 enum {
-	Ncolors = 18,
+	Ncurses = 16,		/* the colours a program can name */
+	Cink = 16,
+	Cpaper = 17,
+	Ccursor1 = 18,
+	Ccursor2 = 19,
+	Ncolors = 20,
 	Eresized = 3,
+};
+
+int p9darkmode;
+
+uint rgbalight[Ncurses] = {
+	0x000000FF,		/* black */
+	0x0000CCFF,		/* blue */
+	0x007700FF,		/* green */
+	0x007777FF,		/* cyan */
+	0xAA0000FF,		/* red */
+	0x990099FF,		/* purple */
+	0x884400FF,		/* brown */
+	0x444444FF,		/* white: ordinary text */
+	0x888888FF,		/* light black aka grey */
+	0x3333FFFF,		/* light blue */
+	0x00AA00FF,		/* light green */
+	0x009999FF,		/* light cyan */
+	0xDD2222FF,		/* light red */
+	0xCC00CCFF,		/* light purple */
+	0x997700FF,		/* light brown aka yellow */
+	0x000000FF,		/* light grey aka white: the strongest text */
 };
 
 uint rgbacolors[Ncolors] = {
@@ -48,11 +90,14 @@ uint rgbacolors[Ncolors] = {
 	0xFF55FFFF,		/* light purple */
 	0xFFFF55FF,		/* light brown aka yellow */
 	0xFFFFFFFF,		/* light grey aka white */
-	0x9EEEEFF,
-	0x9EE9EFF,
+	0x000000FF,		/* ink */
+	0xFFFFFFFF,		/* paper */
+	0x9EEEEFF,		/* cursor */
+	0x9EE9EFF,		/* block cursor */
 };
 
 static Image *colors[Ncolors];
+static Image *light[Ncurses];
 
 static void fatal(char *s)
 {
@@ -215,7 +260,7 @@ void eresized(int)
 	if (getwindow(display, Refnone) < 0)
 		fatal("can't reattach to window");
 
-	draw(screen, screen->r, display->black, nil, ZP);
+	draw(screen, screen->r, colors[Cpaper], nil, ZP);
 	resized = TRUE;
 }
 
@@ -258,8 +303,18 @@ void p9init(void)
 	if (initdraw(0, "/lib/font/bit/fixed/unicode.9x15.font", "curses") < 0)
 		fatal("can't open display");
 
-	draw(screen, screen->r, display->black, nil, ZP);
-	einit(Ekeyboard | Emouse);
+	p9darkmode = getenv("APEXP_CURSES_DARK") != nil;
+	if (p9darkmode)
+	{
+		rgbacolors[Cink] = rgbacolors[COLOR_WHITE];
+		rgbacolors[Cpaper] = rgbacolors[COLOR_BLACK];
+	}
+	else
+	{
+		/* the cursor colours were chosen for black too */
+		rgbacolors[Ccursor1] = 0x0077AAFF;
+		rgbacolors[Ccursor2] = 0x007744FF;
+	}
 	for (i = 0; i < Ncolors; i++)
 	{
 		colors[i] =
@@ -268,6 +323,16 @@ void p9init(void)
 		if (colors[i] == nil)
 			fatal("can't allocate image");
 	}
+	for (i = 0; i < Ncurses; i++)
+	{
+		light[i] =
+		    allocimage(display, Rect(0, 0, 1, 1), screen->chan, 1,
+			       rgbalight[i]);
+		if (light[i] == nil)
+			fatal("can't allocate image");
+	}
+	draw(screen, screen->r, colors[Cpaper], nil, ZP);
+	einit(Ekeyboard | Emouse);
 }
 
 static Point getcur(int y, int x)
@@ -285,19 +350,25 @@ void p9putc(int y, int x, chtype ch)
 {
 	chtype attr;
 	int c, t;
-	short fg, bg;
+	int fg, bg;
+	Image *fgi;
 	Point p0, p1;
 	Rune buf[1];
 
 	attr = ch & A_ATTRIBUTES;
-	if (pair_content(PAIR_NUMBER(attr), &fg, &bg) == ERR)
+	/* extended_: plain pair_content() returns short and is the same */
+	if (extended_pair_content(PAIR_NUMBER(attr), &fg, &bg) == ERR
+	    || fg < 0 || fg >= Ncolors || bg < 0 || bg >= Ncolors)
 	{
-		fg = COLOR_WHITE;
-		bg = COLOR_BLACK;
+		fg = Cink;
+		bg = Cpaper;
 	}
 
-	fg |= attr & A_BOLD ? 8 : 0;
-	bg |= attr & A_BLINK ? 8 : 0;
+	/* ink and paper have no bright form */
+	if (fg < Ncurses)
+		fg |= attr & A_BOLD ? 8 : 0;
+	if (bg < Ncurses)
+		bg |= attr & A_BLINK ? 8 : 0;
 	if (attr & A_REVERSE)
 	{
 		t = fg;
@@ -311,12 +382,15 @@ void p9putc(int y, int x, chtype ch)
 
 	buf[0] = c;
 	p0 = getcur(y, x);
-	runestringnbg(screen, p0, colors[fg], ZP, font, buf, 1, colors[bg], ZP);
+	fgi = colors[fg];
+	if (bg == Cpaper && fg < Ncurses && !p9darkmode)
+		fgi = light[fg];
+	runestringnbg(screen, p0, fgi, ZP, font, buf, 1, colors[bg], ZP);
 	if (attr & A_UNDERLINE)
 	{
 		p1 = p0;
 		p1.x += runestringnwidth(font, buf, 1);
-		line(screen, p0, p1, Enddisc, Enddisc, 0, colors[fg], ZP);
+		line(screen, p0, p1, Enddisc, Enddisc, 0, fgi, ZP);
 	}
 }
 
@@ -333,9 +407,9 @@ void p9setcur(int oy, int ox, int y, int x, int vis)
 		return;
 
 	if (vis == 1)
-		c = colors[Ncolors - 2];
+		c = colors[Ccursor1];
 	else
-		c = colors[Ncolors - 1];
+		c = colors[Ccursor2];
 
 	p = getcur(y, x);
 	draw(screen,

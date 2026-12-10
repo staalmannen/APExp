@@ -791,6 +791,44 @@ arith(Node *n, int f)
 	if(t2 != T)
 		j = t2->etype;
 	k = tab[i][j];
+	/*
+	 * ***`tab' IS UNSIGNED-PRESERVING AND C IS VALUE-PRESERVING.***
+	 * C99 6.3.1.1p2: a `char', `unsigned char', `short' or
+	 * `unsigned short' operand is promoted to `int' before the
+	 * usual arithmetic conversions, because `int' holds every value
+	 * of each.  `tab' instead keeps the unsigned-ness, so
+	 * `int >= unsigned char' was compared as `unsigned int', and the
+	 * old `k += 2' loop turned `unsigned char + unsigned char' into
+	 * `unsigned int'.  Lua 5.5's `freereg' is exactly that shape:
+	 * `if (reg >= luaY_nvarstack(fs))' with `reg == -1' and an
+	 * `lu_byte' result, so -1 passed, `freereg' wrapped from 0 to 255
+	 * and the next `luaK_checkstack' reported "too many registers"
+	 * for a function that uses one.
+	 *
+	 * `kp' is what C asks for.  With f == 1 the result is always at
+	 * least `int' and is `kp'.  With f == 0 (comparisons and the
+	 * op= forms) the narrow width is kept where it cannot change the
+	 * answer, i.e. when both operands are unsigned; when one is
+	 * signed and `tab' answered unsigned where C answers signed, the
+	 * answer would differ for a negative operand, so `kp' is used.
+	 */
+	if(k >= TCHAR && k <= TUVLONG) {
+		int pi, pj, kp;
+
+		pi = i;
+		if(pi >= TCHAR && pi <= TUSHORT)
+			pi = TINT;
+		pj = j;
+		if(pj >= TCHAR && pj <= TUSHORT)
+			pj = TINT;
+		kp = tab[pi][pj];
+		if(f == 1) {
+			if(k < TINT)
+				k = kp;
+		}
+		if(typeu[k] && !typeu[kp] && !(typeu[i] && typeu[j]))
+			k = kp;
+	}
 	if(k == TIND) {
 		if(i == TIND)
 			n->type = t1;
