@@ -2899,8 +2899,10 @@ silent:
   `tk/plan9` and `tk/xlib` are DELETED. **On 9front it runs at 28
   failures and is NOT yet comparable to the old 177**: 611 tests did not
   run, 12 files erroring in ONE cascade from `bell.test`'s child dying in
-  libdraw's `einit`, which opened `/dev/mouse` whatever mask it was given
-  (fixed). `docs/notes/xshim.md`, "On 9front: runs 6 and 7".
+  libdraw's `einit`, which opened `/dev/mouse` whatever mask it was given,
+  then (run 8) on `/dev/consctl`, rio's one-per-window too -- so a second
+  process in a window gets NO input events now. `docs/notes/xshim.md`,
+  "On 9front: runs 6, 7 and 8".
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE

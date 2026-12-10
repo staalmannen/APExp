@@ -72,8 +72,16 @@ ourname(char *name)
  * fatal -- so a second X client in the same window (Tk's test suite runs
  * one as `childTkProcess') exited before it could answer, and every later
  * test file that wanted a child then failed with it.  The retired Tk
- * backend opened /dev/mouse itself and only warned.  So: ask first, and
- * a process that cannot have the mouse reads the keyboard only.
+ * backend opened /dev/mouse itself and only warned.  So: ask first.
+ *
+ * And a process that cannot have the mouse reads NOTHING, not the keyboard:
+ * /dev/consctl is rio's one-per-window too, held by whoever put the window
+ * in raw mode, so the keyboard-only answer this first gave died one line
+ * later in einit with `can't open consctl: file in use' (Tk run 8).  The
+ * window is the other process's; this one draws and answers its own
+ * requests, and gets no input events, which is what `send' and the
+ * suite's child processes need.  einit opens the mouse only for Emouse
+ * (lib/draw/event.c), and event.c never blocks on an empty mask.
  */
 int xs_emask;
 
@@ -88,8 +96,8 @@ inputmask(void)
 		 * Tk's suite runs exactly such a child (XS_QUIET is no longer
 		 * read; the default is quiet) */
 		if(getenv("XS_VERBOSE") != nil)
-			fprint(2, "xshim: no mouse for this process (%r); keyboard only\n");
-		return Ekeyboard;
+			fprint(2, "xshim: no mouse for this process (%r); no input events\n");
+		return 0;
 	}
 	close(fd);
 	return Ekeyboard|Emouse;
