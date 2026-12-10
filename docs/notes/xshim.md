@@ -1445,13 +1445,50 @@ vanished from `.c image`. It now draws X's shape, line width included
 round a rectangle is). Host: `canvas.test` 2 failures -> 0, and
 `canvRect`, `canvText`, `frame`, `entry`, `button`, `listbox` and
 `text` identical before and after. **The font pair is the font SET**:
-Tk reports a font's size from its XLFD pixel field, and xshim offers
+Tk reports a font's size from its XLFD pixel field, and xshim offered
 only libdraw's bitmap fonts, each at the sizes on disk -- so `{times
--13}` at `tk scaling 0.5` comes back as the nearest one (14 px, so 28
-pt where 26 is wanted), and `{times 12}` lands on a different
-neighbour at each scaling. A real X server passes because it has
-SCALABLE fonts (pixel size 0 in the name). *Not fixed and deliberately
-not faked*: echoing the requested size in the FONT property would make
-the test pass with 14-pixel glyphs behind it. The honest route is
-`fontsrv`, which serves any size of a TrueType font at
-`/mnt/font/<name>/<px>a/font` and which xshim does not use yet.
+-13}` at `tk scaling 0.5` came back as the nearest one (14 px, so 28
+pt where 26 is wanted). A real X server passes because it has
+SCALABLE fonts (pixel size 0 in the name). *Not faked*: echoing the
+requested size would have passed with 14-pixel glyphs behind it.
+
+### Scalable fonts through fontsrv
+
+**xshim now offers every font fontsrv serves as an X scalable font**
+(`xs_xlfd.c`; `$XS_FONTSRV`, default `/mnt/font`, `off` disables).
+Listed with pixel and point size 0; a name asking for N pixels opens
+`/mnt/font/<font>/<N>a/font`, which fontsrv renders at exactly N, and
+the FONT property then carries N -- *honestly*, since the glyphs are
+that size. The family is the fontsrv name lower-cased with its style
+suffix and punctuation removed (`DejaVuSerif-BoldItalic.ttf` is
+dejavuserif, bold, italic). **Two rules decide which font a client
+gets**:
+- **An exact bitmap still wins**, as it does in Tk's own scoring: a
+  family's alias chain is walked and a bitmap of the requested size is
+  taken at once; otherwise the first SCALABLE family in the chain is,
+  and only without one does the nearest bitmap answer. The alias
+  chains gained the common TrueType names (DejaVu, Liberation, Noto,
+  Go) for that reason.
+- ***A scalable font reached through an alias is LISTED AND REPORTED
+  UNDER THE FAMILY ASKED FOR***, as an X server's `fonts.alias` entry
+  is. The first version listed it as itself and Tk then chose an
+  18-pixel bitmap `times` over an exact `dejavuserif`, because Tk
+  penalises a family mismatch (9000) far above any size difference --
+  *font-44 kept failing with fontsrv present*, and `font actual
+  {times ...} -family` would have said dejavuserif (`font-40.5`,
+  `45.3`). Bitmap aliases keep their own names, as before.
+
+**Measured on the host only** (9front not yet), against a FAKE fontsrv
+directory whose font files carry only a size header:
+`sys/lib/tests/fontsrv-xcheck.sh` links the real `xs_xlfd.c`, 11
+cases, 0 failures, and **its control is the same binary with
+`XS_FONTSRV=off`**, where the cases needing fontsrv must come out the
+old way (times 13 -> the 14-pixel bitmap) -- also 0. In the headless
+Tk harness `font.test` goes **2 -> 0** with the fake fontsrv, and
+`unixFont`, `text`, `entry`, `canvText`, `listbox`, `button`, `menu`,
+`fontchooser` and `message` are unchanged or better. ***`textDisp`
+goes 1 -> 3 and that is newly MEASURED, not newly broken***: its
+`haveBigFontTwiceLargerThanTextFont` constraint now holds, so 17
+skipped tests run, and the two that fail (`9.8`/`9.9`, `2.15` where
+`2.1[678]` is wanted) depend on real glyph widths the fake fontsrv
+does not have. *Only 9front, with real fonts, can answer them.*
