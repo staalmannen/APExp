@@ -2828,7 +2828,8 @@ silent:
 - **itcl** — done. 10 failures, all upstream or Tcl 9's, two settled at
   source, none ours.
 - **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
-  xmdemo) and neither has run on 9front; out of the default build.
+  xmdemo); the libraries are in the default build, the demos are not,
+  and **xmdemo crashes on 9front** (an LLP64-shaped fault, unlocated).
   `docs/notes/xshim.md` has the build order and what each found in xshim.
 - **Tk is on xshim now too** — built from its stock `unix/` backend;
   `tk/plan9` and `tk/xlib` are DELETED. Headless on the host only, so
