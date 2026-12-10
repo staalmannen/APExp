@@ -1525,7 +1525,10 @@ transcribed** -- and asks where helvetica, times and courier land, plain,
 bold and italic: 9 cases, 0 failures. Its control renames two map
 entries and fires 3. *One of its first cases was wrong*: courier at 13
 answered the `pelm` 13 bitmap, which is the rule working (an exact
-bitmap beats fontsrv), so the case asks for 15. **Not measured on
-9front, and fontsrv's two changes are not compiled here** (no native
+bitmap beats fontsrv), so the case asks for 15. ***CONFIRMED ON 9front***: a fresh `apexp-sh` and `ls /mnt/font` list
+all eight map names, so fontsrv built with `-f`, the relative paths
+resolved, and the empty `-s` mounted without posting. *Whether xshim
+then draws with them is the next question* (a relinked `tktest` or
+xmdemo). Before that run: **fontsrv's two changes are not compiled here** (no native
 headers on the host); `mappath` was checked standalone with gcc.
 
