@@ -66,6 +66,32 @@ ourname(char *name)
 	return *e == '\0';
 }
 
+/*
+ * The events this process reads.  rio gives a window's /dev/mouse to ONE
+ * process at a time, and libdraw's einit treats a mouse it cannot open as
+ * fatal -- so a second X client in the same window (Tk's test suite runs
+ * one as `childTkProcess') exited before it could answer, and every later
+ * test file that wanted a child then failed with it.  The retired Tk
+ * backend opened /dev/mouse itself and only warned.  So: ask first, and
+ * a process that cannot have the mouse reads the keyboard only.
+ */
+int xs_emask;
+
+static int
+inputmask(void)
+{
+	int fd;
+
+	fd = open("/dev/mouse", OREAD);
+	if(fd < 0){
+		if(getenv("XS_QUIET") == nil)
+			fprint(2, "xshim: no mouse for this process (%r); keyboard only\n");
+		return Ekeyboard;
+	}
+	close(fd);
+	return Ekeyboard|Emouse;
+}
+
 Display*
 XOpenDisplay(char *name)
 {
@@ -78,7 +104,7 @@ XOpenDisplay(char *name)
 	if(initdraw(nil, nil, "xshim") < 0)
 		return nil;
 	xs_win_setroot(screen->r.min.x, screen->r.min.y, Dx(screen->r), Dy(screen->r));
-	einit(Ekeyboard|Emouse);
+	einit(xs_emask = inputmask());
 	xs_dpy = display;
 	xs_xdpy = xs_newxdisplay(Dx(screen->r), Dy(screen->r));
 	xs_defaultgc(xs_xdpy);

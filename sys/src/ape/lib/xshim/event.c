@@ -680,7 +680,7 @@ pump(void)
 	int i, changed, press;
 	Time t;
 
-	id = eread(Ekeyboard|Emouse, &ev);
+	id = eread(xs_emask, &ev);
 	t = xs_time();
 	evtime = t > evtime ? t : evtime + 1;
 	/* a paste is a press: an outside snarf has to be seen before it */
@@ -720,7 +720,7 @@ XPending(Display *dpy)
 {
 	USED(dpy);
 	flushexpose();
-	if(qlen == 0 && ecanread(Ekeyboard|Emouse))
+	if(qlen == 0 && ecanread(xs_emask))
 		pump();
 	return qlen;
 }
@@ -779,7 +779,7 @@ XEventsQueued(Display *dpy, int mode)
 	USED(dpy);
 	flushexpose();
 	if(mode != QueuedAlready)
-		while(qlen < QLEN && ecanread(Ekeyboard|Emouse))
+		while(qlen < QLEN && ecanread(xs_emask))
 			pump();
 	return qlen;
 }
