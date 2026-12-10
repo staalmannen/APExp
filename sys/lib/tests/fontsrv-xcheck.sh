@@ -13,11 +13,14 @@ root=$(cd "$here/../../.." && pwd)
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 
-# bitmap fonts: times at 10 and 14, pelm at 13
-mkdir -p "$t/bit/times" "$t/bit/pelm" "$t/srv"
+# bitmap fonts: times at 10 and 14, pelm at 13, lucida at 12 -- the last
+# two being LATER members of the times and courier alias lists at sizes
+# those families lack, which is what Tk run 11 tripped over on 9front
+mkdir -p "$t/bit/times" "$t/bit/pelm" "$t/bit/lucida" "$t/srv"
 echo "10 8" > "$t/bit/times/latin1.10.font"
 echo "14 11" > "$t/bit/times/latin1.14.font"
 echo "13 10" > "$t/bit/pelm/unicode.13.font"
+echo "12 9" > "$t/bit/lucida/unicode.12.font"
 # fontsrv's root lists font names; the size directories are synthesized
 for n in DejaVuSerif DejaVuSerif-Bold DejaVuSerif-BoldItalic.ttf Go-Mono; do
 	mkdir -p "$t/srv/$n"
