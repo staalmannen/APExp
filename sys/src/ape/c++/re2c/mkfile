@@ -114,8 +114,6 @@ OFILES=\
 	src/adfa/adfa.$O\
 	src/debug/dump_adfa.$O\
 	src/debug/dump_cfg.$O\
-	src/debug/dump_dfa.$O\
-	src/debug/dump_dfa_tree.$O\
 	src/debug/dump_interf.$O\
 	src/debug/dump_nfa.$O\
 	src/cfg/cfg.$O\
@@ -128,15 +126,11 @@ OFILES=\
 	src/cfg/optimize.$O\
 	src/cfg/rename.$O\
 	src/cfg/varalloc.$O\
-	src/dfa/closure.$O\
 	src/dfa/dead_rules.$O\
-	src/dfa/determinization.$O\
 	src/dfa/fallback_tags.$O\
 	src/dfa/fillpoints.$O\
-	src/dfa/find_state.$O\
 	src/dfa/minimization.$O\
 	src/dfa/tagver_table.$O\
-	src/dfa/tcmd.$O\
 	src/encoding/ebcdic.$O\
 	src/encoding/enc.$O\
 	src/encoding/range_suffix.$O\
@@ -168,6 +162,7 @@ OFILES=\
 	src/parse/conf_lexer.$O\
 	src/parse/conf_parser.$O\
 	src/msg/help_re2c.$O\
+	dfa_unity.$O\
 
 DIRS=src src/adfa src/cfg src/codegen src/debug src/dfa src/encoding src/msg src/nfa src/options src/parse src/regexp src/skeleton src/util
 
@@ -178,6 +173,14 @@ dirs:V:
 
 $TARG:	dirs $OFILES
 	$CXX -fexceptions -o $TARG $OFILES
+
+# `dfa_unity.cc' is THIS directory's, not upstream's: six of re2c's
+# sources compiled as one translation unit because `--instantiate local'
+# cannot link an explicit instantiation definition across TUs.  The file
+# itself carries the mechanism and why it is a unity TU rather than a
+# header move.
+dfa_unity.$O:	dfa_unity.cc
+	$CXX $CXXFLAGS -o $target dfa_unity.cc
 
 %.$O:	$RE2CSRC/%.cc
 	$CXX $CXXFLAGS -o $stem.$O $RE2CSRC/$stem.cc

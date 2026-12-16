@@ -3774,74 +3774,153 @@ shape this whole item was about. *The direction that IS measured is
 foreign → APExp, and it works now*, which is the one the open bug was
 filed on.
 
-## PDCursesMod's Plan 9 backend draws rio's colours
+## re2c: the link model's second half, which `--instantiate local` creates
 
-NetHack in a rio window was a black console inside a white desktop. The
-fix uses the mechanism curses already has for a terminal's own colours:
-`PDC_scr_open` sets `SP->orig_attr` and reports two extra indices, ink
-(16) and paper (17), as `orig_fore`/`orig_back`. The core then puts them
-in pair 0 at `initscr()`, and `_normalize()` maps every `-1` colour to
-them once a program has called `use_default_colors()`. *Nothing in
-`pdcurses/` changed.* They sit above `COLORS` (16), so `init_pair()`
-cannot name them and a program that asks for `COLOR_WHITE` on
-`COLOR_BLACK` still gets it -- which is also what ncurses does for a
-program that calls `start_color()` without `use_default_colors()`.
+All 67 objects compiled and the VM's link answered:
 
-The 16-colour palette was chosen for black, so on paper `p9putc` draws a
-foreground from a second, darkened palette (`rgbalight[]`); "bright
-white" on white would otherwise be invisible and is drawn as ink.
-`APEXP_CURSES_DARK` set in the environment restores the old look
-entirely. Checked with the host `6c` (`pdcutil.c` needs a stand-in for
-the native `<event.h>`, which only Plan 9 has); not yet seen on screen.
+```
+_ZN4re2c22tagged_epsilon_closureINS_16determ_context_tINS_10phistory_tEEEEEvRT_: not defined
+_ZN4re2c10find_stateINS_16determ_context_tINS_10phistory_tEEEEEvRT_: not defined
+```
 
-The font defaults to `unicode.9x15` rather than rio's, deliberately:
-curses needs a fixed-width grid and rio's own font may be proportional.
-`APEXP_CURSES_FONT` names another (`/lib/font/bit/vga/unicode.font` is
-the 8x16 PC console one); it must be fixed-width too, since the cell
-width is the width of `"0"`, and one that will not open falls back to
-the default.
+referenced from `_INTERNAL_18_determinization_cc_...`.
 
-### Every box was drawn as `X____W`, with diamonds for its sides
+**The names are the finding.** `src/dfa/closure.cc:57` and
+`src/dfa/find_state.cc:86` carry **explicit instantiation definitions** —
+upstream's way of keeping two large function templates out of every
+caller's translation unit — and `determinization.cc` sees only the
+matching `extern template` declaration. That arrangement is exactly what
+`--instantiate local` cannot express: the mode gives every instantiation
+**internal** linkage, so the definition that upstream placed in one TU on
+purpose becomes `static` there and is invisible to the TU that was meant
+to use it.
 
-The screenshot of NetHack's role menu was read as a font or `wchar`
-problem and is neither. `plan9/pdcdisp.c` carried its own `acs_map[]`,
-a copy of the OLD PDCurses table, indexed by the VT100 letters (`l` for
-the upper-left corner, `q` for a horizontal line, `x` for a vertical).
-**This PDCursesMod's `curses.h` codes the ACS characters with different
-letters** -- `ACS_ULCORNER` is `PDC_ACS('X')`, `ACS_HLINE` is `'_'`,
-`ACS_VLINE` is `` '`' `` -- so a corner indexed a slot holding the
-plain letter and came out as `X`, `W`, `Y`, `V`, a line came out as
-`_`, and the vertical's slot was the old table's DIAMOND, `U+25C6`.
-*Every glyph on the screen was a faithful rendering of the wrong code
-point*, which is why it looked like the font's fault.
+*This is not a new bug and not re2c's.* It is the cost `eccp` pays for
+having no prelinker, written down in this tree since the mode was
+adopted, arriving for the first time in a package that uses the idiom.
+unrar does not, which is why 49 of 49 linked.
 
-The backend now includes `common/acs_defs.h` with
-`USE_UNICODE_ACS_CHARS`, the table every other PDCursesMod backend
-uses, so the table and `curses.h` come from one source and cannot drift
-apart again. Checked on the host: the table maps `X W Y V _` and
-`` ` `` to `U+250C 2510 2514 2518 2500 2502`, and `pdcdisp.c` compiles
-under the host `6c`. **Confirmed on the VM**: the boxes draw correctly.
+**Six files in re2c carry it**, and the fix is to compile them as one
+translation unit: `dfa_unity.cc` includes `closure.cc`, `find_state.cc`,
+`determinization.cc`, `tcmd.cc`, `dump_dfa.cc` and `dump_dfa_tree.cc`,
+so the definition and its one caller are in the same TU and internal
+linkage costs nothing. **Not a workaround for a compiler bug** — with
+`--instantiate local` the definition *has* to be where it is used, and a
+unity TU is the one arrangement that satisfies both that and upstream's
+intent. The alternative is deleting the explicit instantiations and
+letting every caller instantiate, which is the same object code with
+more compiles.
 
-### Moving the mouse re-typed the last key
+**`cxxapp-host.sh`'s drift check had to learn about it.** It compares the
+mkfile's `OFILES` against the package's own link rule, and six objects
+disappearing from one side is exactly what a unity TU looks like — so
+`expand_unity()` now substitutes a unity file's `#include "...cc"` lines
+for the object, and the gate asks *"is every upstream source compiled
+exactly once"* rather than *"do the two lists match"*. Verified both
+ways: clean as it stands, and removing one include gives
 
-NetHack's "Shall I pick ... for you? [ynaq]" printed itself again on a
-fresh line, several times, with nothing typed -- and in play some keys
-seemed "sticky". **`plan9/pdcutil.c`'s `p9eget()` let `case Emouse:`
-fall through into `case Ekeyboard:`**, so every mouse event, plain
-motion over the window included, returned `transk(e.kbdc)`. libevent
-never writes `kbdc` for a mouse event, and `e` is a local in the same
-stack slot on every call, so what it held was usually the PREVIOUS
-keystroke. *The mouse was a key-repeat*: each phantom key the y/n
-prompt rejected made it print the prompt again, and in play it repeated
-a move. Upstream PDCursesMod's own mouse filtering (`_mouse_key()` in
-`pdcurses/getch.c`, which drops motion and buttons the program did not
-ask for) never ran, because the backend never returned `KEY_MOUSE` --
-it was overwritten one line later.
+```
+*** OFILES DRIFT: .../sys/src/ape/c++/re2c/mkfile and the makefile's link rule
+*** makefile only: src/dfa/tcmd
+```
 
-Fixed: a mouse event returns `KEY_MOUSE` when `setms()` recorded a
-change and `-1` otherwise, which is the core's "no key yet, loop back";
-an event that is neither returns `-1` too. **`KEY_RESIZE` had the same
-shape** -- set, then overwritten by the `event()` call below it, which
-also BLOCKED until the next input -- so a resize was reported only by
-accident. It returns at once now. Compiles under the host `6c`; not yet
-measured on the VM.
+## ocaml 4.06.1: four generator bugs and a capability nobody answered
+
+The VM's first build reached `bytecomp/runtimedef.cmi` and said
+`boot/ocamlrun: file does not exist`.
+
+### The race, which is mk's parallelism and not a missing rule
+
+An earlier commit made `$BYTEOBJS` and the stdlib depend on `$OCAMLRUN`,
+and that is right for every target built by the `%.cmi`/`%.cmo` pattern
+rules. **Fifteen targets have explicit rules of their own** —
+`utils/config`, `parsing/parser`, `parsing/lexer`,
+`bytecomp/opcodes`, `bytecomp/runtimedef`, `driver/compdynlink` and the
+rest — and an explicit rule does not inherit the pattern rule's
+prerequisites. mk runs `$NPROC` jobs, so another branch of the graph
+reached a stage-0 compile while `boot/ocamlrun` was still being linked.
+*A missing prerequisite is invisible until something runs in parallel*,
+and on a one-job build this would never have appeared.
+
+Fixed with a prerequisite-only rule naming those fifteen targets. It is
+written on **one physical line** deliberately: `mkcont-sweep.py` reads
+continuations and a wrapped prerequisite list is the shape it gates on.
+
+### `jumptbl.h` carried three labels that are not opcodes
+
+Found by compiling byterun with gcc, not on the VM. The rule here took
+every uppercase token between `enum instructions {` and `};`, which
+picks up the sentinel `FIRST_UNIMPLEMENTED_OP` (column 0, on the closing
+line) and the `CAML_INTERNALS` and `CAML_INSTRUCT_H` of two `#endif`
+comments. **Upstream's own sed is in `byterun/Makefile:167`** and anchors
+on two leading spaces:
+
+```
+sed -n -e '/^  /s/ \([A-Z]\)/ \&\&lbl_\1/gp' -e '/^}/q'
+```
+
+*The version here was written from the enum's shape; upstream's was
+written from the file's.* 39 labels now, and the three bogus ones are
+asserted absent by name in `ocaml-mirror.sh`, because they are valid C
+and no compile can see them.
+
+### `make-prims.rc` read a literal filename
+
+`sed 's/.*/extern value &();/' primitives` — the argument was ignored and
+a file called `primitives` was looked for in the current directory, which
+is `cmd/ocaml` while the real one is `byterun/primitives`. So every
+`extern value X();` declaration was absent from `prims.c`. `$1` now.
+
+### `install:V:` wrote outside the repository
+
+It used `/$objtype/bin`, `/rc/bin` and `/sys/lib/ocaml` — absolute paths
+into the host's own tree, where **APExp installs into the repo** and
+`apexp-sh` overlays it. `$APEXPROOT/...` with `mkdir -p` now, like every
+other APE command mkfile. The same edit took the hardcoded `amd64` out of
+the `utils/config.ml` and `tools/ocamlmklibconfig.ml` generation
+(`%%ARCH%%`, `%%HOST%%`, `%%TARGET%%`, `%%EXT_OBJ%%`, and a `-Iamd64` in
+the generated compile flags), so this does not become an eleventh
+cross-compilation blocker the moment someone tries.
+
+### And the one that was a capability answer: `HAS_STDINT_H`
+
+The host check's first run answered `compiled 1, errors 48`, and 48 of
+the 48 were `conflicting types for 'int64_t'`. **That reads exactly like
+the LP64-host/LLP64-target artifact `hostkencc/` warns about**, and it is
+not one.
+
+`caml/config.h:75` is
+
+```c
+#ifndef HAS_STDINT_H
+/* Not a C99 compiler, typically MSVC.  Define the C99 types we use. */
+typedef ARCH_INT64_TYPE int64_t;
+```
+
+and the plan9 overlay's `s.h` answered nine `HAS_*` questions and not
+that one, **although APE has a conforming `<stdint.h>`**. So ocaml was
+typedef'ing the C99 types itself, from `ARCH_INT64_TYPE` in `m.h`.
+
+On APExp both spellings are `long long`, so the VM build is not known to
+break — it is a duplicate typedef of an identical type, which C11 permits
+outright. On an LP64 host glibc's `int64_t` is `long` and ocaml's is
+`long long`, two genuinely different types and a hard error. *The answer
+is wrong on both and only the host says so.* One line in `s.h` took the
+check from 1 of 48 to **48 of 48, 0 errors**.
+
+**This is the hand-answered-capability family for the sixth time** —
+after clisp's `mprotect`, `vfork` and `VALID_FILENAME_CHAR`, php's
+`HAVE_STATVFS` and xz's `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR` — and the
+first of them where the fault is an answer that is **missing** rather
+than wrong. A `#define` nobody wrote looks like nothing at all, which is
+why the sweep for this family cannot be a grep over what is there.
+
+### What the host cannot say
+
+`otherlibs/unix` and `otherlibs/str` are in the same link and are
+deliberately not checked here: they are socket, termios, directory and
+signal glue written against APE's headers, so a gcc compile of them
+measures glibc. That is `cxxapp-host.sh`'s own stated limit, and writing
+it down cost less than finding it again. The OCaml half of the build —
+everything `ocamlrun` compiles — cannot be mirrored at all, since it
+needs the runtime this check is about.

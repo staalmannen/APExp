@@ -1900,3 +1900,55 @@ file.** The prediction written down first was 7, on the reasoning that
 section 4b's two-piece CRC64 identity would hold trivially for a
 constant answer. It does not — the seed is folded in — and the number
 here is the measured one.
+
+## `hostkencc/ocaml-mirror.sh` — the one whose findings looked like its own limit
+
+**From** ocaml 4.06.1 having never completed a build, where every round
+cost a VM rebuild to learn about one compile error. byterun is the C
+runtime — 48 translation units over `caml/*.h`, the plan9 overlay's
+`m.h`/`s.h` and a short list of libc headers — so gcc can answer the
+compile-time questions here.
+
+**Cost**: it found four things and three of them were already found by
+hand that same round. The fourth is the one that matters, and it is
+`HAS_STDINT_H`: 48 of 48 files failing with `conflicting types for
+'int64_t'`, which is **character for character what this family of
+harness warns about as its own LP64/LLP64 limit**. Dismissing it would
+have been the obvious reading. `caml/config.h:75` typedefs the C99 types
+`#ifndef HAS_STDINT_H`, the overlay's `s.h` answers nine `HAS_*`
+questions and never that one, and APE has a conforming `<stdint.h>` — so
+ocaml defined `int64_t` itself. *The errors that look most like the
+instrument's limit are the ones to read before dismissing.* One line took
+it from 1 of 48 to 48 of 48.
+
+**Derived, not transcribed.** The `jumptbl.h` sed comes out of
+`cmd/ocaml/mkfile` by sed, so a change to that rule is a gate failure
+here, and `version.h` is computed from `VERSION` the way
+`make-version-header.rc` does — including the awk, which exists so a
+minor of `08` or `09` is not written into C as an invalid octal
+constant. It also asserts the three bogus `jumptbl.h` labels absent **by
+name**, because they are valid C and no compile can see them.
+
+**Its control is a staged `s.h` with the one `#define` removed**, since
+the fix is in a tracked file and `HEAD` cannot show the finding. It
+demands that every failure be on `conflicting types for 'int64_t'`
+specifically — a control that accepts any failure would fire for a typo
+in the staging.
+
+***And its first run reported `CONTROL DID NOT FIRE`, which was the
+instrument's own fault.*** `caml/config.h:23` is `#include "s.h"`, a
+PLAIN include, so it resolves against config.h's own directory and then
+the `-I` list; the staged copy had been put at `ctl/caml/s.h`, where
+nothing looks. **A control placed where the compiler does not search
+reports the finding as absent**, which is indistinguishable from the fix
+being unnecessary. 47 files now.
+
+**Sound for** whether a file compiles, for diagnostics, and for A/B of
+two builds of one source. **Void for** anything keyed on `long` being 4
+bytes, and void at run time — `m.h` answers the width questions for the
+target, so a host run says whether the sources are consistent with those
+answers, never whether the answers are right.
+
+**Deliberately excludes** `otherlibs/unix` and `otherlibs/str`: socket,
+termios, directory and signal glue written against APE's headers, so a
+gcc compile of them measures glibc.
