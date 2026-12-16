@@ -2909,7 +2909,10 @@ silent:
 lucida's exact bitmap NAMED lucida. Run 12 (136) preferred the scalable
 face instead and moved TkDefaultFont/TkFixedFont onto Noto, costing 32
 text tests -- withdrawn: the exact bitmap wins and is NAMED for the
-asked-for family (`fontsrv-xcheck` N10-N14). Getting there took libdraw's
+asked-for family (`fontsrv-xcheck` N10-N14); **run 13 is 107**, as
+predicted. Its last ten font failures were fontsrv's 35% LEADING
+(`* 1.35`) on every face; `apexp-sh` passes the new `fontsrv -l 1`.
+Getting there took libdraw's
   `einit` not opening `/dev/mouse` and xshim giving a second process in
   a window NO input (rio's `/dev/consctl` is one-per-window too).
   Baseline `docs/notes/tk-xshim-baseline-failing.txt`;

@@ -19,9 +19,10 @@ focus-3.5
 focus-3.6
 focus-5.1
 focus-6.2
-font-44.1
-font-44.2
+frame-12.3
 pkgconfig-1.1
+scale-8.8
+scale-8.9
 select-10.1
 select-10.2
 select-10.4
@@ -53,6 +54,12 @@ send-8.18
 send-8.19
 text-21.3
 textDisp-6.5
+textDisp-9.2
+textDisp-9.8
+textDisp-9.9
+textTag-16.2
+textTag-16.6
+textTag-16.7
 unixEmbed-1.5
 unixEmbed-1.6
 unixEmbed-2.2

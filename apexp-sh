@@ -55,9 +55,12 @@ bind -b $cputype/bin/ape /bin
 # with a system /srv/font, leaves nothing behind, and the server goes
 # away with the session's last process.  The path is $cputype/bin's by
 # name because stock 9front's fontsrv has no -f.  XS_FONTSRV=off turns
-# xshim's use of it off without touching this.
+# xshim's use of it off without touching this.  -l 1 serves each face's
+# TRUE line height: fontsrv's default adds 35% leading for Plan 9's own
+# text, and X programs space their own lines, so with it every Noto
+# label, text line and scale came out 35% taller than the face is.
 if(test -d /mnt/font && test -x $cputype/bin/fontsrv && test -f sys/lib/fonts/fontsrv.map)
-	$cputype/bin/fontsrv -f `{pwd}^/sys/lib/fonts/fontsrv.map -s '' -m /mnt/font
+	$cputype/bin/fontsrv -f `{pwd}^/sys/lib/fonts/fontsrv.map -l 1 -s '' -m /mnt/font
 if not
 	echo 'apexp-sh: no session fontsrv (needs /mnt/font, a built fontsrv and sys/lib/fonts/fontsrv.map)'
 
