@@ -2987,9 +2987,10 @@ silent:
   the Noto faces in `sys/lib/fonts` (`fontsrv -f`, empty `-s`; `ls
   /mnt/font` lists all eight on 9front). **Run 11 (fontsrv on) is
 110**: `font-44.x` pass, and a face LISTED as `times` LOADED as
-lucida's exact bitmap -- an exact bitmap now wins only for the asked-for
-family (`fontsrv-xcheck` N10/N11); nine metric-dependent ones await run
-12. Getting there took libdraw's
+lucida's exact bitmap NAMED lucida. Run 12 (136) preferred the scalable
+face instead and moved TkDefaultFont/TkFixedFont onto Noto, costing 32
+text tests -- withdrawn: the exact bitmap wins and is NAMED for the
+asked-for family (`fontsrv-xcheck` N10-N14). Getting there took libdraw's
   `einit` not opening `/dev/mouse` and xshim giving a second process in
   a window NO input (rio's `/dev/consctl` is one-per-window too).
   Baseline `docs/notes/tk-xshim-baseline-failing.txt`;

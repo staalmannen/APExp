@@ -96,6 +96,9 @@ static char *monofam[] = {
 
 /* what X programs ask for, and the native families to try for each, in order */
 #define NALIAS	14
+#ifndef nelem
+#define nelem(x)	(sizeof(x)/sizeof((x)[0]))
+#endif
 static char *aliases[][NALIAS] = {
 	{ "helvetica", "helvetica", "lucidasans", "dejavusans", "liberationsans",
 	  "notosans", "arial", "goregular", "go", NULL },
@@ -516,7 +519,7 @@ fromxlfd(const char *name)
 {
 	char f[NFIELD][64];
 	const char *fams[NALIAS+1];
-	Fent *e, *first, *scal, *exact;
+	Fent *e, *first, *scal;
 	int px, bold, italic, i, res;
 
 	if(!fields(name, f))
@@ -539,33 +542,27 @@ fromxlfd(const char *name)
 		/*
 		 * The first family the catalogue has, unless it is a bitmap of
 		 * the wrong size and a scalable family follows in the list.
-		 * Another family's exact bitmap -- even the first the catalogue
-		 * has -- comes only after a scalable one: it is a different
-		 * family, and the scalable is offered under the asked-for
-		 * name (see renamed) -- so preferring the
-		 * bitmap made Tk, which loads "times" at the size it chose
-		 * from a list holding the scalable, get lucida, and courier 10
-		 * come back as fixed while courier 20 was the mono face.
+		 * A later family's EXACT bitmap still wins over a scalable
+		 * face (the bitmaps are what Tk's suite and every Plan 9
+		 * eye are tuned to); what keeps that consistent with the list
+		 * is that the font is then NAMED for the family asked for, as
+		 * an X server's alias is (xs_fontxlfd) -- Tk loads "times" at
+		 * the size it chose and must not be told lucida (font-38.5).
 		 */
 		families(f[1], fams);
-		first = scal = exact = NULL;
+		first = scal = NULL;
 		for(i = 0; fams[i] != NULL; i++)
 			if((e = best(fams[i], px, bold, italic)) != NULL){
 				if(first == NULL)
 					first = e;
-				if(!e->scalable && (px <= 0 || e->height == px)
-				&& strcasecmp(fams[i], f[1]) == 0)
-					return e;	/* the family itself, exact */
 				if(e->scalable){
 					scal = e;
 					break;
 				}
-				if(exact == NULL && (px <= 0 || e->height == px))
-					exact = e;
+				if(px <= 0 || e->height == px)
+					return e;
 			}
-		if(scal != NULL)
-			return scal;
-		return exact != NULL ? exact : first;
+		return scal != NULL ? scal : first;
 	}
 	/* a pattern family: the nearest of everything that matches it */
 	e = NULL;
@@ -686,9 +683,11 @@ sizedname(const char *xlfd, int px, const char *fam)
 	int i;
 
 	z = strstr(xlfd, "--0-0-");
-	if(z == NULL)
+	if(z == NULL && fam == NULL)
 		return (char*)xlfd;
-	if(px > 0)
+	if(z == NULL)
+		snprintf(buf, sizeof buf, "%s", xlfd);	/* a bitmap: renamed only */
+	else if(px > 0)
 		snprintf(buf, sizeof buf, "%.*s--%d-%d-%s", (int)(z - xlfd), xlfd,
 			px, px * 720 / 75, z + 6);
 	else
@@ -725,6 +724,66 @@ charsetok(const char *pat, const char *name)
 	return glob(pat, name);
 }
 
+/* does a NAME (not an entry) match a pattern, as matches() asks of an entry */
+static int
+namematches(const char *pat, const char *name)
+{
+	char pf[NFIELD][64], nf[NFIELD][64];
+	int i;
+
+	if(fields(pat, pf) && fields(name, nf)){
+		for(i = 0; i < NFIELD - 2; i++)
+			if(!glob(pf[i], nf[i]))
+				return 0;
+		return charsetok(pat, name);
+	}
+	return glob(pat, name);
+}
+
+/*
+ * A pattern whose family is a WILDCARD lists the X alias families too, as
+ * an X server lists adobe-helvetica beside whatever it really holds: the
+ * font an alias resolves to is NAMED for it (xs_fontxlfd), so a client
+ * that reads a family back and then looks for it in "font families" --
+ * Tk's font chooser, given TkDefaultFont -- must find "helvetica" there.
+ * Each alias offers what aliased() would show for it, under its own name;
+ * a family the catalogue holds natively is already listed as itself.
+ */
+static int
+aliasnames(const char *pat, char **v, int n, int max)
+{
+	char pf[NFIELD][64], buf[512];
+	const char *xfam;
+	int i, k, w, dup;
+
+	if(fields(pat, pf) && strchr(pf[1], '*') == NULL && strchr(pf[1], '?') == NULL)
+		return n;	/* a literal family: listed above, through aliased() */
+	for(i = 0; aliases[i][0] != NULL && n < max; i++){
+		xfam = aliases[i][0];
+		for(k = 0; k < nfents; k++)
+			if(strcasecmp(fents[k].family, xfam) == 0)
+				break;
+		if(k < nfents)
+			continue;
+		for(k = 0; k < nfents && n < max; k++){
+			if(!aliased(xfam, fents[k].family))
+				continue;
+			for(w = 0; w < 2 && n < max; w++){	/* both charsets, as above */
+				snprintf(buf, sizeof buf, "%s", w ? fents[k].xlfd16 : fents[k].xlfd);
+				renamed(buf, xfam);
+				if(!namematches(pat, buf))
+					continue;
+				for(dup = 0; dup < n; dup++)
+					if(strcmp(v[dup], buf) == 0)
+						break;
+				if(dup == n)
+					v[n++] = strdup(buf);
+			}
+		}
+	}
+	return n;
+}
+
 /*
  * XListFonts: the synthesized names that match, at most max.  "fixed" and
  * "variable" are listed too when they match the pattern and resolve, as X's
@@ -743,7 +802,9 @@ xs_listfonts(const char *pat, int max, int *count)
 	if(pat == NULL || max <= 0)
 		return NULL;
 	scan();
-	v = malloc((2 * nfents + 3) * sizeof *v);
+	/* room for each entry's two names, the core aliases, and each X
+	 * alias family's renamed entries (aliasnames) */
+	v = malloc(((2 + nelem(aliases)) * nfents + 3) * sizeof *v);
 	if(v == NULL)
 		return NULL;
 	n = 0;
@@ -769,6 +830,7 @@ xs_listfonts(const char *pat, int max, int *count)
 				v[n++] = strdup(buf);
 			}
 		}
+	n = aliasnames(pat, v, n, max);
 	if(n == 0){
 		free(v);
 		return NULL;
@@ -810,9 +872,16 @@ xs_fontxlfd(const char *name)
 	if(e == NULL)
 		return NULL;
 	px = lookpx > 0 ? lookpx : 13;
-	xfam = NULL;
-	if(e->scalable && (xfam = literalfamily(name, g)) != NULL && strcasecmp(xfam, e->family) == 0)
+	/*
+	 * Reached through the alias table, a font is named for the family
+	 * asked for, bitmap or scalable: Tk reads its actual family back
+	 * from here, so "times" answered by a lucida bitmap must say times.
+	 */
+	if((xfam = literalfamily(name, g)) != NULL && strcasecmp(xfam, e->family) == 0)
 		xfam = NULL;
+	if(xfam != NULL)
+		return sizedname(fields(name, f) && strncasecmp(f[NFIELD-2], "iso10646", 8) == 0
+			? e->xlfd16 : e->xlfd, px, xfam);
 	if(fields(name, f) && strncasecmp(f[NFIELD-2], "iso10646", 8) == 0)
 		return e->scalable ? sizedname(e->xlfd16, px, xfam) : e->xlfd16;
 	return e->scalable ? sizedname(e->xlfd, px, xfam) : e->xlfd;
