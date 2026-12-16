@@ -271,29 +271,42 @@ int p9ecan(void)
 }
 
 
+/*
+ * APExp: the Emouse case used to FALL THROUGH into Ekeyboard, so every
+ * mouse event -- including plain motion over the window -- returned
+ * transk(e.kbdc), and libevent never writes kbdc for a mouse event.
+ * `e' sits in the same stack slot on every call, so what it held was
+ * usually the PREVIOUS keystroke: moving the mouse re-typed the last
+ * key.  That is the "sticky keys" in NetHack, and the y/n prompt
+ * printed again on a fresh line for each phantom key it rejected.
+ *
+ * -1 is the core's "no key yet, loop back" (pdcurses/getch.c), so an
+ * event that is not a key says that instead of inventing one, and
+ * _mouse_key() does the filtering of motion and unrequested buttons
+ * it already does for every other backend.  KEY_RESIZE is returned
+ * at once: it used to be set and then overwritten by the next event.
+ */
 int p9eget(void)
 {
-	char c;
 	Event e;
-	int x = 0;
 
 	if (resized)
 	{
 		resized = FALSE;
 		SP->resized = TRUE;
-		x = KEY_RESIZE;
+		return KEY_RESIZE;
 	}
 	switch (event(&e))
 	{
 	case Emouse:
 		setms(e.mouse);
-		x = KEY_MOUSE;
+		return SP->mouse_status.changes ? KEY_MOUSE : -1;
 	case Ekeyboard:
 		if (e.kbdc == Kdel)
 			raise(SIGINT);
-		x = transk(e.kbdc);
-	};
-	return x;
+		return transk(e.kbdc);
+	}
+	return -1;
 }
 
 void p9init(void)

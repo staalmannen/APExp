@@ -3820,4 +3820,28 @@ The backend now includes `common/acs_defs.h` with
 uses, so the table and `curses.h` come from one source and cannot drift
 apart again. Checked on the host: the table maps `X W Y V _` and
 `` ` `` to `U+250C 2510 2514 2518 2500 2502`, and `pdcdisp.c` compiles
-under the host `6c`. Not yet seen on screen.
+under the host `6c`. **Confirmed on the VM**: the boxes draw correctly.
+
+### Moving the mouse re-typed the last key
+
+NetHack's "Shall I pick ... for you? [ynaq]" printed itself again on a
+fresh line, several times, with nothing typed -- and in play some keys
+seemed "sticky". **`plan9/pdcutil.c`'s `p9eget()` let `case Emouse:`
+fall through into `case Ekeyboard:`**, so every mouse event, plain
+motion over the window included, returned `transk(e.kbdc)`. libevent
+never writes `kbdc` for a mouse event, and `e` is a local in the same
+stack slot on every call, so what it held was usually the PREVIOUS
+keystroke. *The mouse was a key-repeat*: each phantom key the y/n
+prompt rejected made it print the prompt again, and in play it repeated
+a move. Upstream PDCursesMod's own mouse filtering (`_mouse_key()` in
+`pdcurses/getch.c`, which drops motion and buttons the program did not
+ask for) never ran, because the backend never returned `KEY_MOUSE` --
+it was overwritten one line later.
+
+Fixed: a mouse event returns `KEY_MOUSE` when `setms()` recorded a
+change and `-1` otherwise, which is the core's "no key yet, loop back";
+an event that is neither returns `-1` too. **`KEY_RESIZE` had the same
+shape** -- set, then overwritten by the `event()` call below it, which
+also BLOCKED until the next input -- so a resize was reported only by
+accident. It returns at once now. Compiles under the host `6c`; not yet
+measured on the VM.
