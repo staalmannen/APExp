@@ -12,9 +12,10 @@ BIN=$APEXPROOT/$objtype/bin/ape
 # sys/include/ape/c++).  The SECOND real C++ application here, after
 # unrar.
 #
-# It REPLACES `sys/src/ape/cmd/re2c', which builds the last C release
-# from `sys/src/external/re2c'.  That directory and its entry in
-# `sys/src/ape/cmd/mkfile' go when this one works on the VM.
+# It REPLACED `sys/src/ape/cmd/re2c', the last C release (1.0.0) built
+# from `sys/src/external/re2c'.  Both directories and the `cmd/mkfile'
+# entry are GONE, removed once this one linked on the VM and answered
+# `re2c 4.6' -- which is the condition that was written here, met.
 #
 # ---- NOTHING TO GENERATE, WHICH IS WHAT MAKES IT BUILDABLE ---------
 #
@@ -209,10 +210,19 @@ src/parse/conf_parser.$O:	$RE2CSRC/bootstrap/src/parse/conf_parser.cc
 src/msg/help_re2c.$O:	$RE2CSRC/bootstrap/src/msg/help_re2c.cc
 	$CXX $CXXFLAGS -o $target $prereq
 
-install:V:	$BIN/$TARG
+# The man page comes from `bootstrap/' like the generated parsers and
+# scanners: upstream builds `doc/re2c.1' from `manpage.rst.in' with
+# python and docutils, and ships the result for exactly the case where
+# neither is present.  The old C re2c this replaces installed its own
+# `re2c.1' the same way; `sys/man/1/re2c' is not tracked, so this is a
+# build product in both.
+install:V:	$BIN/$TARG $APEXPROOT/sys/man/1/re2c
 
 $BIN/$TARG:	$TARG
 	cp $prereq $BIN/$TARG
+
+$APEXPROOT/sys/man/1/re2c:	$RE2CSRC/bootstrap/doc/re2c.1
+	cp $prereq $target
 
 # `$CPUS' comes from `/$objtype/mkfile' through `$APE/config', the
 # same variable `mkone''s own `installall' loops over.

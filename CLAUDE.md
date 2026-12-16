@@ -2693,6 +2693,19 @@ silent:
   `#include "...cc"` lines and the gate asks *"is every upstream source
   compiled exactly once"*; verified both ways, and removing one include
   gives `*** makefile only: src/dfa/tcmd`.
+  ***AND IT RUNS: `re2c --version` ANSWERS `re2c 4.6` ON THE VM***, so
+  **`sys/src/ape/cmd/re2c` (the last C release, 1.0.0) AND
+  `sys/src/external/re2c` ARE DELETED**, with the `cmd/mkfile` entry --
+  the condition `c++/re2c/mkfile` had written down for itself, met. The
+  man page comes from `bootstrap/doc/re2c.1`, upstream shipping the
+  docutils output for exactly the case where python is absent, so the
+  port still needs no python, no bison and no re2c. **One ordering fact
+  falls out**: re2c is now a build-time tool in `sys/src/ape/c++`, which
+  runs AFTER `sys/src/ape/cmd` because it needs `lib/edg` + `cmd/edg`,
+  so anything that ever wants re2c AS A TOOL cannot live in `cmd`.
+  Nothing does today -- php and re2c both take upstream's
+  `bootstrap/` -- and *that is the thing to check before adding such a
+  package, not afterwards.*
   ***re2c WAS GATED ON IOSTREAMS, AND "ten missing headers"
   UNDERSTATED IT.*** Measured against the 50 public entrypoints in
   `sys/include/ape/c++`: **five of the ten are the whole iostreams
@@ -3026,6 +3039,34 @@ silent:
   an eleventh cross blocker later. (5) **`HAS_STDINT_H`, the
   hand-answered-capability family a SIXTH time and the first where the
   fault is an answer that is MISSING** — see `ocaml-mirror.sh` above.
+  ***AND THE SIXTH WAS A BRE GROUP, WHICH IS THE SECOND TIME IN THIS
+  OVERLAY.*** `bytecomp/runtimedef.ml`'s sed answered `invalid
+  reference \1 on 's' command's RHS`: a group in POSIX BRE is `\(` `\)`
+  and a bare `(` is a LITERAL, which is what `fail.h` has round each
+  name -- so nothing was captured. **It came verbatim from cat-v's
+  `plan9/mkfile:199`, checked rather than assumed**, so it is INHERITED;
+  *the likely reason is that Plan 9's own sed groups with bare parens*
+  (egrep-style, `regexp(6)`), which would make it right for the sed
+  cat-v ran and wrong for the one `apexp-sh` resolves -- **that half is
+  a READING**, Plan 9's sed not being in this tree, and the measured
+  part is only that GNU sed refuses one form and accepts the other.
+  *`basename -d` again: a command inside apexp-sh is whatever the union
+  resolves it to.* **Beside it `tr -d '\r'` had become `tr -d ''`**, and
+  the mechanism is the keeper: the source it was copied from holds a
+  **literal CR byte** there, which works, is invisible, and makes `grep`
+  render the quotes as empty because the CR returns the cursor.
+  **The audit around it found NOTHING ELSE and that is why there is no
+  sweep**: 342 build files, 145 `sed` invocations, 16 lines with a
+  `\N`, 8 with too few groups -- six dead copies, one dormant
+  (f2c's `tokdefs.h` is tracked and nothing reads that makefile), and
+  **`libc/9syscall/mkfile:5`, which is in the build's path and is never
+  EXECUTED**: `ap/syscall/mkfile` reads that mkfile as TEXT and lifts
+  only the `/switch/,/$AS /` range, which carries no backreference.
+  *Those last two corroborate the Plan 9-sed reading from outside the
+  ocaml tree.* **Two of the six dead copies are a trap worth knowing**:
+  `ocaml-4.06.1/tools/make-version-header.rc` and `make-prims.rc` are
+  the PRE-FIX copies of files already fixed in `plan9/tools/`, so each
+  bug exists twice with one copy repaired; `$OCPLAN9` is the authority.
   **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
   at all, since it needs the runtime. *Not in the default build and no
   VM stage has completed*, so everything here is a compile-time result.
