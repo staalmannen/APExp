@@ -21,8 +21,6 @@ focus-5.1
 focus-6.2
 frame-12.3
 pkgconfig-1.1
-scale-8.8
-scale-8.9
 select-10.1
 select-10.2
 select-10.4
