@@ -1570,3 +1570,53 @@ which the host's fake fonts do not have; all pass headless. Some may be
 the same family split (Tk's default font is helvetica, and lucidasans
 had exact bitmaps), some the tests' tolerances being tuned to X's fonts.
 **Run 12 decides**, and the baseline stays at run 10's 100 until then.
+
+### On 9front: run 12, and the fix for run 11 withdrawn
+
+`Total 10027 Passed 9038 Skipped 853 Failed 136`. The three font-family
+tests passed (and `textTag-16.2`/`16.6`/`16.7`), and **32 new failures
+came with them**: 16 `textWind`, 12 `textDisp`, `font-10.9`,
+`unixfont-8.5`, `frame-14.1`, `fontchooser-4.2`. ***That was the fix's
+own reach***: an alias family's exact bitmap no longer beating a
+scalable face moved **TkDefaultFont (helvetica -12) and TkFixedFont
+(courier -12) off the lucidasans/pelm bitmaps onto Noto**, and the text
+tests' expected pixel positions are tuned to the bitmaps --
+`textWind-1.4` answers `+29` for `+28`, `textDisp-3.1` a line height of
+26 for 24. *The fix moved every program's default font to answer three
+tests about a reported NAME.*
+
+**So it is withdrawn, and the name is fixed where the name is**: the
+exact alias bitmap wins again, and `xs_fontxlfd` now names any font
+reached through the alias table for the family ASKED FOR, bitmap as
+well as scalable -- which is what an X server's font alias does, and
+all Tk reads the family back from. `times` at 12 is lucida's bitmap
+called `-plan9-times-...`. `fontsrv-xcheck` N10-N14 check both halves,
+and **each of the two earlier versions fails exactly two of them** --
+the original the NAMING (N11, N13), run 12's the CHOICE (N10, N12).
+
+***AND NAMING THE FONT FOR ITS ALIAS BROKE THE FONT CHOOSER, ON THE
+HOST, BEFORE THE VM SAW IT.*** `fontchooser-4.2`/`4.3`/`4.4` failed
+headless with the fake fontsrv: `tk::fontchooser::Configure -font
+TkDefaultFont` reads the family back (`helvetica` now) and selects it in
+a listbox filled from `font families`, which is `XListFonts("*")` --
+and that listed only NATIVE names, so `helvetica` was in no list and OK
+applied nothing. *Run 12's version had already shown it on 9front*
+(`fontchooser-4.2` is in its list) for the scalable face it renamed.
+**An X server lists its alias families**, so a wildcard-family pattern
+now lists each X alias family under its own name too (`aliasnames`),
+offering exactly what `aliased()` shows for a literal one; a family the
+catalogue holds natively is skipped. `fontsrv-xcheck` N15/N16, which
+fail with that one call removed.
+
+**`unixfont-8.5`/`font-10.9` are worth keeping in mind**: under run 12
+`font metrics TkFixedFont -fixed` answered 0 for Noto Sans Mono, i.e.
+Tk's `per_char` scan found two different non-zero widths in a monospaced
+face served by fontsrv. With the bitmaps back TkFixedFont no longer
+reaches it; a program asking for courier at a size with no bitmap still
+does. Unmeasured: which characters differ.
+
+**Expected for run 13**: run 11's list less `font-38.5`/`38.6`/`40.2`,
+about 107. The `scale-8.x`/`textDisp-9.x`/`textTag-16.x` set comes back
+because they ask for sizes no bitmap has (bigger, bold) and get Noto,
+which is the feature `font-44.x` needs; they measure metrics, not a bug.
+

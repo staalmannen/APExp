@@ -74,7 +74,7 @@ listed(const char *pat, const char *want)
 static int
 noto(void)
 {
-	char *p;
+	char *p, *x;
 
 	p = xs_fontpath("-*-helvetica-medium-r-*-*-13-*-*-*-*-*-*-*");
 	check("N1 helvetica 13 is NotoSans", ends(p, "/NotoSans/13a/font"), p);
@@ -102,18 +102,36 @@ noto(void)
 	check("N9 exact bitmap times 14 still wins", ends(p, "/times/latin1.14.font"), p);
 	free(p);
 	/*
-	 * A LATER alias family's exact bitmap must not beat the scalable
-	 * face offered under the asked-for name: Tk lists "times", picks
-	 * the scalable at 12 and loads it, and got lucida (font-38.5,
-	 * 40.2); courier 10 came back as pelm/fixed while courier 20 was
-	 * the mono face (frame-12.3).  N6 used 15 for that reason.
+	 * A LATER alias family's exact bitmap still wins at its size, but
+	 * the font must then be NAMED for the family asked for: Tk lists
+	 * "times", picks the scalable at 12, loads that name, reads the
+	 * family back from the FONT name -- and was told lucida
+	 * (font-38.5, 40.2 on 9front run 11).  Run 12 tried giving such a
+	 * request the scalable face instead and moved TkFixedFont and
+	 * TkDefaultFont off the bitmaps: 30 more text-layout failures.
 	 */
 	p = xs_fontpath("-*-times-medium-r-*-*-12-*-*-*-*-*-*-*");
-	check("N10 times 12 is NotoSerif, not lucida's exact 12", ends(p, "/NotoSerif/12a/font"), p);
+	check("N10 times 12 is lucida's exact 12 bitmap", ends(p, "/lucida/unicode.12.font"), p);
 	free(p);
+	x = xs_fontxlfd("-*-times-medium-r-*-*-12-*-*-*-*-*-*-*");
+	check("N11 ... and is NAMED times", x != NULL && strstr(x, "-times-") != NULL, x ? x : "(null)");
 	p = xs_fontpath("-*-courier-medium-r-*-*-13-*-*-*-*-*-*-*");
-	check("N11 courier 13 is NotoSansMono, not pelm's exact 13", ends(p, "/NotoSansMono/13a/font"), p);
+	check("N12 courier 13 is pelm's exact 13", ends(p, "/pelm/unicode.13.font"), p);
 	free(p);
+	x = xs_fontxlfd("-*-courier-medium-r-*-*-13-*-*-*-*-*-*-*");
+	check("N13 ... and is NAMED courier", x != NULL && strstr(x, "-courier-") != NULL, x ? x : "(null)");
+	x = xs_fontxlfd("-*-lucida-medium-r-*-*-12-*-*-*-*-*-*-*");
+	check("N14 lucida asked by name keeps its own name", x != NULL && strstr(x, "-lucida-") != NULL, x ? x : "(null)");
+	/*
+	 * ...and since a font is NAMED for its alias, the alias must be a
+	 * family that "font families" (XListFonts "*") can find: Tk's font
+	 * chooser read "helvetica" back from TkDefaultFont and found it in
+	 * no list, so OK applied nothing (fontchooser-4.2..4.4).
+	 */
+	check("N15 listing \"*\" offers the alias family helvetica",
+		listed("*", "-helvetica-medium-r-"), "");
+	check("N16 a wildcard-family XLFD offers courier",
+		listed("-*-*-medium-r-*-*-*-*-*-*-*-*-*-*", "-courier-medium-r-"), "");
 	printf("fontsrv-xcheck: %d failure(s)\n", fails);
 	return fails;
 }
