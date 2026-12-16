@@ -157,8 +157,27 @@ byterun/primitives: $OCSRC/byterun/alloc.c $OCSRC/byterun/array.c $OCSRC/byterun
 byterun/caml/version.h: $OCSRC/VERSION
 	$OCPLAN9/tools/make-version-header.rc $prereq > $target
 
+# ***UPSTREAM'S OWN sed, AND THE ONE HERE BEFORE IT WAS WRONG.***
+# `byterun/Makefile:167' is
+#
+#	sed -n -e '/^  /s/ \([A-Z]\)/ \&\&lbl_\1/gp' -e '/^}/q' caml/instruct.h
+#
+# which takes only lines INDENTED BY TWO SPACES -- the enumerators --
+# and the version here took every uppercase token between
+# `enum instructions {' and `};'.  That picks up three more: the
+# sentinel `FIRST_UNIMPLEMENTED_OP' (column 0, on the closing line) and
+# the `CAML_INTERNALS' and `CAML_INSTRUCT_H' of the `#endif' comments,
+# so `interp.c' answered
+#
+#	label 'lbl_FIRST_UNIMPLEMENTED_OP' used but not defined
+#
+# for each.  *Measured on the build host* by compiling byterun with gcc
+# -- `sys/lib/tests/hostkencc' territory, and a question a host compile
+# can answer soundly because it is about which labels the file names.
+# **Derive from the authority**: this is upstream's line, not a
+# reimplementation of it.
 byterun/caml/jumptbl.h: $OCSRC/byterun/caml/instruct.h
-	sed -n '/^enum instructions {/,/^};/p' $prereq | grep -o '[A-Z][A-Z0-9_]*' | sed 's/.*/\&\&lbl_&,/' > $target
+	sed -n -e '/^  /s/ \([A-Z]\)/ \&\&lbl_\1/gp' -e '/^}/q' $prereq > $target
 
 # the generated headers and primitives must exist before any byterun object:
 # sys.c, interp.c and the rest include caml/version.h and caml/jumptbl.h, not
@@ -201,7 +220,11 @@ tools/make_opcodes: tools/make_opcodes.ml $OCAMLRUN
 
 tools/ocamlmklibconfig.ml:
 	>$target{
-		echo 'let bindir = "/amd64/bin"'
+		# `/bin' and not `/amd64/bin': `apexp-sh' binds
+		# `$cputype/bin/ape' over `/bin', so a bare `/bin' is this
+		# tree's own and carries no architecture to get wrong --
+		# the same reason `LD=pcc' is a bare name and not a path.
+		echo 'let bindir = "/bin"'
 		echo 'let supports_shared_libraries = false'
 		echo 'let default_rpath = ""'
 		echo 'let mksharedlibrpath = ""'
@@ -230,9 +253,40 @@ tools/ocamldep: compilerlibs/ocamlbytecomp.cma
 %.cmo: $OCSRC/%.ml $OCAMLRUN
 	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.ml
 
+# ***AND THE TWO RULES ABOVE WERE ONLY HALF OF IT.***  The comment four
+# lines up has been there since the round that added `$OCAMLRUN' to the
+# two PATTERN rules -- and every SPECIFIC rule below OVERRIDES one of
+# those patterns and so does not inherit its prerequisites.  Fourteen
+# rules run `$OCAMLC', `$OCAMLBOOT' or `$OCAMLLEX', each of which BEGINS
+# with `$OCAMLRUN', and did not say so.
+#
+# The VM reported it as
+#
+#     .../boot/ocamlrun .../boot/ocamlc ... -o bytecomp/runtimedef.cmi
+#     /rc/lib/rcmain:24 *eval*:1: .../boot/ocamlrun: file does not exist
+#
+# and `bytecomp/runtimedef.cmi' is exactly such a rule: it names only
+# `$OCSRC/bytecomp/runtimedef.mli'.  **mk runs `$NPROC' jobs**, so an
+# independent branch of the graph reaches a stage-0 compile while the
+# link that makes `ocamlrun' is still running in another -- *the fault
+# is a race, which is why the build got as far as `libstr.a' and then
+# failed on a file its own `all' list had asked for first.*
+#
+# A PREREQUISITE-ONLY rule rather than fourteen edits: mk merges the
+# prerequisites of a bodyless rule into whatever rule carries the
+# recipe, so this states the fact once and cannot drift out of step
+# with the recipes the way fourteen copies would.
+# ONE PHYSICAL LINE on purpose: in mk a line beginning with a blank --
+# space OR tab -- is a RECIPE, so a continued RULE line rests on mk
+# joining the continuations before it decides, which is a thing this
+# tree cannot test without the VM.  `mkcont-sweep.py' models it and
+# reports 0, and a long line costs nothing against needing that to be
+# right.
+utils/config.cmo parsing/parser.cmi parsing/parser.cmo parsing/lexer.cmi parsing/lexer.cmo bytecomp/opcodes.cmi bytecomp/opcodes.cmo bytecomp/runtimedef.cmi bytecomp/runtimedef.cmo driver/compdynlink.cmi driver/compdynlink.cmo compilerlibs/ocamlbytecomp.cma tools/ocamldep otherlibs/unix/unix.cma otherlibs/str/str.cma: $OCAMLRUN $STDLIB
+
 # generated sources, built here
 utils/config.ml: $OCSRC/utils/config.mlp
-	sed -e 's|%%CC%%|pcc|g' -e 's|%%LD%%|pcc|g' -e 's|%%CFLAGS%%|-Iamd64 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%AFL_INSTRUMENT%%|false|g' -e 's|%%ARCH%%|amd64|g' -e 's|%%ARCMD%%|ar|g' -e 's|%%ASM_CFI_SUPPORTED%%|false|g' -e 's|%%BINDIR%%|/amd64/bin|g' -e 's|%%BYTERUN%%|/bin/ocamlrun|g' -e 's|%%CCOMPTYPE%%|pcc|g' -e 's|%%CC_PROFILE%%|-p|g' -e 's|%%OUTPUTOBJ%%|-o|g' -e 's|%%EXT_LIB%%|.a|g' -e 's|%%EXT_OBJ%%|.6|g' -e 's|%%FLAMBDA%%|false|g' -e 's|%%HOST%%|plan9-amd64|g' -e 's|%%LIBDIR%%|/sys/lib/ocaml|g' -e 's|%%LIBUNWIND_AVAILABLE%%|false|g' -e 's|%%MKEXE%%|pcc -Iamd64 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%MODEL%%|default|g' -e 's|%%OCAMLC_CFLAGS%%|-Iamd64 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%PROFILING%%|false|g' -e 's|%%PROFINFO_WIDTH%%|0|g' -e 's|%%FORCE_SAFE_STRING%%|false|g' -e 's|%%DEFAULT_SAFE_STRING%%|true|g' -e 's|%%WINDOWS_UNICODE%%|0|g' -e 's|%%RPATH%%||g' -e 's|%%MKSHAREDLIBRPATH%%||g' -e 's|%%TOOLPREF%%||g' -e 's|%%SUPPORTS_SHARED_LIBRARIES%%|false|g' -e 's|%%SYSTEM%%|unknown|g' -e 's|%%SYSTHREAD_SUPPORT%%|false|g' -e 's|%%TARGET%%|plan9-amd64|g' -e 's|%%WITH_FRAME_POINTERS%%|false|g' -e 's|%%WITH_PROFINFO%%|false|g' -e 's|%%WITH_SPACETIME%%|false|g' -e 's|%%ENABLE_CALL_COUNTS%%|false|g' -e 's|%%FLAT_FLOAT_ARRAY%%|true|g' -e 's|%%ASM%%||g' -e 's|%%BYTECCLIBS%%||g' -e 's|%%EXE%%||g' -e 's|%%EXT_ASM%%||g' -e 's|%%EXT_DLL%%||g' -e 's|%%FLEXDLL_DIR%%||g' -e 's|%%FLEXLINK_FLAGS%%||g' -e 's|%%FLEXLINK_LDFLAGS%%||g' -e 's|%%LIBUNWIND_LINK_FLAGS%%||g' -e 's|%%NATIVECCLIBS%%||g' -e 's|%%OCAMLC_CPPFLAGS%%||g' -e 's|%%OCAMLOPT_CFLAGS%%||g' -e 's|%%OCAMLOPT_CPPFLAGS%%||g' -e 's|%%PACKLD%%||g' -e 's|%%RANLIBCMD%%||g' -e 's|%%MKDLL%%||g' -e 's|%%MKMAINDLL%%||g' $prereq > $target
+	sed -e 's|%%CC%%|pcc|g' -e 's|%%LD%%|pcc|g' -e 's|%%CFLAGS%%|-I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%AFL_INSTRUMENT%%|false|g' -e 's|%%ARCH%%|'^$objtype^'|g' -e 's|%%ARCMD%%|ar|g' -e 's|%%ASM_CFI_SUPPORTED%%|false|g' -e 's|%%BINDIR%%|/bin|g' -e 's|%%BYTERUN%%|/bin/ocamlrun|g' -e 's|%%CCOMPTYPE%%|pcc|g' -e 's|%%CC_PROFILE%%|-p|g' -e 's|%%OUTPUTOBJ%%|-o|g' -e 's|%%EXT_LIB%%|.a|g' -e 's|%%EXT_OBJ%%|.'^$O^'|g' -e 's|%%FLAMBDA%%|false|g' -e 's|%%HOST%%|plan9-'^$objtype^'|g' -e 's|%%LIBDIR%%|/sys/lib/ocaml|g' -e 's|%%LIBUNWIND_AVAILABLE%%|false|g' -e 's|%%MKEXE%%|pcc -I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%MODEL%%|default|g' -e 's|%%OCAMLC_CFLAGS%%|-I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%PROFILING%%|false|g' -e 's|%%PROFINFO_WIDTH%%|0|g' -e 's|%%FORCE_SAFE_STRING%%|false|g' -e 's|%%DEFAULT_SAFE_STRING%%|true|g' -e 's|%%WINDOWS_UNICODE%%|0|g' -e 's|%%RPATH%%||g' -e 's|%%MKSHAREDLIBRPATH%%||g' -e 's|%%TOOLPREF%%||g' -e 's|%%SUPPORTS_SHARED_LIBRARIES%%|false|g' -e 's|%%SYSTEM%%|unknown|g' -e 's|%%SYSTHREAD_SUPPORT%%|false|g' -e 's|%%TARGET%%|plan9-'^$objtype^'|g' -e 's|%%WITH_FRAME_POINTERS%%|false|g' -e 's|%%WITH_PROFINFO%%|false|g' -e 's|%%WITH_SPACETIME%%|false|g' -e 's|%%ENABLE_CALL_COUNTS%%|false|g' -e 's|%%FLAT_FLOAT_ARRAY%%|true|g' -e 's|%%ASM%%||g' -e 's|%%BYTECCLIBS%%||g' -e 's|%%EXE%%||g' -e 's|%%EXT_ASM%%||g' -e 's|%%EXT_DLL%%||g' -e 's|%%FLEXDLL_DIR%%||g' -e 's|%%FLEXLINK_FLAGS%%||g' -e 's|%%FLEXLINK_LDFLAGS%%||g' -e 's|%%LIBUNWIND_LINK_FLAGS%%||g' -e 's|%%NATIVECCLIBS%%||g' -e 's|%%OCAMLC_CPPFLAGS%%||g' -e 's|%%OCAMLOPT_CFLAGS%%||g' -e 's|%%OCAMLOPT_CPPFLAGS%%||g' -e 's|%%PACKLD%%||g' -e 's|%%RANLIBCMD%%||g' -e 's|%%MKDLL%%||g' -e 's|%%MKMAINDLL%%||g' $prereq > $target
 
 utils/config.cmo: utils/config.ml utils/config.cmi
 	$OCAMLC $OCAMLFLAGS -o $target utils/config.ml
@@ -301,21 +355,42 @@ ocamlc: compilerlibs/ocamlbytecomp.cma $BYTESTART $OCAMLRUN $STDLIB
 ocaml: $TOPLEVEL compilerlibs/ocamlbytecomp.cma $OCAMLRUN
 	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $TOPLEVEL
 
+# ***EVERY DESTINATION HERE WAS AN ABSOLUTE PATH, AND APExp DOES NOT
+# INSTALL TO THE FILESYSTEM ROOT.***  `cp ... /$objtype/bin/ocamlrun'
+# writes to the HOST's `/amd64/bin', outside the repository: nothing
+# binds `/$objtype/bin' or `/rc/bin', so those two were going to stock
+# 9front and not to this tree.  Every other APE command mkfile assigns
+# `BIN=$APEXPROOT/$objtype/bin/ape' and this one assigned nothing.
+#
+# `/sys/lib/ocaml' is the ONE that was already right, and for a reason
+# worth keeping rather than by luck: **`mount-include' binds
+# `sys/lib' over `/sys/lib'**, so inside `apexp-sh' that path IS the
+# repository's `sys/lib/ocaml' -- which is also why `s.h''s
+# `OCAML_STDLIB_DIR "/sys/lib/ocaml"' needs no change and why perl
+# installs its module library the same way.  *Checked in
+# `mount-include' rather than assumed from the shape of the path*,
+# since the two that were wrong look exactly like the one that was
+# right.
+BIN=$APEXPROOT/$objtype/bin/ape
+RCBIN=$APEXPROOT/rc/bin/ape
+OCLIB=$APEXPROOT/sys/lib/ocaml
+
 install:V: all
-	cp $OCAMLRUN /$objtype/bin/ocamlrun
-	cp ocamlc /rc/bin/ocamlc
-	cp ocaml /rc/bin/ocaml
-	cp $OCBLD/boot/ocamlyacc /$objtype/bin/ocamlyacc
-	cp lex/ocamllex /rc/bin/ocamllex
-	cp tools/ocamldep /rc/bin/ocamldep
-	cp tools/ocamlmklib /$objtype/bin/ocamlmklib
-	cp $STDLIB /sys/lib/ocaml/stdlib.cma
-	cp boot/std_exit.cmo /sys/lib/ocaml/std_exit.cmo
-	cp boot/camlheader /sys/lib/ocaml/camlheader
-	cp boot/camlheader_ur /sys/lib/ocaml/camlheader_ur
-	cp boot/*.cmi /sys/lib/ocaml
-	cp otherlibs/unix/unix.cma otherlibs/unix/unix.cmi /sys/lib/ocaml
-	cp otherlibs/str/str.cma otherlibs/str/str.cmi /sys/lib/ocaml
+	mkdir -p $BIN $RCBIN $OCLIB
+	cp $OCAMLRUN $BIN/ocamlrun
+	cp ocamlc $RCBIN/ocamlc
+	cp ocaml $RCBIN/ocaml
+	cp $OCBLD/boot/ocamlyacc $BIN/ocamlyacc
+	cp lex/ocamllex $RCBIN/ocamllex
+	cp tools/ocamldep $RCBIN/ocamldep
+	cp tools/ocamlmklib $BIN/ocamlmklib
+	cp $STDLIB $OCLIB/stdlib.cma
+	cp boot/std_exit.cmo $OCLIB/std_exit.cmo
+	cp boot/camlheader $OCLIB/camlheader
+	cp boot/camlheader_ur $OCLIB/camlheader_ur
+	cp boot/*.cmi $OCLIB
+	cp otherlibs/unix/unix.cma otherlibs/unix/unix.cmi $OCLIB
+	cp otherlibs/str/str.cma otherlibs/str/str.cmi $OCLIB
 
 otherlibs/unix/libunix.a:
 	cd otherlibs/unix

@@ -480,6 +480,24 @@ the compile line, `--compile` builds all 31 TUs and GATES. *Its
 `long_bitsize` is patched 64 -> 32 afterwards, and leaving that out
 makes `oint` 32 bits and wastes a round concluding the object
 representation is broken.
+***AND `hostkencc/ocaml-mirror.sh` IS THE THIRD, AND ITS FINDING LOOKED
+EXACTLY LIKE ITS OWN STATED LIMIT***: byterun's 48 C TUs by gcc, the two
+generated headers made here (the `jumptbl.h` sed DERIVED from
+`cmd/ocaml/mkfile`, `version.h` computed as the rc script does,
+**including the awk**, which exists so a minor of `08` is not an invalid
+octal constant). Its first run was `compiled 1, errors 48`, every one
+`conflicting types for 'int64_t'` -- *character for character what this
+family warns about as the LP64-host/LLP64-target artifact*, and it was
+`HAS_STDINT_H`: `caml/config.h:75` typedefs the C99 types `#ifndef`
+it, the overlay's `s.h` answers nine `HAS_*` questions and never that
+one, and APE has a conforming `<stdint.h>`. **The errors that look most
+like the instrument's limit are the ones to read before dismissing.** 48
+of 48 now. ***Its control reported `DID NOT FIRE` first***, because
+`config.h:23` is `#include "s.h"` -- a PLAIN include -- and the staged
+copy sat at `ctl/caml/s.h` where nothing looks: *a control placed where
+the compiler does not search reports the finding as absent.* **Deliberately
+excludes `otherlibs/unix` and `otherlibs/str`**, socket and termios glue
+written against APE's headers, so a gcc compile of them measures glibc.
 **`hostkencc/php-mirror.sh` is its php counterpart and `--compile`
 answers `compiled 514, errors 0`** -- the whole php build, by a
 host-built `6c`, in about a minute. ***UNLIKE clisp's THERE IS NOTHING
@@ -2650,9 +2668,31 @@ silent:
   from upstream's own `bootstrap/` so **no bison, no re2c and no
   bootstrap re2c**, and `OFILES` is DERIVED by `amsrc.py` from
   `Makefile.am` rather than transcribed -- with `cxxapp-host.sh`
-  gating on the two agreeing. *Not yet built on the VM*; it is in
+  gating on the two agreeing. It is in
   `sys/src/ape/c++`'s `DIRS`, which is last in the top-level list, so
   an abort there costs nothing already built.
+  ***AND THE VM's LINK NAMED THE OTHER HALF OF `--instantiate local`,
+  WHICH unrar COULD NOT HAVE SHOWN.*** 67 objects compiled and `6l`
+  answered `_ZN4re2c22tagged_epsilon_closureI...` and
+  `_ZN4re2c10find_stateI...` not defined, from
+  `_INTERNAL_18_determinization_cc_`. **The names are the finding**:
+  `src/dfa/closure.cc:57` and `find_state.cc:86` carry **explicit
+  instantiation DEFINITIONS** -- upstream keeping two large function
+  templates out of every caller -- while `determinization.cc` sees only
+  the `extern template`. *That is precisely what the mode cannot
+  express*: internal linkage makes the one deliberate definition
+  `static` in its own TU. **Not a bug and not new** -- it is the cost
+  this tree wrote down when the mode was adopted, arriving at the first
+  package that uses the idiom, unrar having none. Fixed by compiling
+  the six files that carry it as ONE TU (`c++/re2c/dfa_unity.cc`), which
+  is the only arrangement satisfying both internal linkage and upstream's
+  intent; deleting the explicit instantiations is the same object code
+  with more compiles. **`cxxapp-host.sh`'s drift check had to learn
+  about it** -- six objects vanishing from one side is what a unity TU
+  looks like -- so `expand_unity()` substitutes a unity file's
+  `#include "...cc"` lines and the gate asks *"is every upstream source
+  compiled exactly once"*; verified both ways, and removing one include
+  gives `*** makefile only: src/dfa/tcmd`.
   ***re2c WAS GATED ON IOSTREAMS, AND "ten missing headers"
   UNDERSTATED IT.*** Measured against the 50 public entrypoints in
   `sys/include/ape/c++`: **five of the ten are the whole iostreams
@@ -2964,6 +3004,35 @@ silent:
   the pid are what worked.
 - **itcl** — done. 10 failures, all upstream or Tcl 9's, two settled at
   source, none ours.
+- **ocaml 4.06.1** — ***has NEVER completed a build***, and this round
+  fixed five things, four of them certain and one measured. (1) The
+  `boot/ocamlrun: file does not exist` the VM reported is **mk's
+  parallelism**: fifteen targets have EXPLICIT rules and so do not
+  inherit the `%.cmi`/`%.cmo` pattern rules' `$OCAMLRUN` prerequisite,
+  and `$NPROC` jobs meant another branch reached a stage-0 compile
+  before the link finished -- *a missing prerequisite is invisible until
+  something runs in parallel*. (2) `jumptbl.h` carried three labels that
+  are not opcodes (`lbl_FIRST_UNIMPLEMENTED_OP` and the
+  `CAML_INTERNALS`/`CAML_INSTRUCT_H` of two `#endif` comments), because
+  the rule here took every uppercase token in the enum's range;
+  **upstream's own sed anchors on two leading spaces** and is in
+  `byterun/Makefile:167` — *the version here was written from the enum's
+  shape and upstream's from the file's*. (3) `make-prims.rc` read a
+  LITERAL `primitives` rather than `$1`, so every `extern value X();`
+  was absent from `prims.c`. (4) `install:V:` wrote to `/$objtype/bin`,
+  `/rc/bin` and `/sys/lib/ocaml` — **outside the repository**, which
+  APExp never does — and the same edit took the hardcoded `amd64` out of
+  the `utils/config.ml`/`ocamlmklibconfig.ml` generation so this is not
+  an eleventh cross blocker later. (5) **`HAS_STDINT_H`, the
+  hand-answered-capability family a SIXTH time and the first where the
+  fault is an answer that is MISSING** — see `ocaml-mirror.sh` above.
+  **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
+  at all, since it needs the runtime. *Not in the default build and no
+  VM stage has completed*, so everything here is a compile-time result.
+  **On upgrading**: the Plan 9 overlay (`plan9/byterun/caml/s.h`, the
+  three `m.h`, the mkfiles) exists for 4.06.1 and nothing else, and 5.x
+  is a different (multicore) runtime — *finish the baseline before
+  moving it*, or two unknowns get debugged at once.
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE

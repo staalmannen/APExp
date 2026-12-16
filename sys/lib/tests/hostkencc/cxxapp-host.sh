@@ -461,8 +461,33 @@ compile_pkg() {			# $1 = package name; echoes "ok fail"
 		# part of the name an mkfile would write, so it comes off
 		# both sides.
 		stems() { sed -E 's/^bootstrap\///; s/\.[^.\/]*$//' | sort -u; }
+		# ***AN OBJECT MAY BE A UNITY TU, AND THE GATE HAS TO SEE
+		# THROUGH IT.***  re2c's `dfa_unity.cc' is six of upstream's
+		# sources compiled as one, because `--instantiate local'
+		# cannot link an explicit instantiation definition across
+		# translation units.  Compared naively the mkfile then looks
+		# five objects short of upstream and the drift fires on a
+		# deliberate arrangement -- *which is how a gate gets switched
+		# off.*
+		#
+		# Expanded, the comparison asks the STRONGER question it was
+		# always for: **is every upstream source compiled exactly
+		# once**, whether on its own or inside a unity file.  A source
+		# left out of both, or named twice, still fires.
+		expand_unity() {
+			while read -r o; do
+				u=$ROOT/sys/src/ape/c++/$1/$(basename "$o").cc
+				if [ -f "$u" ]; then
+					sed -n 's/^#include "\(.*\.cc\)".*/\1/p' "$u"
+				else
+					echo "$o"
+				fi
+			done
+		}
 		awk '/^OFILES=/{o=1;next} o{print; if($0 !~ /\\$/) exit}' "$mkf" \
 			| tr -d '\\\t ' | grep -E '\.(o|\$O)$' \
+			| sed -E 's/\.(o|\$O)$//' \
+			| expand_unity "$1" \
 			| stems > "$OUT/mkobjs"
 		printf '%s\n' "$objs" | stems > "$OUT/upobjs"
 		if ! cmp -s "$OUT/mkobjs" "$OUT/upobjs"; then
