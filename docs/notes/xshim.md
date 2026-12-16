@@ -1661,3 +1661,30 @@ uncertain, since true Noto at 24px is still 33 against X helvetica's
 mean the leading was not the cause or the session fontsrv was not the
 one answering -- `ps | grep fontsrv` shows its arguments.
 
+### On 9front: run 14, with `fontsrv -l 1`
+
+`Total 10027 Passed 9069 Skipped 853 Failed 105`, every file ran.
+Against run 13 **`scale-8.8`/`8.9` pass and nothing is new**; the
+baseline file is run 14's 105.
+
+**`frame-12.3` still fails, so its stated refutation condition FIRED --
+and the number moved from 37 to 24, which is what says why.** 24 is
+exactly courier 20 without the leading (37) less the 13px bitmap: the
+leading WAS the cause of the 37, and `y2-y1` is still 0. The test's
+arithmetic gives the second cause: `y1` was 15 with a 13px label, so
+`y = linespace + 2`; at 37 the inner frame would start at 39 inside a
+`place`d 40px box with a 2px border, leaving it **-1 pixels tall**, and
+`tkPack.c:751` UNMAPS a content window whose height is `<= 0`, so its
+`winfo y` never moves. X's courier at 20pt is about 1.1 em tall and
+fits; Noto Sans Mono is 1.362 em by design and does not. *A metrics
+test, then, but read to the pixel rather than assumed* -- and the
+refutation condition was right to fire, since "the leading" was only
+half of it.
+
+**So the seven left beyond run 10 are all Noto's own proportions**:
+`frame-12.3` (taller), three `textDisp-9.x` (wider: the wrap lands at
+`2.15` where `2.1[678]` is allowed) and three `textTag-16.x` (a
+24-pixel helvetica line, taller). None is xshim's or fontsrv's to
+fix: they would pass with Adobe's metrics and fail with any other
+face, which is why upstream already globs some of them.
+
