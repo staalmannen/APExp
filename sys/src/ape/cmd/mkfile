@@ -25,7 +25,6 @@ _CORE_APPS=\
 	bison\
 	awk\
 	sed\
-	re2c\
 	make\
 # often invoked during make \
 	m4\
