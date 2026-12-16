@@ -8,6 +8,19 @@ TARG=wish
 TKSRC=$APEXPROOT/sys/src/external/tk
 TCLSRC=$APEXPROOT/sys/src/external/tcl
 
+# What ../../lib/tk/mkfile compiles Tk with, for the same reasons: Tk is
+# its stock UNIX backend over xshim, PLAN9 is not defined, and
+# HAVE_SYS_SELECT_H is how tkUnixPort.h comes to include <sys/select.h>.
+TKDEFS=\
+	-D_POSIX_SOURCE\
+	-D_BSD_EXTENSION\
+	-D_C99_SNPRINTF_EXTENSION\
+	-DHAVE_SYS_SELECT_H=1\
+	-DHAVE_SYS_TIME_H=1\
+	-DTIME_WITH_SYS_TIME=1\
+	-DHAVE_UNISTD_H=1\
+	-DHAVE_LIMITS_H=1\
+
 # -DWCHAR=char is load-bearing, not a workaround: do not remove it.
 # Tcl defines WCHAR only for Windows and Cygwin -- tclUnixPort.h's
 # "typedef unsigned short WCHAR" sits inside #ifdef __CYGWIN__ -- yet
@@ -25,17 +38,16 @@ TCLSRC=$APEXPROOT/sys/src/external/tcl
 CFLAGS=\
 	-c\
 	-I$TKSRC/generic\
-	-I$TKSRC/xlib\
-	-I$TKSRC/plan9\
+	-I$TKSRC/unix\
 	-I$TCLSRC/generic\
-	-I$APEXPROOT/sys/include/ape\
-	-I$APEXPROOT/$objtype/include/ape\
+	-I$TCLSRC/unix\
 	-I$APEXPROOT/sys/src/ape/lib/tcl\
+	-I$APEXPROOT/sys/include/ape/X11\
+	$TKDEFS\
 	-DHAVE_TCL_CONFIG_H\
-	-DPLAN9\
 	-DMODULE_SCOPE=/***/\
 	-DWCHAR=char\
-	-DTK_PLATFORM="plan9"\
+
 
 
 LIB=\
@@ -82,7 +94,7 @@ tkAppInit.$O: $TKSRC/unix/tkAppInit.c
 # write -- worth checking before assuming a test binary needs porting.
 # Everything tkTest.c reaches on this side already existed:
 # TkplatformtestInit is "TCL_OK" for anything but Windows (tkInt.h:1341),
-# TkpTestembedCmd is in plan9/tkPlan9Stubs.c, TkpTesttextCmd is generic
+# TkpTestembedCmd is in unix/tkUnixEmbed.c, TkpTesttextCmd is generic
 # Tk's in tkText.c.
 #
 # THE STUB OBJECTS ARE THE WHOLE OF WHY A FIRST ATTEMPT DID NOT LINK.
@@ -198,18 +210,14 @@ tkSquare.$O: $TKSRC/generic/tkSquare.c
 TESTCFLAGS=\
 	-c\
 	-I$TKSRC/generic\
-	-I$TKSRC/xlib\
-	-I$TKSRC/plan9\
+	-I$TKSRC/unix\
 	-I$TCLSRC/generic\
-	-I$TCLSRC/plan9\
 	-I$TCLSRC/unix\
 	-I$TCLSRC/libtommath\
 	-I$APEXPROOT/sys/src/ape/lib/tcl\
-	-I$APEXPROOT/sys/include/ape\
-	-I$APEXPROOT/$objtype/include/ape\
+	-I$APEXPROOT/sys/include/ape/X11\
+	$TKDEFS\
 	-DHAVE_TCL_CONFIG_H\
-	-DHAVE_TK_CONFIG_H\
-	-DPLAN9\
 	-DMODULE_SCOPE=extern\
 	-DWCHAR=char\
 	-DSTATIC_BUILD\

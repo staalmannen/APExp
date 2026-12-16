@@ -48,6 +48,8 @@ OFILES=\
 	xs_xlib.$O\
 	xs_ext.$O\
 	xs_xpm.$O\
+	xs_image.$O\
+	ImUtil.$O\
 	RdBitF.$O\
 	GetNrmHint.$O\
 	StBytes.$O\

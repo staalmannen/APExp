@@ -60,6 +60,7 @@ _OPTIONAL_APPS=\
 	clisp\
 	tclsh\
 	itclsh\
+	quickts\
 # GUI \
 	wish\
 # transpilers \

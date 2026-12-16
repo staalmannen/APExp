@@ -318,7 +318,7 @@ create(Display *dpy, Drawable d, char **s, int ns, Pixmap *pixp, Pixmap *maskp,
 		XFillRectangle(dpy, mask, mgc, 0, 0, w, h);
 		XSetForeground(dpy, mgc, 1);
 	}
-	/* runs of one colour, a rectangle each: there is no XPutImage */
+	/* runs of one colour, a rectangle each, rather than an XImage pixel by pixel */
 	for(y = 0; y < (int)h && err == XpmSuccess; y++){
 		row = s[1+nc+y];
 		for(x = 0; x < (int)w; x += run){

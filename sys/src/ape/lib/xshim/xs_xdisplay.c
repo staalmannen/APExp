@@ -62,6 +62,8 @@ static char rio_resources[] =
 	 * UTF-8 X installation sets in its app-defaults */
 	"*international:\ttrue\n";
 
+static ScreenFormat formats[2];
+
 void*
 xs_newxdisplay(int width, int height)
 {
@@ -114,6 +116,23 @@ xs_newxdisplay(int width, int height)
 	d->fd = -1;
 	d->max_request_size = 65535;
 	d->xdefaults = rio_resources;
+	/*
+	 * What ImUtil.c builds an XImage from: little-endian, a depth-24 pixel
+	 * in 32 bits (0x00RRGGBB, as libdraw's XRGB32 lays it out), a bitmap
+	 * LSB first in 32-bit units, every scanline padded to 32 bits.
+	 */
+	formats[0].depth = 1;
+	formats[0].bits_per_pixel = 1;
+	formats[0].scanline_pad = 32;
+	formats[1].depth = 24;
+	formats[1].bits_per_pixel = 32;
+	formats[1].scanline_pad = 32;
+	d->pixmap_format = formats;
+	d->nformats = 2;
+	d->byte_order = LSBFirst;
+	d->bitmap_unit = 32;
+	d->bitmap_pad = 32;
+	d->bitmap_bit_order = LSBFirst;
 	return d;
 }
 
@@ -131,6 +150,22 @@ xs_defaultgc(void *dpy)
 	if(d == NULL || d->screens == NULL || d->screens[0].default_gc != NULL)
 		return;
 	d->screens[0].default_gc = XCreateGC((Display*)d, d->screens[0].root, 0, NULL);
+}
+
+/*
+ * The event queue is event.c's, but QLength(dpy) is a macro that reads the
+ * Display's own qlen, and a client may test it instead of calling XPending:
+ * Tk's unix backend does, before every XNextEvent.  event.c reports each
+ * change here so the two agree.
+ */
+void
+xs_setqlen(void *dpy, int n)
+{
+	struct _XDisplay *d;
+
+	d = dpy;
+	if(d != NULL)
+		d->qlen = n;
 }
 
 /* rio resized the window: the screen's size follows it */
@@ -154,10 +189,11 @@ xs_resizexdisplay(void *dpy, int width, int height)
  * Xaw's text widgets find a font's name; nil leaves it without properties.
  */
 void*
-xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd)
+xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd, int *widths)
 {
 	XFontStruct *fs;
 	XFontProp *fp;
+	int i, w;
 
 	fs = calloc(1, sizeof *fs);
 	if(fs == NULL)
@@ -173,6 +209,33 @@ xs_newfont(XID fid, int ascent, int descent, int width, char *xlfd)
 	fs->max_bounds.width = width;
 	fs->max_bounds.rbearing = width;
 	fs->min_bounds = fs->max_bounds;
+	/*
+	 * The name's charset says how many bytes a character takes (xs_xlfd.c)
+	 * and the structure has to agree, since a client reads the one to
+	 * decide and the other to index: an iso10646 font is rows 0-255 of
+	 * columns 0-255, the BMP, measured through XTextWidth16 and so with no
+	 * per-character table (65536 of them, and the font's subfonts loaded to
+	 * fill it).  A one-byte font carries the 256 widths it was given, which
+	 * is what X's per_char is for and what a client measuring a byte at a
+	 * time believes: with it nil, Tk took every Latin-1 character to be
+	 * max_bounds wide, right only for a monospaced font.
+	 */
+	if(xlfd != NULL && strstr(xlfd, "iso10646") != NULL){
+		fs->min_byte1 = 0;
+		fs->max_byte1 = 255;
+	}else if(widths != NULL && (fs->per_char = calloc(256, sizeof(XCharStruct))) != NULL){
+		for(i = 0; i < 256; i++){
+			w = widths[i];
+			fs->per_char[i].width = w;
+			fs->per_char[i].rbearing = w;
+			fs->per_char[i].ascent = ascent;
+			fs->per_char[i].descent = descent;
+			if(w > fs->max_bounds.width)
+				fs->max_bounds.width = fs->max_bounds.rbearing = w;
+			if(w > 0 && (fs->min_bounds.width == 0 || w < fs->min_bounds.width))
+				fs->min_bounds.width = fs->min_bounds.rbearing = w;
+		}
+	}
 	if(xlfd != NULL && xs_xdisplay() != NULL && (fp = calloc(1, sizeof *fp)) != NULL){
 		fp->name = XA_FONT;
 		fp->card32 = XInternAtom(xs_xdisplay(), xlfd, False);
@@ -207,6 +270,7 @@ xs_freefontstruct(void *v)
 	if(fs == NULL)
 		return;
 	free(fs->properties);
+	free(fs->per_char);
 	free(fs);
 }
 
@@ -370,9 +434,18 @@ XNextRequest(Display *dpy)
 
 /*
  * The serial an event carries: the last request the server had processed
- * when it made the event, which here is the last one issued.  Xt drops a
- * SelectionClear whose serial is older than the XNextRequest it took the
- * selection at, so an event stamped 0 is ignored.
+ * when it made the event.  Xt drops a SelectionClear whose serial is older
+ * than the XNextRequest it took the selection at, so an event stamped 0 is
+ * ignored.
+ *
+ * And it has to COUNT, because the requests themselves never do: X's
+ * NextRequest(dpy) is the macro `request + 1`, which a client reads
+ * before a call and then expects every event that call causes to meet.
+ * Tk's WaitForConfigureNotify takes it before XMoveResizeWindow and waits
+ * for a ConfigureNotify with a serial >= it -- and a serial of `request`,
+ * one short, made every resize of a toplevel wait out Tk's two-second
+ * timeout and give up.  So each event takes the next number, which is
+ * what it would have had if the call that caused it had been counted.
  */
 unsigned long
 xs_serial(void)
@@ -382,7 +455,7 @@ xs_serial(void)
 	d = (struct _XDisplay*)xs_xdisplay();
 	if(d == NULL)
 		return 0;
-	d->last_request_read = d->request;
+	d->last_request_read = ++d->request;
 	return d->request;
 }
 

@@ -253,6 +253,72 @@ typedef struct {
 	unsigned int state;
 } XCrossingEvent;
 
+/* the standard X11 definition, verbatim: FocusIn and FocusOut (event.c,
+ * focuscheck) */
+#ifndef FocusIn
+#define FocusIn			9
+#define FocusOut		10
+#endif
+#ifndef FocusChangeMask
+#define FocusChangeMask		(1L<<21)
+#endif
+typedef struct {
+	int type;		/* FocusIn or FocusOut */
+	unsigned long serial;
+	Bool send_event;
+	struct _XDisplay *display;
+	Window window;		/* the window it is reported on */
+	int mode;		/* NotifyNormal, NotifyWhileGrabbed, NotifyGrab,
+				 * NotifyUngrab */
+	int detail;		/* NotifyAncestor ... NotifyDetailNone */
+} XFocusChangeEvent;
+
+/* the standard X11 definitions, verbatim (event.c, xs_event_copyexpose) */
+#ifndef GraphicsExpose
+#define GraphicsExpose		13
+#define NoExpose		14
+#endif
+typedef struct {
+	int type;		/* GraphicsExpose */
+	unsigned long serial;
+	Bool send_event;
+	struct _XDisplay *display;
+	Drawable drawable;
+	int x, y;
+	int width, height;
+	int count;		/* how many more follow */
+	int major_code;		/* X_CopyArea or X_CopyPlane */
+	int minor_code;
+} XGraphicsExposeEvent;
+typedef struct {
+	int type;		/* NoExpose */
+	unsigned long serial;
+	Bool send_event;
+	struct _XDisplay *display;
+	Drawable drawable;
+	int major_code;
+	int minor_code;
+} XNoExposeEvent;
+
+/* the standard X11 definition, verbatim (event.c, xs_event_visibility) */
+#ifndef VisibilityNotify
+#define VisibilityNotify	15
+#endif
+#ifndef VisibilityChangeMask
+#define VisibilityChangeMask	(1L<<16)
+#endif
+#ifndef VisibilityUnobscured
+#define VisibilityUnobscured	0
+#endif
+typedef struct {
+	int type;		/* VisibilityNotify */
+	unsigned long serial;
+	Bool send_event;
+	struct _XDisplay *display;
+	Window window;
+	int state;		/* VisibilityUnobscured ... VisibilityFullyObscured */
+} XVisibilityEvent;
+
 typedef struct {
 	int type;
 	unsigned long serial;
@@ -568,6 +634,10 @@ typedef union {
 	XButtonEvent xbutton;
 	XMotionEvent xmotion;
 	XCrossingEvent xcrossing;
+	XFocusChangeEvent xfocus;
+	XVisibilityEvent xvisibility;
+	XGraphicsExposeEvent xgraphicsexpose;
+	XNoExposeEvent xnoexpose;
 	XExposeEvent xexpose;
 	XPropertyEvent xproperty;
 	XSelectionClearEvent xselectionclear;

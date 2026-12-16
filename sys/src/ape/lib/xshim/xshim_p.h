@@ -9,6 +9,15 @@
 /* the one display, set by XOpenDisplay */
 extern Display	*xs_dpy;
 
+/*
+ * XOpenDisplay (display.c), for the files here that open it themselves
+ * (XkbOpenDisplay in xs_key.c).  In these libdraw files `Display' is
+ * libdraw's name, so the X display comes back typed as one, as display.c
+ * itself declares it; it is only ever handed back to the client.  Without
+ * this the call is implicit int, and a 64-bit pointer returns truncated.
+ */
+extern Display	*XOpenDisplay(char *name);
+
 /* set by eresized when rio resizes the window; the expose events are made on
  * the next read (event.c) */
 extern int	xs_expose;
@@ -38,6 +47,28 @@ extern Image	*xs_pixmap_image(Drawable d);
 extern void	xs_clipbegin(Image *dst, Rectangle c);
 extern void	xs_clipend(Image *dst);
 
+/*
+ * What a drawing on a window may touch, as rectangles (draw.c): the window's
+ * visible rectangle less its mapped children (unless the GC says
+ * IncludeInferiors), less every mapped sibling stacked above it or above an
+ * ancestor, and inside the GC's clip region.  xs_clipnext sets the image's
+ * clip to each in turn and restores it after the last:
+ *	xs_clipset(&cl, dst, d, gc, org, clip);
+ *	while(xs_clipnext(&cl))
+ *		draw(...);
+ */
+enum { XS_NCLIP = 64 };
+typedef struct xs_cliplist xs_cliplist;
+struct xs_cliplist {
+	Image		*dst;
+	int		n, i;
+	Rectangle	r[XS_NCLIP];
+};
+extern void	xs_clipset(xs_cliplist *cl, Image *dst, Drawable d, GC gc, Point org,
+			Rectangle clip);
+extern void	xs_clipwin(xs_cliplist *cl, xs_win *w, Rectangle clip, int inferiors);
+extern int	xs_clipnext(xs_cliplist *cl);
+
 /* clear w to its background pixel (draw.c) */
 extern void	xs_clearwin(xs_win *w);
 extern void	xs_cleararea(xs_win *w, int x, int y, unsigned int width,
@@ -60,6 +91,12 @@ extern void	xs_event_property(xs_win *w, Atom atom, int state);
 
 /* queue a Map/Unmap/Destroy/ConfigureNotify about w to whoever selects it (event.c) */
 extern void	xs_event_struct(xs_win *w, int type);
+extern void	xs_event_visibility(xs_win *w);
+extern void	xs_event_vanish(xs_win *w);
+extern void	xs_event_create(xs_win *w);
+extern int	xs_emask;	/* Ekeyboard|Emouse, or 0 when this process could not open /dev/mouse */
+extern void	xs_event_copyexpose(Drawable d, Rectangle sr, Rectangle avail,
+			Point dp, int major);
 
 /* queue an event as it is, for events X delivers whatever the mask (event.c) */
 extern void	xs_event_queue(XEvent *e);
@@ -73,6 +110,8 @@ extern Rune	xs_keyrune(XKeyEvent *e, KeySym *keysym);
 
 /* the X display clients hold, as opposed to libdraw's (display.c) */
 extern void	*xs_xdisplay(void);
+extern void	xs_xerror(int code, int major, unsigned long resource);	/* xs_misc.c */
+extern void	xs_setqlen(void *dpy, int n);	/* keep QLength(dpy) true, xs_xdisplay.c */
 extern unsigned long	xs_serial(void);
 
 /* the region and clip functions the GC code calls (xs_region.c, xs_gc.c) */
