@@ -3542,3 +3542,85 @@ name has a declaration in scope**, which no GNU attribute ever has.
 - *What it does NOT fix*: the recorded `visible int g;` at file scope after
   a function, where `visible` is undeclared and `lasttok` is a stale LNAME.
   That case is still `not a function`, as before.
+
+## The integer promotions were UNSIGNED-preserving: Lua 5.5 could not compile `if x == "Monk"`
+
+Found through NetHack 5.0, whose `nhlib.lua:47-49` is
+
+    function monkfoodshop()
+       if (u.role == "Monk") then return "health food shop"; end
+       ...
+
+and which APExp's own `lua` refused with `too many registers (limit is
+255) in function at line 47 near ';'` -- a five-line function using one
+register. The same error came from NetHack's bundled Lua and from
+`lib/lua`, which is what said the bug was in neither copy but in the
+compiler both went through.
+
+**The mechanism, read out of `lcode.c`**: `codeeq` with a constant
+operand (`OP_EQK`) calls `freeexps`, which reaches
+`freereg(fs, -1)`, and `freereg` is
+
+    if (reg >= luaY_nvarstack(fs)) fs->freereg--;
+
+with `luaY_nvarstack` returning `lu_byte`. C99 6.3.1.1p2 promotes the
+`unsigned char` to `int`, so `-1 >= 0` is false and nothing happens.
+**`cc/sub.c`'s `tab[NTYPE][NTYPE]` is UNSIGNED-preserving** -- the
+pre-ANSI rule, in which an unsigned narrow type promotes to `unsigned
+int` -- so the comparison was done unsigned (`JCS`), `-1` passed,
+`freereg` (itself a `lu_byte`) wrapped from 0 to 255, and the next
+`luaK_checkstack` reported the limit.
+
+**The fix is in `arith()`**, the one place every binary operator's
+result type is chosen: compute `kp`, what `tab` says after promoting
+each narrow operand to `int`, and use it
+
+- whenever `f == 1` (arithmetic) and `tab` gave something narrower than
+  `int`: `uchar + uchar` is `int`, not `unsigned int`;
+- for comparisons and the op= forms (`f == 0`) only when `tab` answered
+  UNSIGNED where C answers SIGNED and at least one operand is signed.
+  When both operands are unsigned the narrow compare cannot differ from
+  C's, so it is kept and costs nothing.
+
+Wider types are untouched: `kp == k` whenever neither operand is
+narrower than `int`, so `int` against `unsigned int` stays unsigned as
+C requires (section 4 of the test).
+
+**Measured, not argued** -- a host `6c` A/B (`hostkencc`) over the 35
+Lua sources, `agree.c` and the test: 13 Lua files change, and every
+change was read. They are of four kinds: unsigned jumps become signed
+(`JCS`/`JHI`/`JCC`/`JLS` -> `JLT`/`JGT`/`JGE`/`JLE`); `MOVLQZX` becomes
+`MOVLQSX` on an `int` index; immediates spelled `$4294967288` become
+`$-8` (the same bits); and one fold, `luaT_typenames_[t+1]`, moves the
+`+1` into the displacement now that the index is signed. Two looked
+worth checking and both are right: `lparser.c`'s `check_conflict`
+compares `short idx` with `lu_byte ridx` and now sign-extends `idx`
+(it was a 16-bit unsigned compare), and `luaO_applyparam`'s `p >> 4`
+on a `lu_byte` became `SARL` on a zero-extended value, which gives the
+same answer. **`agree.c` is byte-identical.**
+
+**And over php, 358 of 581 translation units change** (the
+`php-mirror.sh --undefined` assembly, old `6c` against new). Every
+kind of change was counted: signed/unsigned jump pairs (10637
+`JHI`->`JGT` alone), `SHRL`->`SARL` (1100, all checked shapes on a
+zero-extended narrow value, so the same answer), `DIVL`->`IDIVL` and
+`MULL`->`IMULL` with an `int` operand, `MOVLQZX`->`MOVLQSX`, and
+register renames. ***One sample was an OLD BUG FIXED***:
+`zend_eval_const_expr` computed `2 - x` UNSIGNED and zero-extended it
+into an address, so a negative index would have pointed 4GB away;
+now it subtracts. *That is the size of what this rule has been doing
+to every port in the tree*, silently, wherever a narrow unsigned met
+a signed `int`. The ten-backend `--probe` gives the recorded answer
+(ten `regpair-min`, eight `regpair-probe`, kc and vc at `:242`).
+
+`sys/lib/tests/promote-test.c` is the test: section 2 transcribes
+`freereg`, and section 4 is controls that pass on both compilers, so a
+fix that made everything signed is caught. 0 failures on gcc.
+
+**Every object compiled before this is suspect in the same way**, which
+is why it wants `mk distclean`: nothing records which code compared an
+`int` against an unsigned narrow type. And it is a SEMANTIC change for
+code that relied on the old rule -- Plan 9 code that wrote
+`if(c >= x)` with an `int c < 0` and a `uchar x` and meant the unsigned
+answer. ANSI has said otherwise since 1989, and gcc and every C library
+this tree vendors assume ANSI.

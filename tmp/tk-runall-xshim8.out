@@ -1,0 +1,869 @@
+tk-runall: Tk's test commands are present -- this is tktest.
+tk-runall: starting, line buffered, default bgerror dialog replaced by a log line (tkerror delegation kept), exit wrapped for the marker
+Tests running in interp:  /usr/glenda/APExp/sys/src/ape/cmd/wish/tktest
+Tests located in:  /usr/glenda/APExp/sys/src/external/tk/tests
+Tests running in:  /usr/glenda/APExp/sys/src/external/tk/tests
+Temporary files stored in /usr/glenda/APExp/sys/src/external/tk/tests
+Test files sourced into current interpreter
+Running tests that match:  *
+Skipping test files that match:  l.*.test
+Only running test files that match:  *.test
+Tests began at 2026-12-10 15:44:09 +0100
+bell.test
+Test file error: unexpected EOF from "/usr/glenda/APExp/sys/src/ape/cmd/wish/tktest"
+bgerror.test
+bind.test
+bitmap.test
+border.test
+busy.test
+button.test
+canvImg.test
+canvMoveto.test
+canvPs.test
+canvRect.test
+canvText.test
+canvWind.test
+canvas.test
+
+
+==== canvas-23.1 canvas image FAILED
+==== Contents of test case:
+
+    .c configure -background #c0c0c0 -scrollregion {0 0 9 9}
+    .c create rectangle 0 0 0 9 -fill #000080 -outline #000080
+    .c image testimage
+    matchPixels [testimage data] {  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#000080 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}}
+
+---- Result was:
+0
+---- Result should have been (exact matching):
+1
+==== canvas-23.1 FAILED
+
+
+
+==== canvas-23.3 canvas image with subsample and zoom FAILED
+==== Contents of test case:
+
+    .c configure -background #c0c0c0 -scrollregion {0 0 9 9}
+    .c create rectangle 0 0 9 0 -fill #800000 -outline #800000
+    .c image testimage 1 2
+    matchPixels [testimage data] {  {#800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000}  {#800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000 #800000}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}  {#c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0 #c0c0c0}}
+
+---- Result was:
+0
+---- Result should have been (exact matching):
+1
+==== canvas-23.3 FAILED
+
+choosedir.test
+clipboard.test
+Test file error: testutils domain "child" was already imported
+clrpick.test
+cluster.test
+cmds.test
+color.test
+config.test
+cursor.test
+dialog.test
+embed.test
+entry.test
+event.test
+filebox.test
+focus.test
+Test file error: testutils domain "child" was already imported
+focusTcl.test
+font.test
+
+
+==== font-44.1 TkFontGetPixels: size < 0 FAILED
+==== Contents of test case:
+
+    # if this test failed, start the investigations by reading ticket [8162e9b7a9]
+    tk scaling 0.5
+    font actual {times -13} -size
+
+---- Result was:
+28
+---- Result should have been (exact matching):
+26
+==== font-44.1 FAILED
+
+
+
+==== font-44.2 TkFontGetPoints: size >= 0 FAILED
+==== Contents of test case:
+
+    set oldSize [font actual {times 12} -size]
+    tk scaling 0.5
+    expr {[font actual {times 12} -size] == $oldSize}
+
+---- Result was:
+0
+---- Result should have been (exact matching):
+1
+==== font-44.2 FAILED
+
+fontchooser.test
+frame.test
+geometry.test
+get.test
+grab.test
+grid.test
+image.test
+
+
+==== image-1.11 Tk_ImageCmd procedure, "create" option with same name as main window FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	    update
+	    puts [list [catch {image create photo .} msg] $msg]
+	    exit
+    }
+    set script [makeFile $code script]
+    exec [interpreter] <$script
+
+---- Test generated error; Return code was: 1
+---- Return code should have been one of: 0 2
+---- errorInfo: draw: events: can't open consctl: file in use: '/dev/consctl'
+    while executing
+"exec [interpreter] <$script"
+    ("uplevel" body line 9)
+    invoked from within
+"uplevel 1 $script"
+---- errorCode: CHILDSTATUS 45371 1
+==== image-1.11 FAILED
+
+
+
+==== image-1.12 Tk_ImageCmd procedure, "create" option with same name as main window after renaming FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	    update
+	    puts [list [catch {rename . foo;image create photo foo} msg] $msg]
+	    exit
+    }
+    set script [makeFile $code script]
+    exec [interpreter] <$script
+
+---- Test generated error; Return code was: 1
+---- Return code should have been one of: 0 2
+---- errorInfo: draw: events: can't open consctl: file in use: '/dev/consctl'
+    while executing
+"exec [interpreter] <$script"
+    ("uplevel" body line 9)
+    invoked from within
+"uplevel 1 $script"
+---- errorCode: CHILDSTATUS 45381 1
+==== image-1.12 FAILED
+
+imgBmap.test
+imgListFormat.test
+imgPNG.test
+imgPPM.test
+imgPhoto.test
+imgSVGnano.test
+listbox.test
+main.test
+menu.test
+menuDraw.test
+menubut.test
+message.test
+msgbox.test
+obj.test
+option.test
+pack.test
+packgrid.test
+panedwindow.test
+pkgconfig.test
+
+
+==== pkgconfig-1.1 query keys FAILED
+==== Contents of test case:
+
+    lsort [::tk::pkgconfig list]
+
+---- Result was:
+fontsystem
+---- Result should have been (glob matching):
+*bindir,install bindir,runtime *demodir,install demodir,runtime*docdir,install docdir,runtime fontsystem includedir,install includedir,runtime libdir,install libdir,runtime* scriptdir,install scriptdir,runtime*
+==== pkgconfig-1.1 FAILED
+
+place.test
+raise.test
+safe.test
+safePrimarySelection.test
+Test file error: testutils domain "child" was already imported
+scale.test
+scrollbar.test
+select.test
+Test file error: testutils domain "child" was already imported
+send.test
+Test file error: testutils domain "child" was already imported
+spinbox.test
+systray.test
+Test file error: testutils domain "child" was already imported
+testutils.test
+text.test
+
+
+==== text-21.3 TkTextLostSelection procedure FAILED
+==== Contents of test case:
+
+    text .t
+    .t insert 1.0 "abcdef\nghijk\n1234"
+    .t tag add sel 1.0 1.3
+    selection get
+    selection clear
+    selection get
+
+---- Test completed normally; Return code was: 0
+---- Return code should have been one of: 1
+==== text-21.3 FAILED
+
+textBTree.test
+textDisp.test
+---> Warning: the font actually used by the tests, which is "-family courier -size 8 -weight normal -slant roman -underline 0 -overstrike 0", is 11 pixels height while the tests expect between 12 and 17 (inclusive) pixels. Some of the upcoming tests will probably fail.
+
+
+==== textDisp-6.5 scrolling in DisplayText, scroll source obscured FAILED
+==== Contents of test case:
+
+# constrained by aquaKnownBug until ticket [aad0231f07] is fixed
+    .t configure -wrap char
+    frame .f2 -bg red
+    place .f2 -in .t -relx 0.5 -rely 0.5 -relwidth 0.5 -relheight 0.5
+    .t delete 1.0 end
+    .t insert 1.0 "Line 1 is so long that it wraps around, a couple of times"
+    foreach i {2 3 4 5 6 7 8 9 10 11 12 13 14 15} {
+	.t insert end "\nLine $i"
+    }
+    update
+    .t delete 1.6 1.end
+    update
+    destroy .f2
+    list $tk_textRelayout $tk_textRedraw
+
+---- Result was:
+{1.0 9.0 10.0} {1.0 9.0 10.0}
+---- Result should have been (exact matching):
+{1.0 9.0 10.0} {1.0 4.0 5.0 9.0 10.0}
+==== textDisp-6.5 FAILED
+
+textImage.test
+textIndex.test
+textMark.test
+textTag.test
+textWind.test
+---> Warning: the font actually used by the tests, which is "-family courier -size 8 -weight normal -slant roman -underline 0 -overstrike 0", is 11 pixels height while the tests expect between 12 and 17 (inclusive) pixels. Some of the upcoming tests will probably fail.
+tk.test
+unixButton.test
+unixEmbed.test
+Test file error: testutils domain "child" was already imported
+unixFont.test
+unixMenu.test
+unixSelect.test
+Test file error: testutils domain "child" was already imported
+unixWm.test
+
+
+==== unixWm-14.2 Tk_WmCmd procedure, "colormapwindows" option FAILED
+==== Contents of test case:
+
+    destroy .t2
+    toplevel .t2 -width 200 -height 200 -colormap new
+    wm geom .t2 +0+0
+    frame .t2.a -width 100 -height 30
+    frame .t2.b -width 100 -height 30 -colormap new
+    pack .t2.a .t2.b -side top
+    update
+    set x [wm colormapwindows .t2]
+    frame .t2.c -width 100 -height 30 -colormap new
+    pack .t2.c -side top
+    update
+    list $x [wm colormapwindows .t2]
+
+---- Result was:
+{} {}
+---- Result should have been (exact matching):
+{.t2.b .t2} {.t2.b .t2.c .t2}
+==== unixWm-14.2 FAILED
+
+
+
+==== unixWm-51.9 TkWmRestackToplevel procedure, other window overrideredirect FAILED
+==== Contents of test case:
+
+    foreach w {.t .t2 .t3} {
+	destroy $w
+	update
+	toplevel $w -width 200 -height 200 -bg green
+	wm overrideredirect $w 1
+	tkwait visibility $w
+	wm geometry $w +0+0
+	update
+    }
+    lower .t3 .t2
+    update
+
+    # Need to use vrootx and vrooty to make tests work correctly with
+    # virtual root window measures managers: overrideredirect windows
+    # come up at (0,0) in display coordinates, not virtual root
+    # coordinates.
+
+    set x [expr 100-[winfo vrootx .]]
+    set y [expr 100-[winfo vrooty .]]
+    set result [list [winfo containing $x $y]]
+    lower .t2
+    update
+    lappend result [winfo containing $x $y]
+
+---- Result was:
+.t2 .t
+---- Result should have been (exact matching):
+.t2 .t3
+==== unixWm-51.9 FAILED
+
+
+
+==== unixWm-52.2 TkWmAddToColormapWindows procedure FAILED
+==== Contents of test case:
+
+    destroy .t
+    toplevel .t -colormap new -relief raised -bd 2
+    wm geom .t +0+0
+    frame .t.f -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f
+    update
+    wm colormap .t
+
+---- Result was:
+
+---- Result should have been (exact matching):
+.t.f .t
+==== unixWm-52.2 FAILED
+
+
+
+==== unixWm-52.3 TkWmAddToColormapWindows procedure FAILED
+==== Contents of test case:
+
+    destroy .t
+    toplevel .t -colormap new
+    wm geom .t +0+0
+    frame .t.f -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f
+    frame .t.f2 -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f2
+    update
+    wm colormap .t
+
+---- Result was:
+
+---- Result should have been (exact matching):
+.t.f .t.f2 .t
+==== unixWm-52.3 FAILED
+
+
+
+==== unixWm-53.1 TkWmRemoveFromColormapWindows procedure FAILED
+==== Contents of test case:
+
+    destroy .t
+    toplevel .t -colormap new
+    wm geom .t +0+0
+    frame .t.f -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f
+    frame .t.f2 -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f2
+    update
+    destroy .t.f2
+    wm colormap .t
+
+---- Result was:
+
+---- Result should have been (exact matching):
+.t.f .t
+==== unixWm-53.1 FAILED
+
+
+
+==== unixWm-53.2 TkWmRemoveFromColormapWindows procedure FAILED
+==== Contents of test case:
+
+    destroy .t
+    toplevel .t -colormap new
+    wm geom .t +0+0
+    frame .t.f -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f
+    frame .t.f2 -width 100 -height 100 -colormap new -relief sunken -bd 2
+    pack .t.f2
+    update
+    wm colormapwindows .t .t.f2
+    destroy .t.f2
+    wm colormap .t
+
+---- Result was:
+0x2020
+---- Result should have been (exact matching):
+
+==== unixWm-53.2 FAILED
+
+
+
+==== unixWm-59.1 exit processing FAILED
+==== Contents of test case:
+
+    set script [makeFile {
+	update
+	exit
+    } script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== unixWm-59.1 FAILED
+
+
+
+==== unixWm-59.2 exit processing FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code  {
+	interp create x
+	x eval {set argc 2}
+	x eval {set argv "-geometry 10x10+0+0"}
+	x eval {load {} Tk}
+	update
+	exit
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== unixWm-59.2 FAILED
+
+
+
+==== unixWm-59.3 exit processing FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code  {
+	interp create x
+	x eval {set argc 2}
+	x eval {set argv "-geometry 10x10+0+0"}
+	x eval {load {} Tk}
+	x eval {
+	    button .b -text hello
+	    bind .b <Destroy> foo
+	}
+	x alias foo destroy_x
+	proc destroy_x {} {interp delete x}
+	update
+	exit
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== unixWm-59.3 FAILED
+
+util.test
+visual.test
+Test file error: testutils domain "colors" was already imported
+visual_bb.test
+winButton.test
+winClipboard.test
+winDialog.test
+winFont.test
+winMenu.test
+winMsgbox.test
+winSend.test
+Test file error: testutils domain "child" was already imported
+winWm.test
+window.test
+
+
+==== window-2.4 Tk_DestroyWindow, cleanup half dead window at exit FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	update
+	bind . <Destroy> exit
+	destroy .
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== window-2.4 FAILED
+
+
+
+==== window-2.5 Tk_DestroyWindow, cleanup half dead windows at exit FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	toplevel .t
+	update
+	bind .t <Destroy> exit
+	destroy .t
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== window-2.5 FAILED
+
+
+
+==== window-2.6 Tk_DestroyWindow, cleanup half dead windows at exit FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	toplevel .t
+	update
+	bind .t <Destroy> exit
+	destroy .
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== window-2.6 FAILED
+
+
+
+==== window-2.7 Tk_DestroyWindow, cleanup half dead windows at exit FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	toplevel .t
+	toplevel .t.f
+	update
+	bind .t.f <Destroy> exit
+	destroy .
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== window-2.7 FAILED
+
+
+
+==== window-2.8 Tk_DestroyWindow, cleanup half dead windows at exit FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	toplevel .t1
+	toplevel .t2
+	toplevel .t3
+	update
+	bind .t3 <Destroy> {destroy .t2}
+	bind .t2 <Destroy> {destroy .t1}
+	bind .t1 <Destroy> {exit 0}
+	destroy .t3
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {}
+==== window-2.8 FAILED
+
+
+
+==== window-2.9 Tk_DestroyWindow, Destroy bindings evaluated after exit FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	toplevel .t1
+	toplevel .t2
+	update
+	bind .t2 <Destroy> {puts "Destroy .t2" ; exit 1}
+	bind .t1 <Destroy> {puts "Destroy .t1" ; exit 0}
+	destroy .t2
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {Destroy .t2
+Destroy .t1}
+==== window-2.9 FAILED
+
+
+
+==== window-2.10 Tk_DestroyWindow, Destroy binding evaluated once FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	update
+	bind . <Destroy> {
+	    puts "Destroy ."
+	    bind . <Destroy> {puts "Re-Destroy ."}
+	    exit 0
+	}
+	destroy .
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {Destroy .}
+==== window-2.10 FAILED
+
+
+
+==== window-2.11 Tk_DestroyWindow, don't reanimate a half-dead window FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	toplevel .t1
+	toplevel .t2
+	update
+	bind .t1 <Destroy> {
+	    if {[catch {entry .t2.newchild}]} {
+		puts YES
+	    } else {
+		puts NO
+	    }
+	}
+	bind .t2 <Destroy> {exit}
+	destroy .t2
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 YES
+==== window-2.11 FAILED
+
+
+
+==== window-2.12 Test for ticket [9b6065d1fd] - restore Tcl [update] command FAILED
+==== Contents of test case:
+
+    set code [loadTkCommand]
+    append code {
+	after 1000 {set forever 1}
+	after 100 {destroy .}
+	after 200 {catch bell msg; puts "ringing the bell -> $msg"}
+	after 250 {update idletasks}
+	after 300 {update}
+	puts "waiting"
+	vwait forever
+	puts "done waiting"
+	catch {bell} msg
+	puts "bell -> $msg"
+	catch update msg
+	puts "update -> $msg"
+    }
+    set script [makeFile $code script]
+    if {[catch {exec [interpreter] $script -geometry 10x10+0+0} msg]} {
+	set error 1
+    } else {
+	set error 0
+    }
+    removeFile script
+    list $error $msg
+
+---- Result was:
+1 {draw: events: can't open consctl: file in use: '/dev/consctl'}
+---- Result should have been (exact matching):
+0 {waiting
+ringing the bell -> cannot invoke "bell" command: application has been destroyed
+done waiting
+bell -> cannot invoke "bell" command: application has been destroyed
+update -> }
+==== window-2.12 FAILED
+
+winfo.test
+Test file error: testutils domain "colors" was already imported
+wm.test
+
+
+==== wm-colormapwindows-2.1 reading values FAILED
+==== Contents of test case:
+
+    toplevel .t2 -width 200 -height 200 -colormap new
+    wm geom .t2 +0+0
+    frame .t2.a -width 100 -height 30
+    frame .t2.b -width 100 -height 30 -colormap new
+    pack .t2.a .t2.b -side top
+    update
+    set x [wm colormapwindows .t2]
+    frame .t2.c -width 100 -height 30 -colormap new
+    pack .t2.c -side top
+    update
+    list $x [wm colormapwindows .t2]
+
+---- Result was:
+{} {}
+---- Result should have been (exact matching):
+{.t2.b .t2} {.t2.b .t2.c .t2}
+==== wm-colormapwindows-2.1 FAILED
+
+xmfbox.test
+
+Tests ended at 2026-12-10 15:45:10 +0100
+all.tcl:	Total	9416	Passed	8031	Skipped	1357	Failed	28
+Sourced 97 Test Files.
+Files with failing tests: canvas.test font.test image.test pkgconfig.test text.test textDisp.test unixWm.test window.test wm.test
+Number of tests skipped for each constraint:
+	2	altDisplay
+	30	aqua
+	7	aquaOrWin32
+	16	colorsFree
+	11	defaultPseudocolor8
+	2	deprecated
+	10	emptyTest
+	22	failsOnXQuartz
+	126	fonts
+	1	hasArial
+	1	hasCourierNew
+	1	hasTimesNew
+	20	haveBigFontTwiceLargerThanTextFont
+	1	haveBoldItalicUnderlineOverstrikeFont
+	2	haveDISPLAY
+	3	haveFixedFamilyFont
+	1	havePointsize14BoldFont
+	1	havePointsize37Font
+	3	haveTimesFamilyFont
+	8	knownBug
+	1	memory
+	9	needsICU
+	58	nonPortable
+	107	nonUnixUserInteraction
+	55	nt
+	2	pseudocolor8
+	4	stdio
+	154	testImageType
+	5	testbitmap
+	7	testborder
+	5	testcursor
+	5	testfont
+	7	testmakeexist
+	21	testmenubar
+	11	testmetrics
+	1	testmovemouse
+	215	testobjconfig
+	2	testpressbutton
+	31	testtext
+	20	testutils
+	7	testwinevent
+	29	testwrapper
+	1	userInteraction
+	330	win
+	2	win32
+tk-runall: every file ran, now entering exit (code 0)
+tk-runall: anything below this line is Tcl_Exit and Tk teardown

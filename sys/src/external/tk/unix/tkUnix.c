@@ -82,6 +82,15 @@ TkGetDefaultScreenName(
     if ((screenName == NULL) || (screenName[0] == '\0')) {
 	screenName = Tcl_GetVar2(interp, "env", "DISPLAY", TCL_GLOBAL_ONLY);
     }
+#ifdef XSHIM
+    /*
+     * APExp: xshim has exactly one display, rio's window, and ignores the
+     * name, so an unset $DISPLAY means that one rather than an error.
+     */
+    if ((screenName == NULL) || (screenName[0] == '\0')) {
+	screenName = ":0";
+    }
+#endif
     return screenName;
 }
 

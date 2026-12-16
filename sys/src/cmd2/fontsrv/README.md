@@ -19,7 +19,7 @@ Sizes can be synthesized on demand: walking to (for example) `19a` will generate
 ## Usage
 
 ```sh
-fontsrv [-m mtpt] [-s srvname]
+fontsrv [-f map] [-l leading] [-m mtpt] [-s srvname]
 ```
 
 - `-m mtpt` mountpoint (default: `/mnt/font`)
@@ -58,6 +58,16 @@ The file is line-oriented. It supports either:
 - `FontName path/to/fontfile.ttf`
 
 Lines may include comments (`# ...`) when the `#` is at the start of the line or preceded by whitespace.
+
+APExp adds `-f map` to read another map (a relative font path is taken
+relative to the map's directory) and lets an empty `-s ''` post nothing;
+`apexp-sh` uses both to serve `sys/lib/fonts/fontsrv.map` to its own
+session only.  It also adds `-l leading`: the line height written into
+each `.font` file is `leading` times the face's ascender-to-descender
+distance, 1.35 by default as before.  `apexp-sh` passes `-l 1`, because
+its clients are X programs, which space their own lines and expect a
+font's true metrics; with 1.35 every Noto font looked 35% taller to Tk
+and Motif than the face is.
 
 This repo includes an example map file at `lib/fontsrv`, and the top-level `mkfile` installs it as `/sys/lib/fontsrv.map`.
 

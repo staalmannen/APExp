@@ -65,6 +65,7 @@ size_t strlcat(char *, const char *, size_t);
 #define xstrlcat strlcat
 
 char *index(const char *s, int c);
+char *rindex(const char *s, int c);
 void swab(const void *src, void *dst, ssize_t n);
 
 /*

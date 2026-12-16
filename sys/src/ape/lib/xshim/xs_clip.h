@@ -4,6 +4,12 @@
  */
 #include <xshim_types.h>
 
+/* xs_clip.type (xs_gc.c defines the same, which C allows) */
+#ifndef XS_CLIP_PIXMAP
+#define XS_CLIP_PIXMAP	0
+#define XS_CLIP_REGION	1
+#endif
+
 /* the clip mask a GC carries: a pixmap, or a region (Tk's TkpClipMask) */
 typedef struct xs_clip {
 	int type;

@@ -65,6 +65,7 @@ XCreateSimpleWindow(Display *dpy, Window parent, int x, int y,
 		return None;
 	c->bw = border_width;
 	c->bdpixel = border;
+	xs_event_create(c);
 	return c->id;
 }
 
@@ -95,6 +96,7 @@ XCreateWindow(Display *dpy, Window parent, int x, int y, unsigned int width,
 		XChangeWindowAttributes(dpy, c->id, valuemask & ~CWCursor, attributes);
 	if(attributes != nil && (valuemask & CWCursor))
 		c->cursor = attributes->cursor;
+	xs_event_create(c);
 	return c->id;
 }
 
@@ -110,6 +112,7 @@ XMapWindow(Display *dpy, Window w)
 	if(!c->mapped){
 		c->mapped = 1;
 		xs_event_struct(c, MapNotify);
+		xs_event_visibility(c);
 		xs_exposetree(c);
 	}
 	return 1;
@@ -130,6 +133,7 @@ XUnmapWindow(Display *dpy, Window w)
 		r = xs_win_cover(c);
 		c->mapped = 0;
 		xs_event_struct(c, UnmapNotify);
+		xs_event_vanish(c);	/* after the UnmapNotify, as X orders them */
 		uncover(c, r);
 	}
 	return 1;
@@ -163,6 +167,7 @@ XDestroyWindow(Display *dpy, Window w)
 	if(c->mapped){
 		c->mapped = 0;
 		xs_event_struct(c, UnmapNotify);
+		xs_event_vanish(c);	/* after the UnmapNotify, as X orders them */
 	}
 	destroynotify(c);
 	xs_win_destroy(c);

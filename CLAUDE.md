@@ -248,6 +248,10 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`promote-test`** (the integer promotions are VALUE-preserving:
+`cc/sub.c`'s `tab` kept unsignedness, so `int >= unsigned char` compared
+unsigned and Lua 5.5's `freereg(fs, -1)` wrapped a register count --
+`too many registers` on NetHack's `nhlib.lua`; `docs/notes/kencc.md`).
 **`condvoid-test`** (two front-end rules Xaw's sources found: a `void *`
 conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
@@ -279,7 +283,9 @@ paid once and not on every import.
 `dup-fdinfo-test`, `rmdir-test`, `copyfile-test`, `deeppath-test`,
 `bufexec-test`, `mkstemp-test`, `printfmod-test`, `umask-test`,
 `dupbuf-test`, `dotdir-test`, `getcwd-test`, `progname-test`,
-`select-test`, `cxaatexit-test`, `popen-test` (**`popen`/`system` exec'd stock APE's `/bin/ape/sh`, which apexp-sh does not have**, so every `popen` read nothing -- qjs's `std.urlGet` included; sections 2-3 need the COMMAND's exit status back, which a missing shell cannot fake), `socknonblock-test` (**`SOCK_NONBLOCK`
+`wcstombs-test` (**every `wcstombs` faulted**, the string passed where its
+address belongs; xmdemo's crash, reached by Motif's TextField under UTF-8),
+`select-test`, `cxaatexit-test`, `socknonblock-test` (**`SOCK_NONBLOCK`
 was `0`, so curl skipped its `fcntl` and every https:// curl hung in its
 TLS shutdown**; its last section is a read that BLOCKS against the old
 library, so it runs under `SIGALRM`),
@@ -334,8 +340,7 @@ so a test built from a fresh pull can run days-old library code and say
 nothing. `_sock_listenmark`, `_execmark`, `_ttymark`, `_getcwdmark`,
 `_printfmark`, `_dupmark`, `_dotdirmark`, `_tempmark`, `_fdinfomark`,
 `_umaskmark`, `_bufmark`, `_rdevmark`, `_selregmark`, `_pthreadmark`,
-`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark`, `_shexecmark` each make the test **fail to LINK** against a libap
-
+`_syncmark`, `_mmapmark`, `_ucmark`, `_statvfsmark`, `_socknbmark`, `_wcstombsmark` each make the test **fail to LINK** against a libap
 predating its fix. The idiom has paid thirteen times; bump one when a file changes in a way a test must see — and
 it matters most where the bug's whole symptom is that nothing is
 printed.
@@ -699,7 +704,9 @@ runs**: the include guard is a `#define` like any other and was
 demanded of the answered file, and a name the template both `#define`s
 in a dead arm and `#undef`s elsewhere is a QUESTION rather than
 verbatim text),
-`asmout-sweep.py` (**does NOT gate**: 403 GNU extended asm sites
+`ptrout-sweep.py` (**GATES**: `(char **)&x` on a 4-byte X ID -- Motif's
+`XFindContext` into a `Window` overwrote a return address; `--control`
+reads the pre-fix files out of git), `asmout-sweep.py` (**does NOT gate**: 403 GNU extended asm sites
 with an OUTPUT operand under `external/`, classified by their
 enclosing `#if`. **278 are guarded by `__GNUC__`/`_MSC_VER` and so
 are correct as written**, 97 are other-arch, and **28 are the
@@ -3018,7 +3025,7 @@ silent:
   **upstream's own sed anchors on two leading spaces** and is in
   `byterun/Makefile:167` — *the version here was written from the enum's
   shape and upstream's from the file's*. (3) `make-prims.rc` read a
-  LITERAL `primitives` rather than `$1`, so every `extern value X();`
+Wis., or Cha. is your   LITERAL `primitives` rather than `$1`, so every `extern value X();`
   was absent from `prims.c`. (4) `install:V:` wrote to `/$objtype/bin`,
   `/rc/bin` and `/sys/lib/ocaml` — **outside the repository**, which
   APExp never does — and the same edit took the hardcoded `amd64` out of
@@ -3033,6 +3040,34 @@ silent:
   three `m.h`, the mkfiles) exists for 4.06.1 and nothing else, and 5.x
   is a different (multicore) runtime — *finish the baseline before
   moving it*, or two unknowns get debugged at once.
+- **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
+  xmdemo); the libraries are in the default build, the demos are not,
+  and **xmdemo runs on 9front** after two crashes (libap's `wcstombs`; an
+  8-byte `XFindContext` result stored into a 4-byte `Window`, `ptrout-sweep.py`).
+  `docs/notes/xshim.md` has the build order and what each found in xshim.
+- **Tk is on xshim now too** — built from its stock `unix/` backend;
+  `tk/plan9` and `tk/xlib` are DELETED. **On 9front: `Total 10027 Failed 102` against the old backend's 177**,
+  same total, by name 97 fixed and 22 new -- exactly the 22 the host run
+  predicted (cross-process `send`/`focus`, unmodelled wm behaviour, and
+  `canvas-23.x`/`font-44.x`). **Run 10 is 100**: `canvas-23.x` was
+  xshim's `XDrawRectangle`, fixed; `font-44.x` needs scalable fonts,
+  which xshim now takes from fontsrv (`fontsrv-xcheck.sh`, unmeasured on
+  9front) -- and **`apexp-sh` starts a session-private fontsrv** over
+  the Noto faces in `sys/lib/fonts` (`fontsrv -f`, empty `-s`; `ls
+  /mnt/font` lists all eight on 9front). **Run 11 (fontsrv on) is
+110**: `font-44.x` pass, and a face LISTED as `times` LOADED as
+lucida's exact bitmap NAMED lucida. Run 12 (136) preferred the scalable
+face instead and moved TkDefaultFont/TkFixedFont onto Noto, costing 32
+text tests -- withdrawn: the exact bitmap wins and is NAMED for the
+asked-for family (`fontsrv-xcheck` N10-N14); **run 13 is 107**, as
+predicted. Its last ten font failures were fontsrv's 35% LEADING
+(`* 1.35`) on every face; `apexp-sh` passes the new `fontsrv -l 1`,
+and **run 14 is 105** -- the seven left are Noto's own proportions.
+Getting there took libdraw's
+  `einit` not opening `/dev/mouse` and xshim giving a second process in
+  a window NO input (rio's `/dev/consctl` is one-per-window too).
+  Baseline `docs/notes/tk-xshim-baseline-failing.txt`;
+  `docs/notes/xshim.md`, "On 9front: run 9".
 
 **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE
@@ -3289,7 +3324,7 @@ covers what you are about to touch; do not re-derive from scratch.
 | `docs/notes/kencc.md` | the Plan 9 compilers: every patch to `cc`, `[1-9]c`, `[1-9]l` and `cpp`, C99/C11/C23 status, and the silent code-generation bugs (the 6c spill, the sign of zero, hex floats, `bool`, mixed-signedness `op=`) |
 | `docs/notes/libap.md` | `sys/src/ape/lib/ap/` by directory: locale, math, malloc, thread, signal, process, aio |
 | `docs/notes/invariants.md` | the traps that bite silently: ABI widths, variadic sentinels, missing prototypes, `free()`'s contract, amd64 setjmp/longjmp, the FP environment, header search order, and the stdio bugs found through flex |
-| `docs/notes/tk-plan9.md` | the `sys/src/external/tk/plan9/` backend and Tk's own suite, runs 1 to 16. Also the `HFILES` trap and the gcc syntax check, which apply tree-wide |
+| `docs/notes/tk-plan9.md` | the RETIRED `sys/src/external/tk/plan9/` backend and Tk's own suite, runs 1 to 16. Also the `HFILES` trap and the gcc syntax check, which apply tree-wide |
 | `docs/notes/vts.md` | the VT emulator and its two clients: what `vtwin` and `vts-attach` are, why the missing piece is inside `vts/session.c`, and the order of work |
 | `docs/notes/tcl-suite.md` | Tcl's suite: the allocator, sockets and the missing loopback, `shutdown()`, `listen()`, `select()` and `ap/plan9/_buf.c`, `fd_set`, the `chan-io` hangs, the per-name baselines (43, then 42), and itcl |
 | `docs/notes/bash.md` | the bash campaign: the allocation storm and the twelve instrument faults it cost, the fourteen `config.h` features, printf, strftime, strtoull, strerror, dup, readdir, and the per-file state of its suite |
@@ -3918,7 +3953,8 @@ lists are BY NAME in `docs/notes/tcl-suite.md` with the extraction
 command; the log is `tmp/tcl-all.out`. *That a change of this size moved
 exactly one test is the result the re-run existed to get.*
 
-**Tk's suite**: 97 files, `Total 10027 Passed 8926 Skipped 924 Failed
+**Tk's suite** (*the retired `plan9/` backend's; Tk is on xshim now
+and this needs re-measuring*): 97 files, `Total 10027 Passed 8926 Skipped 924 Failed
 177`, marker, exit 0 — **restored, and `Failed` is identical to the
 pre-regression run.** It had been a white window frozen on `bell.test`,
 the first of the 97, and the cause was libap's: `select()`'s new
