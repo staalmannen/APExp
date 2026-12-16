@@ -8,6 +8,10 @@ fontsrv \- file system access to scalable fonts
 .I map
 ]
 [
+.B -l
+.I leading
+]
+[
 .B -m
 .I mtpt
 ]
@@ -40,6 +44,16 @@ The fonts served are those listed in
 one per line: a file name, or a font name followed by a file name.
 A relative file name is taken relative to the directory holding
 .IR map .
+.PP
+Each font's line height is
+.I leading
+(default 1.35) times the face's own ascender-to-descender distance,
+the extra going into the font's ascent; the glyphs themselves are
+unchanged.
+The default suits Plan 9's own text.
+.B -l 1
+gives the face's true metrics, which is what an X client expects,
+since it spaces its own lines; APExp's session fontsrv runs that way.
 .PP
 The fonts are arranged in a two-level tree.
 The root contains directories named for each system font.

@@ -13,6 +13,7 @@
  * absolute path and works wherever the tree is checked out.
  */
 char *fontmap = "/sys/lib/fontsrv.map";
+double leading = 1.35;	/* -l: line spacing over the face's ascender-descender */
 
 static char*
 mappath(char *f)

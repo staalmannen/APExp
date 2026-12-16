@@ -1620,3 +1620,44 @@ about 107. The `scale-8.x`/`textDisp-9.x`/`textTag-16.x` set comes back
 because they ask for sizes no bitmap has (bigger, bold) and get Noto,
 which is the feature `font-44.x` needs; they measure metrics, not a bug.
 
+### On 9front: run 13, and fontsrv's leading
+
+`Total 10027 Passed 9067 Skipped 853 Failed 107`, every file ran.
+**The prediction held to the name**: run 11's list less
+`font-38.5`/`38.6`/`40.2`, nothing new, every one of run 12's 32 text
+regressions gone. Against run 10 (100) it is `font-44.1`/`44.2` fixed
+and ten new, and the ten are now the baseline file's subject
+(`tk-xshim-baseline-failing.txt` is run 13's 107).
+
+**The ten have one cause, and it is not Tk's tolerance.** Each asks for
+a size only Noto has -- `{Helvetica -24}`, `{Helvetica -12 bold}`,
+courier 20 -- and APExp's fontsrv writes every `.font` file's height
+as `(ascender - descender) * 1.35` (`freetype.c:77`, inherited), the
+extra 35% going into the ascent. The SUBFONTS are drawn at the true
+ascender/descender (`mksubfont`), so it is pure leading: right for
+Plan 9's own text, where libdraw spaces lines by the font height, and
+wrong for an X client, which reads a font's ascent and descent as the
+face's and adds its own spacing. Noto Sans at 12/24/27px is 17/33/37
+tall and 23/45/50 with the leading (computed from the TTFs' `hhea`).
+***`frame-12.3` reads it to the pixel***: its result is
+`(h2-h1) - (y2-y1)`, `h1` the 13px courier bitmap, and courier 20 at
+27px is 50 with the leading -- **50 - 13 = 37, the exact failure**, with
+`y2-y1` 0 because a label that tall cannot move the inner frame of a
+40px `place`d box. Without the leading it is 37 tall and fits.
+
+fontsrv takes **`-l leading`** now (default 1.35, so the system's own
+use is unchanged; `fontsrv(4)` and its README say so) and `apexp-sh`'s
+session fontsrv passes **`-l 1`**. *xshim does not undo the factor
+itself*, deliberately: it would have to know which fontsrv served the
+font, and stock 9front's is a different program.
+
+**Not built here** -- fontsrv needs Plan 9's own `<libc.h>`, which this
+host has not got -- and unmeasured on 9front. **Prediction for run
+14**: `frame-12.3` passes; `scale-8.8`/`8.9` probably (true Noto Sans
+Bold 12px is 17, X's helvetica 15, and `identify` at y=28 has some
+slack); the three `textDisp-9.x` and three `textTag-16.x` are
+uncertain, since true Noto at 24px is still 33 against X helvetica's
+~28 and wider. **Refuted if** `frame-12.3` still fails, which would
+mean the leading was not the cause or the session fontsrv was not the
+one answering -- `ps | grep fontsrv` shows its arguments.
+
