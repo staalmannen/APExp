@@ -85,4 +85,5 @@ if(~ $1 -r r rc){
 	echo 'apexp-sh: $SHELL is still bash, so vts-bash still runs bash.'
 	exec rc -i
 }
+
 COLUMNS=32767 exec bash -l

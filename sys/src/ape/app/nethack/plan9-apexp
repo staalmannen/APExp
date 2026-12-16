@@ -21,7 +21,7 @@ ARFLAGS=rv
 PREFIX=/
 
 # Binaries and supporting data.
-HACKDIR=/sys/games/nethackdir
+HACKDIR=$(home)/$(objtype)/nethackdir
 
 # !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 # Careful, this directory is deleted on install.
@@ -29,11 +29,11 @@ HACKDIR=/sys/games/nethackdir
 INSTDIR=$(HACKDIR)
 
 # Save games
-VARDIR=/sys/games/nethackdir
+VARDIR=$(home)/$(objtype)/nethackdir
 
 # Home for nethask.sh wrapper.  If undefined, no wrapper installed.
 # Suggest leaving /usr/games as-is from bsdgames.tgz.
-SHELLDIR=/rc/bin/ape
+SHELLDIR=$(home)/bin/rc
 
 CFLAGS=-O -I../include -USYSV -DBSD -DPLAN9 -DHACKDIR='"$(HACKDIR)"' -DVAR_PLAYGROUND='"$(VARDIR)"' -DNOTTYGRAPHICS -DCURSES_GRAPHICS -DCURSES_DEFINE_ERASE_CHAR -DCURSES_UNICODE -DPDC_WIDE -DCHANGE_COLOR -DPDCURSES
 
