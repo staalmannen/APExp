@@ -4029,3 +4029,56 @@ because it needs `lib/edg` + `cmd/edg`. So anything that ever wants re2c
 **as a tool** cannot live in `cmd`. Nothing does today: php and re2c
 itself both take upstream's pre-generated `bootstrap/` files. *That is
 the thing to check before adding such a package, not afterwards.*
+
+### ocaml: a compat shim that outlived its gap, and the error that saved it
+
+Past the BRE group, the link answered:
+
+```
+pcc -o .../boot/ocamlrun byterun/main.6 byterun/libcamlrun.a \
+        otherlibs/unix/libunix.a otherlibs/str/libstr.a
+getprotobynumber: /amd64/lib/ape/libap.a(getprotobynumber):
+        redefinition: getprotobynumber
+(765)   TEXT    getprotobynumber+0(SB),$16
+```
+
+`plan9/otherlibs/unix/libc/getprotobynumber.c` is six lines returning
+`NULL` — a stub cat-v needed because APE had no `getprotobynumber` —
+and libap has had a real one for some time: `lib/ap/network/proto.c`,
+musl's built-in protocol table, with `getprotoent`, `getprotobyname`,
+`setprotoent` and `endprotoent` beside it, all declared in `<netdb.h>`.
+The shim is dropped; ocaml gets the working one.
+
+***And the diagnostic is what saved the port.*** Had the link resolved
+the other way, ocaml would have built cleanly with
+`Unix.getprotobynumber` answering `Not_found` for every protocol, for
+ever, with nothing to see. **The loud case is the lucky one.** It was
+loud only because both definitions are *archive members* — libunix.a
+and libap.a — and `6l` reports a redefinition when it pulls both; a
+shim compiled into an **object on the link line** would simply have
+won, silently.
+
+**This is the stub-that-answers-nothing family seen from the PORT's
+side**, and the second member after f2c's own `malloc` (recorded under
+the `_apemain` rule): a package supplies a replacement for something
+the platform lacked, the platform acquires it, and nothing connects the
+two. *A port's own compat shims are worth re-reading whenever libap
+grows* — the opposite direction from the hand-answered `config.h`,
+where the port claims a capability the platform has not got.
+
+**No sweep, and the audit says why.** The class lives in port-supplied
+libc replacement directories, and there are five under `external/`:
+ocaml's (this one, plus the same stale duplicate inside the tarball
+directory that the sed audit found), `tk/compat` (no `.c` files),
+`quickts/compat` (one), and libressl's 36, which are **upstream's own
+portability layer, selected by `lib/libressl/mkfile`, in a port that
+links and runs**. A general "a vendored file defines a name libap also
+defines" sweep would be mostly `strlcpy`-shaped noise under
+`#ifndef HAVE_*` guards, which is the gate-nobody-reads shape; the
+bounded audit is written down here instead.
+
+**The archive-member rule has an escape here**: dropping a name from
+`$OFILES` leaves its member in `libunix.a` (`ar vu` replaces by NAME),
+which is the `mcontext.$O` trap — but `cmd/ocaml/mkfile`'s `clean`
+removes `*.a` in every `$DIRS` entry, so `mk clean` there is enough and
+this directory needs no `nuke`.
