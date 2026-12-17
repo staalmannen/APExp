@@ -7,14 +7,19 @@
 #	npm install -D tap	add a devDependency
 #	npm install --omit=dev	(or --production) skip devDependencies
 #	npm view left-pad	registry metadata (also info, show, v)
+#	npm run build -- -x	a package.json script, with pre/post
+#	npm run			list the scripts
+#	npm test, npm start	run test / run start
 #
 # Only what qpm can do is mapped; anything else is refused with a
-# message rather than half done.  There is no `run'/`test'/`start' yet:
-# package.json scripts are sh command lines that call `node'.  For a
-# CommonJS program, qjs-node is the runner.
+# message rather than half done.  Scripts are sh command lines; inside
+# them `node' is qpm's shim, which runs the Node layer, and
+# node_modules/.bin is on PATH.  Outside a script the runner for a
+# CommonJS program is qjs-node -- there is no `node' on $path, on
+# purpose.
 rfork e
 if(~ $#* 0){
-	echo 'usage: npm install [pkg...] | npm view pkg [range] | npm help' >[1=2]
+	echo 'usage: npm install [pkg...] | npm view pkg [range] | npm run [script] | npm test | npm start | npm help' >[1=2]
 	exit usage
 }
 verb=$1
@@ -34,14 +39,20 @@ case install i in isntall add
 	exec qpm install $dev $rest
 case view info show v
 	exec qpm info $*
+case run run-script rum urn
+	exec qpm run $*
+case test t tst
+	exec qpm test $*
+case start
+	exec qpm start $*
 case help -h --help
 	qpm help
 	echo
-	echo 'npm here is qpm: install, view (info, show, v) and help.'
+	echo 'npm here is qpm: install, view (info, show, v), run, test, start and help.'
 	echo 'Run CommonJS programs with qjs-node.'
 case -v --version version
 	echo '10.0.0-qpm'
 case *
-	echo 'npm: '''^$verb^''' is not supported here (qpm does install, view and help)' >[1=2]
+	echo 'npm: '''^$verb^''' is not supported here (qpm does install, view, run, test, start and help)' >[1=2]
 	exit unsupported
 }

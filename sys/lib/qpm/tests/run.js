@@ -552,6 +552,115 @@ try {
   equal(cliInfo.args[0], "left-pad", "cli info pkg");
   equal(cliInfo.args[1], "^1.2.0", "cli info range");
 
+  // ========== qpm run: planning (run-script.js) ==========
+  const { shellQuote, planRun, binDirs, listScripts } = await import("../src/run-script.js");
+  equal(shellQuote("plain-1.0"), "plain-1.0", "shellQuote leaves a safe word bare");
+  equal(shellQuote("a b"), "'a b'", "shellQuote quotes a space");
+  equal(shellQuote("it's"), "'it'\\''s'", "shellQuote closes, escapes and reopens a quote");
+  equal(shellQuote(""), "''", "shellQuote keeps an empty argument");
+  equal(shellQuote("$HOME"), "'$HOME'", "shellQuote stops expansion");
+  equal(binDirs("/a/b").join(" "), "/a/b/node_modules/.bin /a/node_modules/.bin /node_modules/.bin",
+    "binDirs walks up, nearest first");
+  equal(binDirs("/a/node_modules/x").join(" "),
+    "/a/node_modules/x/node_modules/.bin /a/node_modules/.bin /node_modules/.bin",
+    "binDirs never makes node_modules/node_modules/.bin");
+  const runManifest = {
+    name: "demo", version: "1.0.0",
+    scripts: { prebuild: "echo pre", build: "make", postbuild: "echo post", test: "t" }
+  };
+  const runCtx = { rootDir: "/p", initCwd: "/p/sub", extraPath: ["/qpm/shim"] };
+  const rp = planRun(runManifest, "build", ["a b"], runCtx);
+  equal(rp.steps.map((x) => x.event).join(","), "prebuild,build,postbuild", "run order is pre, main, post");
+  equal(rp.steps[1].command, "make 'a b'", "run appends quoted args to the main script");
+  equal(rp.steps[0].command, "echo pre", "run does not append args to pre");
+  equal(rp.steps[2].command, "echo post", "run does not append args to post");
+  equal(rp.steps[1].env.npm_lifecycle_event, "build", "run sets npm_lifecycle_event");
+  equal(rp.steps[0].env.npm_lifecycle_event, "prebuild", "pre step's own event name");
+  equal(rp.steps[1].env.npm_lifecycle_script, "make", "npm_lifecycle_script is the script, not the args");
+  equal(rp.steps[1].env.npm_package_name + "@" + rp.steps[1].env.npm_package_version, "demo@1.0.0",
+    "run sets npm_package_name and _version");
+  equal(rp.steps[1].env.npm_package_json, "/p/package.json", "run sets npm_package_json");
+  equal(rp.steps[1].env.INIT_CWD, "/p/sub", "run sets INIT_CWD to where it was typed");
+  equal(rp.steps[1].env.npm_command, "run-script", "npm_command for run");
+  equal(planRun(runManifest, "test", [], runCtx).steps[0].env.npm_command, "test", "npm_command for test");
+  equal(rp.pathPrepend.join(" "), "/p/node_modules/.bin /node_modules/.bin /qpm/shim",
+    "PATH gets every .bin, then the node shim");
+  truth(planRun(runManifest, "nope", [], runCtx).missing, "a missing script is reported missing");
+  truth(planRun(runManifest, "start", [], runCtx).missing, "start with no script and no server.js is missing");
+  equal(planRun(runManifest, "start", [], Object.assign({ hasServerJs: true }, runCtx)).steps[0].command,
+    "node server.js", "start defaults to node server.js when it exists");
+  equal(planRun(runManifest, "test", [], runCtx).steps.length, 1, "no pre/post means one step");
+  equal(listScripts(runManifest).join("|"),
+    "Lifecycle scripts included in demo:|  test|    t|\navailable via `npm run-script`:|  prebuild|    echo pre|  build|    make|  postbuild|    echo post",
+    "listScripts groups lifecycle scripts first");
+  equal(listScripts({}).length, 0, "no scripts lists nothing");
+  const cliRun = parseArgs(["run", "build", "x", "--if-present", "-s", "--", "--watch", "-v"]);
+  equal(cliRun.command + " " + cliRun.args.join(","), "run build,x", "cli run name and positional args");
+  equal(cliRun.flags.rest.join(","), "--watch,-v", "cli -- passes options through untouched");
+  truth(cliRun.flags.ifPresent && cliRun.flags.silent, "cli --if-present and -s");
+
+  // ========== qpm run: through runCli with a recording host ==========
+  const { runCli } = await import("../src/cli.js");
+  function runHost(files, statuses) {
+    const calls = [];
+    return {
+      calls,
+      host: {
+        httpGet: async () => { throw new Error("no network in tests"); },
+        readText: async (p) => { if (!(p in files)) throw new Error("ENOENT " + p); return files[p]; },
+        writeText: async () => {}, readBytes: async () => new Uint8Array(0), writeBytes: async () => {},
+        mkdirp: async () => {}, exists: async (p) => p in files, removeTree: async () => {},
+        rename: async () => {}, pathJoin: (...a) => a.join("/").replace(/\/+/g, "/"),
+        cwd: () => "/proj/src",
+        nodeShimDir: "/qpm/shim",
+        runShell: async (cmd, o) => { calls.push([cmd, o.cwd, o.env.npm_lifecycle_event]); return statuses.shift() || 0; }
+      }
+    };
+  }
+  const runFiles = { "/proj/package.json": JSON.stringify(runManifest) };
+  const quiet = () => {};
+  let rh = runHost(runFiles, [0, 0, 0]);
+  equal(await runCli({ argv: ["run", "build", "--", "-x"], host: rh.host, log: quiet, err: quiet }), 0, "runCli run exits 0");
+  equal(rh.calls.map((c) => c[0]).join(";"), "echo pre;make -x;echo post", "runCli runs pre, main + args, post");
+  equal(rh.calls[0][1], "/proj", "runCli finds the package root above the cwd");
+  rh = runHost(runFiles, [0, 3, 0]);
+  equal(await runCli({ argv: ["run", "build"], host: rh.host, log: quiet, err: quiet }), 3, "runCli returns the failing status");
+  equal(rh.calls.length, 2, "runCli stops at the first failure: post does not run");
+  rh = runHost(runFiles, []);
+  equal(await runCli({ argv: ["run", "nope"], host: rh.host, log: quiet, err: quiet }), 1, "a missing script is status 1");
+  equal(await runCli({ argv: ["run", "nope", "--if-present"], host: rh.host, log: quiet, err: quiet }), 0,
+    "--if-present makes a missing script status 0");
+  equal(await runCli({ argv: ["test"], host: rh.host, log: quiet, err: quiet }), 0, "qpm test is run test");
+  equal(rh.calls.map((c) => c[2]).join(","), "test", "qpm test ran the test script");
+  rh = runHost({}, []);
+  equal(await runCli({ argv: ["run", "x"], host: rh.host, log: quiet, err: quiet }), 1, "run with no package.json fails");
+
+  // ========== node_modules/.bin (bin-links.js) ==========
+  const { declaredBins, planBins, interpreterFor, wrapperText } = await import("../src/bin-links.js");
+  equal(JSON.stringify(declaredBins({ name: "@s/tool", bin: "./cli.js" })), '[["tool","cli.js"]]',
+    "a string bin is named after the package, scope dropped");
+  equal(JSON.stringify(declaredBins({ name: "x", bin: { a: "bin/a.js", b: "./b" } })), '[["a","bin/a.js"],["b","b"]]',
+    "an object bin maps names to files");
+  equal(declaredBins({ name: "x", bin: { "../evil": "a.js", ok: "../../etc/passwd", abs: "/bin/sh", "a/b": "c" } }).length, 0,
+    "bin names that climb or targets that escape are dropped");
+  equal(declaredBins({ name: "x" }).length, 0, "no bin field, no bins");
+  const binPlan = planBins([
+    { dir: "direct", manifest: { name: "direct", bin: { tool: "d.js" } } },
+    { dir: "transitive", manifest: { name: "transitive", bin: { tool: "t.js", other: "o.js" } } }
+  ], new Set(["direct"]));
+  equal(binPlan.get("tool"), "direct/d.js", "a direct dependency wins a bin name");
+  equal(binPlan.get("other"), "transitive/o.js", "a transitive dependency's other bins still link");
+  equal(interpreterFor("#!/usr/bin/env node"), "node", "env node is node");
+  equal(interpreterFor("#!/usr/local/bin/node --harmony"), "node", "an absolute node is node");
+  equal(interpreterFor("'use strict'"), "node", "no #! means node");
+  equal(interpreterFor("#!/bin/sh"), "sh", "#!/bin/sh is sh");
+  equal(interpreterFor("#!/usr/bin/env bash"), "sh", "env bash runs under sh here");
+  equal(interpreterFor("#!/usr/bin/env python3"), "python3", "other interpreters by name");
+  equal(wrapperText("t", "p/bin/t.js", "node").split("\n")[2], 'exec node "${0%/*}/../p/bin/t.js" "$@"',
+    "the wrapper execs the interpreter on a path relative to .bin");
+  equal(wrapperText("t", 'p/a"$b.js', "node").split("\n")[2], 'exec node "${0%/*}/../p/a\\"\\$b.js" "$@"',
+    "the wrapper escapes \" and $ inside its double quotes");
+
 } catch (error) {
   console.log("FAIL after " + assertions + " assertions");
   if (failures.length) {

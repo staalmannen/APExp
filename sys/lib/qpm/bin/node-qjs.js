@@ -17,13 +17,19 @@ if (argv.length === 0 || argv[0] === "-h" || argv[0] === "--help") {
   std.out.puts("usage: node-qjs script.js [args...]\n       node-qjs -e 'code' [args...]\n" +
     "       node-qjs --builtins\n");
   std.exit(argv.length === 0 ? 1 : 0);
+} else if (argv[0] === "-v" || argv[0] === "--version") {
+  // the version process.version reports, so a script comparing the two agrees
+  std.out.puts(process.version + "\n");
+  std.exit(0);
 } else if (argv[0] === "--builtins") {
   std.out.puts(builtinModules.join("\n") + "\n");
   std.exit(0);
 } else if (argv[0] === "-e" || argv[0] === "--eval" || argv[0] === "-p" || argv[0] === "--print") {
   const code = argv[0].startsWith("-p") || argv[0] === "--print"
     ? "console.log(eval(" + JSON.stringify(argv[1] || "") + "))" : (argv[1] || "");
-  runEval(code, argv.slice(2));
+  // like node, a `--' straight after the code ends node's options and is dropped
+  const rest = argv.slice(2);
+  runEval(code, rest[0] === "--" ? rest.slice(1) : rest);
 } else {
   runMain(argv[0], argv.slice(1));
 }

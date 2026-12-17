@@ -15,12 +15,23 @@ export function parseArgs(argv) {
     dev: false,
     saveDev: false,
     json: false,
-    help: false
+    help: false,
+    ifPresent: false,
+    silent: false,
+    rest: []
   };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--dir" || a === "-C") {
+    if (a === "--") {
+      // everything after `--' belongs to the script (`qpm run x -- args')
+      flags.rest = argv.slice(i + 1);
+      break;
+    } else if (a === "--if-present") {
+      flags.ifPresent = true;
+    } else if (a === "--silent" || a === "-s") {
+      flags.silent = true;
+    } else if (a === "--dir" || a === "-C") {
       flags.dir = argv[++i];
     } else if (a === "--registry") {
       flags.registry = argv[++i];

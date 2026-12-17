@@ -11,6 +11,13 @@
 //   - redirects are not followed (curl runs without -L), so a 3xx comes
 //     back as a status, which fetchJSON/fetchBytes report as an error.
 //
+// runShell (for `qpm run') hands one command line to /bin/sh; the
+// environment and directory go in as a preamble of sh assignments rather
+// than through os.exec's env option, which REPLACES the environment and
+// would have to round-trip every variable Plan 9 keeps in /env.
+// nodeShimDir is qpm's own shim/, whose `node' runs the Node layer, so
+// that script lines saying `node x.js' work with no Node installed.
+//
 // hash and extractTarGz are pure JS (sha.js, inflate.js, tar-core.js),
 // since QuickJS has neither a crypto module nor zlib.
 
@@ -62,6 +69,21 @@ function normalize(p) {
   }
   const s = out.join("/");
   return abs ? "/" + s : (s || ".");
+}
+
+/** sh-quote one word. */
+function q(s) {
+  return "'" + String(s).replace(/'/g, "'\\''") + "'";
+}
+
+/** qpm's own root, from this module's name (src/host-qjs.js). */
+function qpmRoot() {
+  let me = String(import.meta.url || "").replace(/^file:\/\//, "");
+  if (!me.startsWith("/")) {
+    const [cwd] = os.getcwd();
+    me = cwd + "/" + me;
+  }
+  return normalize(me.replace(/\/[^/]*$/, "") + "/..");
 }
 
 export function createQjsHost() {
@@ -171,6 +193,30 @@ export function createQjsHost() {
 
     async hash(algo, data) {
       return hashBytes(algo, data);
+    },
+
+    nodeShimDir: qpmRoot() + "/shim",
+
+    async runShell(command, options) {
+      const o = options || {};
+      let pre = "";
+      if (o.cwd) pre += "cd " + q(o.cwd) + " || exit 1\n";
+      for (const k of Object.keys(o.env || {})) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) continue;
+        pre += k + "=" + q(o.env[k]) + "; export " + k + "\n";
+      }
+      if (o.pathPrepend && o.pathPrepend.length) {
+        pre += "PATH=" + q(o.pathPrepend.join(":")) + "${PATH:+:$PATH}; export PATH\n";
+      }
+      std.out.flush();
+      std.err.flush();
+      const status = os.exec(["/bin/sh", "-c", pre + command], { block: true });
+      return status < 0 ? 128 - status : status;
+    },
+
+    async makeExecutable(path) {
+      const status = os.exec(["chmod", "+x", path], { block: true, usePath: true });
+      if (status !== 0) throw new Error("chmod +x " + path + " failed (status " + status + ")");
     },
 
     async extractTarGz(data, destination) {

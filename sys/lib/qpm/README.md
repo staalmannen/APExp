@@ -64,9 +64,10 @@ the qpm tree from its own path (or from `$QPMROOT`):
 bin/qpm install --dir /path/to/project
 ```
 
-`scripts/qpm-ladder` (also rc) checks a machine in eleven rungs, from "qjs
+`scripts/qpm-ladder` (also rc) checks a machine in thirteen rungs, from "qjs
 prints" through curl, `std.popen`, the test suite, `info`, a one-package
-and a nested install, a repeat install, the wrapper, and the Node layer. Every rung runs
+and a nested install, a repeat install, the wrapper, the Node layer, and
+`qpm run` with a linked `node_modules/.bin`. Every rung runs
 and prints PASS or FAIL; the first FAIL is the one to read:
 
 ```sh
@@ -80,6 +81,42 @@ crypto module and no zlib, so `install` uses pure-JS replacements:
 and gzip, with the CRC-32 and length trailer checked). An install under
 qjs produces the same `node_modules` tree and the same `package-lock.json`
 as one under Node.
+
+## Running package.json scripts: `qpm run`
+
+```sh
+qpm run                   # list the scripts
+qpm run build -- --watch  # prebuild, build --watch, postbuild
+qpm test                  # also: qpm start
+```
+
+As npm does: `pre<name>`, `<name>` and `post<name>` run in order through
+`sh -c` in the package root (the nearest directory with a `package.json`),
+the first non-zero status stops the run and becomes qpm's own, and
+arguments (positional, or after `--`) go to the main script only, quoted
+for sh. Every `node_modules/.bin` from the root upwards is put on `PATH`,
+and `npm_lifecycle_event`, `npm_lifecycle_script`, `npm_package_name`,
+`npm_package_version`, `npm_package_json`, `npm_command` and `INIT_CWD`
+are set. `start` with no script runs `node server.js` if it exists.
+`--if-present` makes a missing script succeed; `-s` stops the echo.
+
+Under QuickJS a script line saying `node x.js` runs the Node layer below:
+`shim/node` is on `PATH` after the `.bin` directories, and only there, so
+nothing outside a script is told that Node is installed.
+
+`install` writes `node_modules/.bin` for the `bin` entries of the packages
+at the top of `node_modules`, a direct dependency winning a name two
+packages claim. They are two-line sh scripts rather than npm's symlinks --
+Plan 9 has neither symlinks nor `/usr/bin/env` -- that name the
+interpreter from the target's `#!` line (`node` when there is none):
+
+```sh
+#!/bin/sh
+exec node "${0%/*}/../semver/bin/semver.js" "$@"
+```
+
+Lifecycle scripts of INSTALLED packages (`preinstall`, `install`,
+`postinstall`) are never run.
 
 ## Running what you install: the Node layer
 

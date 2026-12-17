@@ -4,7 +4,7 @@
 #	rc scripts/qpm-ladder
 #	rc scripts/qpm-ladder >/tmp/qpm-ladder.out >[2=1]
 #
-# Eleven rungs, cheapest first; each prints PASS or FAIL and the run goes
+# Thirteen rungs, cheapest first; each prints PASS or FAIL and the run goes
 # on, so one failure does not hide the rungs after it.  The useful
 # answer is the FIRST failure: every rung needs the ones above it, so a
 # later failure under an earlier one says nothing new.
@@ -22,8 +22,13 @@
 #  10  the Node layer runs tests/node-fixture/app.js and prints exactly
 #      what real Node printed (expected.txt): require, exports, cycles
 #  11  the Node layer require()s packages that rung 7 installed
+#  12  `qpm run': pre/main/post in order, args after -- reach the main
+#      script, `node' in a script line is the Node layer (shim/node),
+#      and a failing script's status stops the run and is reported
+#  13  install links node_modules/.bin (semver@6.3.1's `semver') and a
+#      script calling it by bare name runs it
 #
-# Network rungs (2, 5-9) need https://registry.npmjs.org.  Everything is
+# Network rungs (2, 5-9, 13) need https://registry.npmjs.org.  Everything is
 # written under /tmp/qpm-ladder.$pid; nothing in the qpm tree changes.
 # rc and not bash, for the reason qjs-ladder gives: a harness written in
 # the shell it depends on dies with it.
@@ -158,7 +163,27 @@ if(~ $"got 'function true') r=yes
 verdict 11 'want function true, got '^$"got
 
 echo
-echo 'qpm-ladder: passed '^$#passed^' of 11'
+echo '--- 12: qpm run: scripts, args, the node shim, exit status'
+project p12 '{"name":"ladder12","version":"1.0.0","scripts":{"pretest":"echo pre","test":"node -e \"console.log(''t:''+process.argv[1])\"","posttest":"echo post","fail":"exit 3","after":"echo never"}}'
+qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p12 test -- x >$tmp/out >[2=1]
+got=`{cat $tmp/out}
+qjs --std -m $root/bin/qpm-qjs.js run --dir $tmp/p12 fail >$tmp/out2 >[2=1]
+r=no
+if(~ $"got 'pre t:x post' && grep 'fail exited with status 3' $tmp/out2 >/dev/null) r=yes
+if(~ $r no) cat $tmp/out2 >>$tmp/out
+verdict 12 'want pre t:x post and status 3 reported, got '^$"got
+
+echo
+echo '--- 13: install links node_modules/.bin, run finds it'
+project p13 '{"name":"ladder13","scripts":{"v":"semver 1.2.3 -r ^1"},"dependencies":{"semver":"6.3.1"}}'
+qjs --std -m $root/bin/qpm-qjs.js install --dir $tmp/p13 >$tmp/out >[2=1]
+got=`{qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p13 v >[2=1]}
+r=no
+if(test -f $tmp/p13/node_modules/.bin/semver && ~ $"got 1.2.3) r=yes
+verdict 13 'want node_modules/.bin/semver and 1.2.3, got '^$"got
+
+echo
+echo 'qpm-ladder: passed '^$#passed^' of 13'
 if(~ $#failed 0) echo 'qpm-ladder: COMPLETE, every rung passed'
 if(! ~ $#failed 0) echo 'qpm-ladder: first failure is rung '^$failed(1)^'; read that one first'
 rm -rf $tmp
