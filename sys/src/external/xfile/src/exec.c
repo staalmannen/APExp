@@ -16,6 +16,67 @@
 #include "exec.h"
 #include "debug.h"
 
+/*
+ * APExp: NO_VFORK replaces vfork() with fork() plus a close-on-exec error
+ * pipe.  The spawners below read the child's errno out of a volatile local,
+ * which works only because vfork's child shares the parent's memory; after
+ * a plain fork() that store lands in the child's own copy and a failed exec
+ * would be reported as success.  POSIX.1-2008 removed vfork and Plan 9 has
+ * none.  The pipe gives the same answer at the same moment: the write end
+ * closes on a successful exec, so the parent's read returns 0, and a failed
+ * exec writes the errno before _exit.  Without NO_VFORK this is upstream.
+ */
+#ifdef NO_VFORK
+#include <fcntl.h>
+
+static pid_t spawn_fork(int *fd)
+{
+	int p[2];
+	pid_t pid;
+
+	*fd = -1;
+	if(pipe(p) == -1) return -1;
+	if(fcntl(p[1], F_SETFD, FD_CLOEXEC) == -1) {
+		close(p[0]);
+		close(p[1]);
+		return -1;
+	}
+	pid = fork();
+	if(pid == 0) {
+		close(p[0]);
+		*fd = p[1];
+	} else {
+		close(p[1]);
+		if(pid == -1)
+			close(p[0]);
+		else
+			*fd = p[0];
+	}
+	return pid;
+}
+
+/* in the child, after a failed exec */
+static void spawn_report(int fd, int errval)
+{
+	if(errval) write(fd, &errval, sizeof errval);
+}
+
+/* in the parent: blocks until the child has exec'd or reported */
+static void spawn_collect(int fd, volatile int *errval)
+{
+	int e;
+	ssize_t n;
+
+	do n = read(fd, &e, sizeof e); while(n == -1 && errno == EINTR);
+	if(n == sizeof e) *errval = e;
+	close(fd);
+}
+#else
+#define spawn_fork(fd) vfork()
+#define spawn_report(fd, errval)
+#define spawn_collect(fd, errval)
+#endif
+
 static inline int is_space(char c);
 static char* get_var_value(const struct env_var_rec*, const char*);
 
@@ -328,6 +389,7 @@ int spawn_cs_command(const char *cmd_spec)
 	char *str;
 	char **argv;
 	volatile int errval = 0;
+	int spawn_fd;
 	
 	
 	str = strdup(cmd_spec);
@@ -336,13 +398,16 @@ int spawn_cs_command(const char *cmd_spec)
 	if( (errval = split_arguments(str, &argv, NULL)) )
 		return errval;
 	
-	pid = vfork();
+	pid = spawn_fork(&spawn_fd);
 	if(pid == 0){
 		if( (setsid() == -1) || (execvp(argv[0], argv) == -1) )
 			errval = errno;
+		spawn_report(spawn_fd, errval);
 		_exit(0);
 	}else if(pid == -1){
 		errval = errno;
+	}else{
+		spawn_collect(spawn_fd, &errval);
 	}
 	
 	free(str);
@@ -359,6 +424,7 @@ int spawn_command(const char *cmd, char * const *args, size_t nargs)
 {
 	pid_t pid;
 	volatile int errval = 0;
+	int spawn_fd;
 	char **argv;
 	size_t i = 0;
 	
@@ -371,15 +437,18 @@ int spawn_command(const char *cmd, char * const *args, size_t nargs)
 	argv[0] = (char*)cmd;
 	argv[nargs + 1] = NULL;
 	
-	pid = vfork();
+	pid = spawn_fork(&spawn_fd);
 	if(pid == 0) {
 		setsid();
 		
 		if(execvp(cmd, argv) == (-1))
 			errval = errno;
+		spawn_report(spawn_fd, errval);
 		_exit(0);
 	} else if(pid == -1) {
 		errval = errno;
+	} else {
+		spawn_collect(spawn_fd, &errval);
 	}
 
 	free(argv);
@@ -394,16 +463,20 @@ int spawn_exe(const char *cmd)
 {
 	pid_t pid;
 	volatile int errval = 0;
+	int spawn_fd;
 	
-	pid = vfork();
+	pid = spawn_fork(&spawn_fd);
 	if(pid == 0){
 		setsid();
 		
 		if(execl(cmd, cmd, NULL) == (-1))
 			errval = errno;
+		spawn_report(spawn_fd, errval);
 		_exit(0);
 	}else if(pid == -1){
 		errval = errno;
+	}else{
+		spawn_collect(spawn_fd, &errval);
 	}
 	return errval;
 }

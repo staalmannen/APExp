@@ -58,7 +58,8 @@ CC=pcc
 LD=pcc
 # PREFIX must reach the compiler as a C STRING: rc strips the outer quotes,
 # so '-DPREFIX=/' handed cpp a bare / and main.c:790 read build_path(NULL, /, ...)
-CFLAGS= -c -I. -I$XFSRC '-DPREFIX="/"'
+# NO_VFORK: Plan 9 has no vfork; exec.c's APExp arm uses an error pipe instead
+CFLAGS= -c -I. -I$XFSRC '-DPREFIX="/"' -DNO_VFORK
 
 %.$O: $XFSRC/%.c
 	$CC $CFLAGS $XFSRC/$stem.c
