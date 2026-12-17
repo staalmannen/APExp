@@ -1952,3 +1952,44 @@ answers, never whether the answers are right.
 **Deliberately excludes** `otherlibs/unix` and `otherlibs/str`: socket,
 termios, directory and signal glue written against APE's headers, so a
 gcc compile of them measures glibc.
+
+## `sizeofneg-test.c` — the one whose subject the host harness cannot see
+
+**From** ocaml's `boot/ocamlc` dying at `fault read addr=0x100b77bc8`.
+`caml/mlvalues.h:174` is `Tag_val(val)` = `p[-sizeof(value)]`, C's
+64-bit `0xFFFFFFFFFFFFFFF8` wrapping to `p-8`; kencc negates in 32 bits
+and zero-extends, giving `p + 4294967288`, and
+`0xb77bd0 + 0xfffffff8 == 0x100b77bc8` exactly.
+
+**Why a test rather than a note or a sweep.** It is the third symptom of
+one root (`sizeof` is 32 bits here) after php's 4GB `exit()` and the
+missing-prototype truncation, and the first that produces a wrong
+*address*; it is silent, with the fault landing far from the macro; and
+**the host harness is blind to it** — `hostkencc`'s `6c` has a 64-bit
+`long`, so `sizeof` is 64 bits there and both spellings are correct.
+`ocaml-mirror.sh` answers `compiled 48, errors 0` before and after the
+fix. *That is the "UNSOUND for anything keyed on `long` being 32 bits"
+limit biting in the exact place it was written down for, and it is why
+this has to run on the VM.*
+
+**The sweep was measured and declined.** A tight grep for unary minus on
+`sizeof` — in a subscript, after `=`, or parenthesised — over every
+`.c`/`.h` under `sys/` finds **one file in the tree**. The 536 loose
+hits are binary `a - sizeof(b)`, which is fine: subtracting 8 is 8 at
+any width. One occurrence is not a population, so the standing guard is
+this test.
+
+**Sections.** 1 is the bare upstream spelling and 2 negates into a
+variable first, which separates "the index expression is 32-bit" from
+"the subscript conversion is wrong" — two bugs that would both fail 1.
+3 is the workaround every caller here must use. **4 checks it is still
+an L-VALUE**, which is why the fix cannot be a helper function: ocaml
+assigns through `Tag_val`. **5 is the control** — the non-negated
+`p[sizeof(value)-1]`, which must pass, since if it failed the claim
+would be about `sizeof` in subscripts generally rather than about the
+negation. 6 states the arithmetic with no pointer in it, so the reader
+sees `0xFFFFFFF8` directly.
+
+**0 failures on gcc** with `-Wall -Wextra`; 1, 2 and 6 are expected to
+fail on APExp until the compiler deviation is taken, and 3, 4 and 5 must
+pass on both.
