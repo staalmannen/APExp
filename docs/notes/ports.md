@@ -3528,9 +3528,11 @@ QuickTS's own `os.platform` falls through to `linux` on Plan 9.
 **`sys/lib/qpm/scripts/qpm-ladder`** is the instrument: eleven rungs from
 "qjs prints" through curl, `std.popen`, the 261-assertion suite, `info`,
 a single and a nested install, a repeat install, the wrapper, the
-fixture and a `require` of an installed package. **9 of 9 passed on the
-VM** before rungs 10 and 11 existed; those two have run only under
-Byron's rc on the host. Its control is a `curl` that always fails, and
+fixture and a `require` of an installed package. **11 of 11 pass on
+the VM**, from the installed copy in a fresh `apexp-sh`
+(`rc /sys/lib/qpm/scripts/qpm-ladder`), and `npm install lodash`
+followed by `qjs-node -e` requiring it prints `[ [ 1, 2 ], [ 3, 4 ] ]`
+-- the whole chain, rc wrapper to Node layer, measured end to end. Its control is a `curl` that always fails, and
 the ladder must then fail rung 2 and every network rung after it while
 1, 3 and 4 pass.
 
