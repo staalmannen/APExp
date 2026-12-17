@@ -70,6 +70,51 @@ managed(xs_win *c)
 		&& !xs_prop_has(c, XA_WM_TRANSIENT_FOR);
 }
 
+/*
+ * XS_WMTRACE=1 in the environment prints the policy's decisions to fd 2:
+ * every map and configure of a top-level and of a top-level's child (Xt's
+ * shell resizing its one child is the second), with what was asked and
+ * what the window has afterwards.  Off by default, as XS_VERBOSE is, since
+ * Tcl's exec reads any stderr as failure.
+ */
+static int
+wmtrace(void)
+{
+	static int on = -1;
+	char *e;
+
+	if(on < 0){
+		e = getenv("XS_WMTRACE");
+		on = e != nil && *e != 0 && strcmp(e, "0") != 0;
+		free(e);
+	}
+	return on;
+}
+
+static void
+trace(char *op, xs_win *c, unsigned int mask, XWindowChanges *wc)
+{
+	xs_win *r;
+
+	if(!wmtrace())
+		return;
+	r = xs_win_root();
+	if(c->parent != r && (c->parent == nil || c->parent->parent != r))
+		return;
+	fprint(2, "xshim-wm: %s 0x%lux %s", op, (ulong)c->id,
+		c->parent == r ? "top" : "child-of-top");
+	if(c->parent == r)
+		fprint(2, " override=%d transient=%d managed=%d", c->override,
+			xs_prop_has(c, XA_WM_TRANSIENT_FOR), managed(c));
+	if(wc != nil)
+		fprint(2, " asked%s%s%s%s %d,%d %dx%d",
+			mask & CWX ? " x" : "", mask & CWY ? " y" : "",
+			mask & CWWidth ? " w" : "", mask & CWHeight ? " h" : "",
+			wc->x, wc->y, wc->width, wc->height);
+	fprint(2, " -> mapped=%d %d,%d %udx%ud root %udx%ud\n", c->mapped,
+		c->x, c->y, c->w, c->h, r->w, r->h);
+}
+
 /* set c's geometry to the root's; 1 if anything changed */
 static int
 fill(xs_win *c)
@@ -96,9 +141,11 @@ xs_wm_refill(void)
 {
 	xs_win *c;
 
-	for(c = xs_win_root()->first; c != nil; c = c->next)
+	for(c = xs_win_root()->first; c != nil; c = c->next){
 		if(c->mapped && managed(c) && fill(c))
 			xs_event_struct(c, ConfigureNotify);
+		trace("rio-resize", c, 0, nil);
+	}
 }
 
 Window
@@ -167,6 +214,7 @@ XMapWindow(Display *dpy, Window w)
 		if(managed(c) && fill(c))
 			xs_event_struct(c, ConfigureNotify);
 		c->mapped = 1;
+		trace("map", c, 0, nil);
 		xs_event_struct(c, MapNotify);
 		xs_event_visibility(c);
 		xs_exposetree(c);
@@ -340,6 +388,7 @@ XConfigureWindow(Display *dpy, Window w, unsigned int mask, XWindowChanges *wc)
 	 * asked: the notify reports what it has, as a manager's refusal does */
 	if(c->mapped && managed(c) && fill(c))
 		changed = 1;
+	trace("configure", c, mask, wc);
 	if(mask & (CWX|CWY|CWWidth|CWHeight|CWBorderWidth|CWStackMode))
 		xs_event_struct(c, ConfigureNotify);
 	if(changed && xs_win_viewable(c)){
