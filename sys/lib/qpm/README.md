@@ -189,3 +189,7 @@ error so the JavaScript shell reports the failure (and exits unsuccessfully).
 
 The exact invocation may vary with how QuickJS is built and how module loading
 is configured.
+
+## License
+
+MIT -- see [LICENSE](LICENSE).
