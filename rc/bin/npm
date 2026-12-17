@@ -1,0 +1,47 @@
+#!/bin/rc
+# npm -- npm's commands, answered by qpm.
+#
+#	npm install			install package.json's dependencies,
+#				devDependencies included, as npm does
+#	npm install lodash	add a package and install
+#	npm install -D tap	add a devDependency
+#	npm install --omit=dev	(or --production) skip devDependencies
+#	npm view left-pad	registry metadata (also info, show, v)
+#
+# Only what qpm can do is mapped; anything else is refused with a
+# message rather than half done.  There is no `run'/`test'/`start' yet:
+# package.json scripts are sh command lines that call `node'.  For a
+# CommonJS program, qjs-node is the runner.
+rfork e
+if(~ $#* 0){
+	echo 'usage: npm install [pkg...] | npm view pkg [range] | npm help' >[1=2]
+	exit usage
+}
+verb=$1
+shift
+switch($verb){
+case install i in isntall add
+	dev=--dev
+	rest=()
+	for(a in $*){
+		switch($a){
+		case --production '--omit=dev'
+			dev=()
+		case *
+			rest=($rest $a)
+		}
+	}
+	exec qpm install $dev $rest
+case view info show v
+	exec qpm info $*
+case help -h --help
+	qpm help
+	echo
+	echo 'npm here is qpm: install, view (info, show, v) and help.'
+	echo 'Run CommonJS programs with qjs-node.'
+case -v --version version
+	echo '10.0.0-qpm'
+case *
+	echo 'npm: '''^$verb^''' is not supported here (qpm does install, view and help)' >[1=2]
+	exit unsupported
+}

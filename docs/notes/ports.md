@@ -3477,6 +3477,68 @@ gcc-built qjs does, byte counts and error text included --
 `ReferenceError: 'xyz' is not defined` and its stack line, `--std`,
 `std.out`/`std.err`, every native call, and `hello from QuickJS`.
 
+## qpm: an npm-compatible package manager on QuickTS, and a Node layer
+
+**`sys/lib/qpm` is GENERATED** from the qpm repository
+(`staalmannen/qpm`) by its `scripts/export-to-apexp.sh`;
+`sys/lib/qpm/SOURCE` names the commit. Edit qpm and export again --
+never the copy. `mount-include` binds this tree's `sys/lib` over
+`/sys/lib`, so it is `/sys/lib/qpm` inside `apexp-sh` with no bind of its
+own. Three rc wrappers in `rc/bin`, which `apexp-sh` binds over `/bin`:
+`qpm`; `npm`, which maps npm's verbs onto it (`install`/`i`/`add`,
+`view`/`info`/`show`, `help`, `--version`, and refuses the rest by name);
+and `qjs-node`, the Node layer's runner. All three take `$QPMROOT` to look
+somewhere other than `/sys/lib/qpm`.
+
+**`qjs-node` is deliberately not called `node`**: a build that asks
+`node --version` must not be told a real Node is present when there is
+no `stream`, `http` or ES-module `require`.
+
+**What it took on the APExp side was three libap fixes, none of them
+qpm's**: QuickTS printing nothing (the enum bit-field above); every
+`https://` curl hanging in its TLS shutdown (`SOCK_NONBLOCK` was 0,
+`socknonblock-test`); and `popen()`/`system()` running no shell at all
+under `apexp-sh`, because they exec'd stock APE's `/bin/ape/sh`
+(`popen-test`, `_shexec`). The last one made `std.urlGet` return an
+object with no `status`, which qpm's own check
+`status < 200 || status >= 300` let through as a success -- *false for
+undefined on both sides* -- so the symptom was `Unexpected end of JSON
+input` rather than a network error. Found by the ladder's control (a
+`curl` that always fails), fixed in qpm by testing for a number in range.
+
+**QuickJS has no crypto and no zlib**, so qpm carries pure-JS SHA-1/
+256/384/512 and a DEFLATE/gzip decoder, each cross-checked against
+Node's on the host (228 and 62 cases, 0 differences) before the VM saw
+them. An install under qjs gives a `node_modules` tree and lockfile
+byte-identical to one under Node.
+
+**The Node layer** (`node/` in qpm) is `require()` with Node's
+resolution (main, the node_modules walk, `exports` with conditions,
+subpaths and patterns), `process`, `Buffer`, `console`, timers, and
+path/fs/util/events/assert/os/tty/child_process(`*Sync`)/crypto/zlib
+(decompression)/url(file URLs). Anything else throws "not available"
+rather than half-working. A program ends when no timer is pending, which
+is what lets a late `process.exitCode` be honoured. A 28-check script
+over 21 real packages prints the same under it as under real Node except
+fast-glob, which needs `stream`; `tests/node-fixture/expected.txt` was
+printed by real Node and is the offline check. `process.platform` is
+`plan9` there, detected from `/dev/sysname` and `$cputype`, because
+QuickTS's own `os.platform` falls through to `linux` on Plan 9.
+
+**`sys/lib/qpm/scripts/qpm-ladder`** is the instrument: eleven rungs from
+"qjs prints" through curl, `std.popen`, the 261-assertion suite, `info`,
+a single and a nested install, a repeat install, the wrapper, the
+fixture and a `require` of an installed package. **9 of 9 passed on the
+VM** before rungs 10 and 11 existed; those two have run only under
+Byron's rc on the host. Its control is a `curl` that always fails, and
+the ladder must then fail rung 2 and every network rung after it while
+1, 3 and 4 pass.
+
+**Not done**: `npm run`/`test`/`start` (package.json scripts are sh
+command lines that call `node`), redirects (curl runs without `-L`),
+ES-module packages through `require`, and `--omit=dev` does not PRUNE
+dev packages already installed.
+
 ## The archivers: a local round trip, and lz4's threadpool
 
 `sys/lib/tests/archive-roundtrip` exists because the two open decode

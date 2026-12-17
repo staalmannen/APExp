@@ -1,0 +1,18 @@
+#!/bin/rc
+# qpm -- the npm-compatible package manager, on QuickJS.
+#
+#	qpm install			install what package.json lists
+#	qpm install lodash ms@2	add packages, then install
+#	qpm info left-pad		show registry metadata
+#
+# qpm itself is JavaScript in /sys/lib/qpm, which mount-include binds
+# from this tree's sys/lib; it is GENERATED from the qpm repository
+# (see /sys/lib/qpm/SOURCE) and is not edited here.  QPMROOT overrides
+# where it is looked for.  `npm' is the same program with npm's verbs.
+rfork e
+if(~ $#QPMROOT 0) QPMROOT=/sys/lib/qpm
+if(! test -f $QPMROOT/bin/qpm-qjs.js){
+	echo 'qpm: no qpm in '^$QPMROOT^' -- run inside apexp-sh, or set QPMROOT' >[1=2]
+	exit noqpm
+}
+exec qjs --std -m $QPMROOT/bin/qpm-qjs.js $*
