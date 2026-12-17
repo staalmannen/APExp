@@ -134,6 +134,7 @@ sys/include/ape/      # All architecture-independent APE/POSIX headers
 sys/lib/
 ├── ape/locale/       # Locale data
 ├── perl/             # perl module library (installed by cmd/perl, not by hand)
+├── qpm/              # qpm + its Node layer, GENERATED from the qpm repo (see its SOURCE)
 ├── pascal/           # Pascal runtime
 └── tests/            # Test programs (currently just stdio-test.c)
 sys/man/1/, sys/man/3/  # Manual pages
@@ -916,7 +917,10 @@ whose last rung hangs cannot be read for position), and **`qjs-ladder`**
 even a `throw`'s stderr, so every probe sends stdout/stderr to FILES and
 reports byte counts beside the answer a gcc-built qjs gives, and the
 native-call probes turn "which call threw" into an EXIT STATUS, which
-survives broken printing). **They are rc on purpose**: a harness
+survives broken printing), and **`sys/lib/qpm/scripts/qpm-ladder`**
+(eleven rungs from "qjs prints" to a nested install and a `require` of
+it; every rung runs, the first FAIL is the one to read; its control is a
+`curl` that always fails). **They are rc on purpose**: a harness
 written in the shell under test dies with it.
 
 `sys/src/ape/lib/libressl/test/` is separate — upstream's own ML-KEM and
@@ -2759,6 +2763,13 @@ silent:
   reporting was a success** — so it asks for a compile FLOOR plus a
   named gap instead, and was measured both ways (42 passes; `EDGDEF`
   emptied gives `0 compiled, 44 failed` and fires).
+- **qpm** — ***`npm install` WORKS ON PLAN 9***, as `npm`/`qpm` in
+  `rc/bin` over the GENERATED `sys/lib/qpm` (edit the qpm repo, then its
+  `scripts/export-to-apexp.sh`; never the copy), with `qjs-node` running
+  CommonJS packages through qpm's Node layer. Three libap fixes were the
+  APExp side of it -- QuickTS's signed enum bit-field, `SOCK_NONBLOCK`,
+  `popen`'s missing shell. `docs/notes/ports.md` has the rest, including
+  what is not done (`npm run`, redirects, ES-module packages).
 - **muon** — builds and prints its own usage. *A port that builds and
   prints a usage is not a port*: `muon setup` on a real `meson.build` is
   the next thing that would say anything.

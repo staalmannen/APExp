@@ -1,0 +1,28 @@
+#!/bin/rc
+# qpm -- run qpm on QuickJS, for Plan 9 (rc).
+#
+#	qpm info left-pad
+#	qpm install --dir /path/to/project
+#
+# The same as `qjs --std -m <qpm>/bin/qpm-qjs.js args...'.  It finds
+# the qpm tree from its own path ($0), so it works when run by a path
+# (bin/qpm, /usr/glenda/devel/qpm/bin/qpm).  Run by a bare name through
+# $path, $0 carries no directory: set QPMROOT to the qpm tree then, or
+# bind qpm's bin directory over $home/bin/rc and set it there.
+#
+# rc and not sh, so it runs the same in a plain Plan 9 window and
+# inside apexp-sh; qjs must be on $path (apexp-sh puts it there).
+
+rfork e
+if(~ $#QPMROOT 0){
+	if(! ~ $0 */*){
+		echo 'qpm: cannot tell where the qpm tree is; set QPMROOT' >[1=2]
+		exit noroot
+	}
+	QPMROOT=`{echo $0 | sed 's,/[^/]*$,,'}^/..
+}
+if(! test -f $QPMROOT/bin/qpm-qjs.js){
+	echo 'qpm: no bin/qpm-qjs.js under '^$QPMROOT >[1=2]
+	exit noroot
+}
+exec qjs --std -m $QPMROOT/bin/qpm-qjs.js $*

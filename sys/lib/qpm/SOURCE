@@ -1,0 +1,6 @@
+This directory is GENERATED from qpm (https://github.com/staalmannen/qpm)
+by scripts/export-to-apexp.sh. Do not edit it here: change qpm and export
+again.
+
+commit: 64de20056a295108bfa2f10f0e99b5e88b5724cc
+branch: qjs-portable-tests
