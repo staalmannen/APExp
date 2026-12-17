@@ -215,14 +215,22 @@ an array literal's frame slot is reserved as ZERO bytes, because
 `sizeof` is unaffected, which is why bison never saw it; 0.6's
 inventory has the mechanism), `designated-init-test`, `charptr-test`,
 `rol64-test`, `u64float-test`, **`sizeofneg-test`** (*expected to
-FAIL on APExp today, sections 1/2/6, and that is the point*: negating
+FAIL on APExp today, and section 6 is the one MEASURED so far*: negating
 `sizeof` is 32-bit here and zero-extends, so `p[-sizeof(T)]` reads
 `p + 4294967288` -- ocaml's `Tag_val`, `fault read addr=0x100b77bc8`.
 **Section 5 is the control** that separates "negating `sizeof` is
 broken" from "`sizeof` in a subscript is broken", section 3 asserts
 the workaround every caller here must use, and section 4 checks it is
 still an L-VALUE, which is why a helper function is not the fix.
-`hostkencc` cannot run this one -- its `long` is 64 bits), `initzero-test` (a compound literal must
+`hostkencc` cannot run this one -- its `long` is 64 bits.
+***ITS FIRST VERSION PASSED SECTIONS 1 AND 2 FOR THE WRONG REASON***:
+they read `(long)(&p[-sizeof(value)] - p)` and **`long` is 32 bits
+here**, so a genuinely wrong `p + 4294967288` truncates to
+`0xFFFFFFF8` and reads back as `-8` -- *the same number the right
+address gives*, through the very width bug being measured. **A pointer
+difference cannot measure this**: addresses are compared as
+`unsigned long long` now, and section 2b writes a byte and READS IT
+BACK through the bare subscript, which no arithmetic can disguise), `initzero-test` (a compound literal must
 zero the members its list omits — muon's crash), `longconst-test` (an
 `L` is a floor on a constant's type, not a ceiling), `switchcase-test`
 (a wide case LABEL is truncated, not discarded), `structalign-test`

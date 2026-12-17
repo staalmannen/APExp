@@ -1993,3 +1993,25 @@ sees `0xFFFFFFF8` directly.
 **0 failures on gcc** with `-Wall -Wextra`; 1, 2 and 6 are expected to
 fail on APExp until the compiler deviation is taken, and 3, 4 and 5 must
 pass on both.
+
+### `sizeofneg-test.c`: its first version passed for the wrong reason
+
+Sections 1 and 2 read `(long)(&p[-sizeof(value)] - p)` and asserted
+`-8`. **`long` is 32 bits on this target**, so a genuinely wrong
+address `p + 4294967288` gives a 64-bit pointer difference of
+4294967288, which truncates to `0xFFFFFFF8` and reads back as `-8` —
+*the same number the correct address gives.* The test reported
+`PASS 1`, `PASS 2`, `FAIL 6` on the VM, which reads as "the subscript
+is fine and only the raw value is wrong", i.e. as a refutation of the
+ocaml diagnosis. It was the width bug measuring itself.
+
+**A pointer difference cannot measure a pointer bug on a target whose
+`long` is narrower than its pointers.** Addresses are compared as
+`unsigned long long` through a `size_t` cast now — 64 bits on both
+compilers, which is the one width this file may rely on — and a new
+section 2b writes a byte and READS IT BACK through the bare subscript,
+which no arithmetic can disguise and which faults outright if the
+address is 4GB out. Still 0 on gcc.
+
+*The file's own header already carried the warning about checks that
+pass for the wrong reason.*

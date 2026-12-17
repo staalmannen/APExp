@@ -185,6 +185,22 @@ byterun/caml/jumptbl.h: $OCSRC/byterun/caml/instruct.h
 byterun/prims.$O: byterun/caml/version.h byterun/caml/jumptbl.h
 $BYTEOBJS: byterun/caml/version.h byterun/caml/jumptbl.h
 
+# ***AND THE UPSTREAM HEADERS TOO, WHICH COST A WHOLE VM ROUND.***  The two
+# lines above name only the GENERATED headers, so editing
+# `$OCSRC/byterun/caml/mlvalues.h' -- which every one of these objects
+# includes -- rebuilt NOTHING.  The run after that edit re-archived exactly
+# three objects, for unrelated reasons, and then reported the SAME crash,
+# which read as "the fix did not work" and was "the fix was not in the
+# build": this tree's own first rule about believing a result, through its
+# own `HFILES' trap.  *The tell was in the transcript* -- `a - byterun/
+# debugger.6', `misc.6', `prims.6' and nothing else after a header change.
+#
+# The list is taken from the directory at parse time rather than
+# transcribed, so it cannot go stale: 52 files today, and a header added
+# upstream is covered without an edit.
+CAMLHDRS=`{ls $OCSRC/byterun/caml/*.h}
+$BYTEOBJS: $CAMLHDRS
+
 RUNCFLAGS=-I$OCBLD/byterun -I$OCBLD/byterun/caml -I$OCSRC/byterun -I$OCSRC/byterun/caml -I$OCPLAN9/byterun/$objtype -I$OCPLAN9/byterun/caml -D_PLAN9_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -D_POSIX_SOURCE -DCAML_NAME_SPACE -Bc
 
 # ---- stage 0: ocamlyacc (C), installed into boot/ ----

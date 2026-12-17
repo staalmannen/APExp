@@ -77,11 +77,16 @@ typedef unsigned long long value;
  */
 static unsigned char buf[64];
 
+/*
+ * An address as a 64-bit integer.  `unsigned long long' is 64 bits on
+ * both compilers, which `long' is not -- the whole point of this file.
+ */
+#define ap(x) ((unsigned long long)(size_t)(void *)(x))
+
 int
 main(void)
 {
 	unsigned char *p;
-	long d;
 
 	setvbuf(stdout, 0, _IOLBF, 0);
 	printf("sizeofneg-test: starting\n");
@@ -92,9 +97,19 @@ main(void)
 
 	/*
 	 * 1. The bare upstream spelling.  C requires val-8.
+	 *
+	 * ***THE ADDRESSES ARE COMPARED AS INTEGERS AND NOT SUBTRACTED AS
+	 * POINTERS, AND THE FIRST VERSION OF THIS TEST GOT THAT WRONG.***
+	 * It read `(long)(&p[-sizeof(value)] - p)' -- and `long' is 32 BITS
+	 * here, so a genuinely wrong address p + 4294967288 gives a 64-bit
+	 * difference of 4294967288, which TRUNCATES to 0xFFFFFFF8 and reads
+	 * back as -8.  Sections 1 and 2 printed the right answer for the
+	 * wrong answer, *through the very width bug they exist to measure*,
+	 * and the clean run was taken to the VM as evidence.  A pointer
+	 * difference is the one thing that must not be used to measure this.
 	 */
-	d = (long)(&p[-sizeof(value)] - p);
-	ck("1 &p[-sizeof(value)] - p", d, -(long)sizeof(value));
+	ck("1 &p[-sizeof(value)] vs p-8",
+		(long)(ap(&p[-sizeof(value)]) == ap(p) - sizeof(value)), 1);
 
 	/*
 	 * 2. The same thing one level down: negate into a variable first.
@@ -106,18 +121,30 @@ main(void)
 		unsigned long neg;
 
 		neg = -sizeof(value);
-		d = (long)(&p[neg] - p);
-		ck("2 negated into unsigned long, then indexed", d,
-			-(long)sizeof(value));
+		ck("2 negated into unsigned long, then indexed",
+			(long)(ap(&p[neg]) == ap(p) - sizeof(value)), 1);
 	}
+
+	/*
+	 * 2b. And READ through the bare form, which no arithmetic can
+	 * disguise: a wrong address faults or returns the wrong byte.
+	 * Section 4 wrote 0xA5 at p-8 through the cast form, so this must
+	 * see it.  **If the address is 4GB out this section is the one
+	 * that crashes**, which is why it comes after everything that can
+	 * still print.
+	 */
+	p[- (long long) sizeof(value)] = 0x5A;
+	ck("2b read back through the bare subscript",
+		(long)p[-sizeof(value)], 0x5A);
 
 	/*
 	 * 3. The WORKAROUND, which must pass everywhere.  Casting to a
 	 * signed 64-bit type before negating makes the arithmetic 64-bit
 	 * whatever type `sizeof' has.
 	 */
-	d = (long)(&p[- (long long) sizeof(value)] - p);
-	ck("3 &p[-(long long)sizeof(value)] - p", d, -(long)sizeof(value));
+	ck("3 &p[-(long long)sizeof(value)] vs p-8",
+		(long)(ap(&p[- (long long) sizeof(value)]) ==
+			ap(p) - sizeof(value)), 1);
 
 	/*
 	 * 4. It must still be an L-VALUE, which is why the fix cannot just
@@ -134,8 +161,8 @@ main(void)
 	 * if this failed too, the fault would be `sizeof' in indexing
 	 * generally rather than the NEGATION, a different claim.
 	 */
-	d = (long)(&p[sizeof(value) - 1] - p);
-	ck("5 control: &p[sizeof(value)-1] - p", d, (long)sizeof(value) - 1);
+	ck("5 control: &p[sizeof(value)-1] vs p+7",
+		(long)(ap(&p[sizeof(value) - 1]) == ap(p) + sizeof(value) - 1), 1);
 
 	/*
 	 * 6. The arithmetic the fault address showed, stated as a rule:
