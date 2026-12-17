@@ -22,6 +22,26 @@
 
 static int fails;
 
+/*
+ * A top-level whose geometry the cases depend on.  xshim now answers as a
+ * window manager that fills the rio window with every MANAGED top-level on
+ * map (window.c), so these are override-redirect -- which is what a test
+ * that needs exact geometry would do under any real manager.  Section W
+ * checks the policy itself.
+ */
+static Window
+rootwin(Display *dpy, int x, int y, unsigned int w, unsigned int h,
+	unsigned int bw, unsigned long bd, unsigned long bg)
+{
+	Window win;
+	XSetWindowAttributes a;
+
+	win = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), x, y, w, h, bw, bd, bg);
+	a.override_redirect = True;
+	XChangeWindowAttributes(dpy, win, CWOverrideRedirect, &a);
+	return win;
+}
+
 static void
 check(int ok, char *what)
 {
@@ -65,7 +85,7 @@ main(void)
 		"the screen has a positive size");
 	check(XDefaultRootWindow(dpy) == 1UL, "the root window id is 1UL");
 
-	w = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 0, 100, 100, 0, 0, 0);
+	w = rootwin(dpy, 0, 0, 100, 100, 0, 0, 0);
 	check(w != None && w != XDefaultRootWindow(dpy), "XCreateSimpleWindow returns a new window, not the root");
 
 	{
@@ -352,7 +372,7 @@ main(void)
 		XRectangle cr;
 		unsigned long got;
 
-		par = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 0, 60, 60, 0, 0, 0xFFFFFF);
+		par = rootwin(dpy, 0, 0, 60, 60, 0, 0, 0xFFFFFF);
 		kid = XCreateSimpleWindow(dpy, par, 10, 10, 20, 20, 0, 0, 0x00FF00);
 		XMapWindow(dpy, kid);
 		XMapRaised(dpy, par);
@@ -732,7 +752,7 @@ main(void)
 
 		third = XOpenDisplay(NULL);
 		check(third == dpy && XCloseDisplay(third), "M1: a third XOpenDisplay is the same display, and closes");
-		mw = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 10, 20, 30, 30, 0, 0, 0);
+		mw = rootwin(dpy, 10, 20, 30, 30, 0, 0, 0);
 		memset(&e, 0, sizeof e);
 		e.xclient.type = ClientMessage;
 		e.xclient.format = 32;
@@ -800,7 +820,7 @@ main(void)
 		other = XOpenDisplay("unix:0");
 		check(other == dpy && XCloseDisplay(other), "T1: unix:0 is this display");
 
-		fa = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 0, 40, 40, 0, 0, 0);
+		fa = rootwin(dpy, 0, 0, 40, 40, 0, 0, 0);
 		XSelectInput(dpy, fa, StructureNotifyMask|FocusChangeMask);
 		XMapWindow(dpy, fa);
 		while(XPending(dpy))
@@ -811,7 +831,7 @@ main(void)
 			&& (long)(got.xconfigure.serial - want) >= 0,
 			"T2: the ConfigureNotify a resize causes has a serial at or past the NextRequest taken before it");
 
-		fb = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 50, 0, 40, 40, 0, 0, 0);
+		fb = rootwin(dpy, 50, 0, 40, 40, 0, 0, 0);
 		XSelectInput(dpy, fb, FocusChangeMask);
 		XMapWindow(dpy, fb);
 		XSetInputFocus(dpy, fa, RevertToParent, CurrentTime);
@@ -830,7 +850,7 @@ main(void)
 			&& XCheckTypedWindowEvent(dpy, fc, FocusIn, &got) && got.xfocus.detail == NotifyAncestor,
 			"T4: focus moving into a child is Inferior for the parent and Ancestor for the child");
 
-		va = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 50, 40, 40, 0, 0, 0);
+		va = rootwin(dpy, 0, 50, 40, 40, 0, 0, 0);
 		vb = XCreateSimpleWindow(dpy, va, 1, 1, 10, 10, 0, 0, 0);
 		XSelectInput(dpy, va, VisibilityChangeMask);
 		XSelectInput(dpy, vb, VisibilityChangeMask);
@@ -905,7 +925,7 @@ main(void)
 			Window pw, pc, pd;
 			int oke;
 
-			pw = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 200, 0, 60, 60, 0, 0, 0);
+			pw = rootwin(dpy, 200, 0, 60, 60, 0, 0, 0);
 			pc = XCreateSimpleWindow(dpy, pw, 10, 10, 20, 20, 0, 0, 0);
 			XSelectInput(dpy, pw, EnterWindowMask|LeaveWindowMask);
 			XSelectInput(dpy, pc, EnterWindowMask|LeaveWindowMask);
@@ -1031,7 +1051,7 @@ main(void)
 		{
 			Window cp, cc;
 
-			cp = XCreateSimpleWindow(dpy, XDefaultRootWindow(dpy), 0, 100, 50, 50, 0, 0, 0);
+			cp = rootwin(dpy, 0, 100, 50, 50, 0, 0, 0);
 			XSelectInput(dpy, cp, SubstructureNotifyMask);
 			while(XPending(dpy))
 				XNextEvent(dpy, &got);
@@ -1051,6 +1071,70 @@ main(void)
 		XDestroyWindow(dpy, va);
 		XDestroyWindow(dpy, fb);
 		XDestroyWindow(dpy, fa);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
+	}
+
+	/* W: the window-manager policy -- a managed top-level fills the root */
+	{
+		Window root, mw, tw, ow, uw, rr;
+		int x, y;
+		unsigned int rw, rh, w, h, b, d;
+		XEvent got;
+		int sawconf;
+
+		root = XDefaultRootWindow(dpy);
+		XGetGeometry(dpy, root, &rr, &x, &y, &rw, &rh, &b, &d);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
+
+		mw = XCreateSimpleWindow(dpy, root, 10, 20, 30, 30, 0, 0, 0xFFFFFF);
+		XSelectInput(dpy, mw, StructureNotifyMask);
+		XGetGeometry(dpy, mw, &rr, &x, &y, &w, &h, &b, &d);
+		check(x == 10 && y == 20 && w == 30 && h == 30,
+			"W1: an UNMAPPED top-level keeps the geometry it was created with");
+		XMapWindow(dpy, mw);
+		XGetGeometry(dpy, mw, &rr, &x, &y, &w, &h, &b, &d);
+		check(x == 0 && y == 0 && w == rw && h == rh,
+			"W2: mapping a managed top-level fills the root");
+		sawconf = 0;
+		while(XCheckTypedWindowEvent(dpy, mw, ConfigureNotify, &got))
+			if(got.xconfigure.width == (int)rw && got.xconfigure.height == (int)rh)
+				sawconf = 1;
+		check(sawconf, "W3: ... and the client is told so by a ConfigureNotify");
+
+		XResizeWindow(dpy, mw, 50, 50);
+		XGetGeometry(dpy, mw, &rr, &x, &y, &w, &h, &b, &d);
+		sawconf = 0;
+		while(XCheckTypedWindowEvent(dpy, mw, ConfigureNotify, &got))
+			if(got.xconfigure.width == (int)rw && got.xconfigure.height == (int)rh)
+				sawconf = 1;
+		check(w == rw && h == rh && sawconf,
+			"W4: resizing it while mapped is refused, and the ConfigureNotify reports the size it has");
+
+		tw = XCreateSimpleWindow(dpy, root, 10, 20, 30, 30, 0, 0, 0xFFFFFF);
+		XSetTransientForHint(dpy, tw, mw);
+		XMapWindow(dpy, tw);
+		XGetGeometry(dpy, tw, &rr, &x, &y, &w, &h, &b, &d);
+		check(x == 10 && y == 20 && w == 30 && h == 30,
+			"W5: a transient (a dialog) keeps its own geometry");
+
+		ow = rootwin(dpy, 10, 20, 30, 30, 0, 0, 0xFFFFFF);
+		XMapWindow(dpy, ow);
+		XGetGeometry(dpy, ow, &rr, &x, &y, &w, &h, &b, &d);
+		check(x == 10 && y == 20 && w == 30 && h == 30,
+			"W6: an override-redirect top-level (a popup) keeps its own geometry");
+
+		uw = XCreateSimpleWindow(dpy, mw, 10, 20, 30, 30, 0, 0, 0xFFFFFF);
+		XMapWindow(dpy, uw);
+		XGetGeometry(dpy, uw, &rr, &x, &y, &w, &h, &b, &d);
+		check(x == 10 && y == 20 && w == 30 && h == 30,
+			"W7: a window that is not a top-level is never managed");
+
+		XDestroyWindow(dpy, uw);
+		XDestroyWindow(dpy, ow);
+		XDestroyWindow(dpy, tw);
+		XDestroyWindow(dpy, mw);
 		while(XPending(dpy))
 			XNextEvent(dpy, &got);
 	}

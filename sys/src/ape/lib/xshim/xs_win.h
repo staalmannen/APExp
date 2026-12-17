@@ -38,6 +38,8 @@ struct xs_win {
 	Pixmap		bdpix;		/* border pixmap, or None */
 	int		bgmode;		/* XS_BGPIXEL, XS_BGNONE, XS_BGPARENT */
 	XID		cursor;		/* XDefineCursor's, or 0 for the parent's */
+	/* appended for the window-manager policy (window.c, xs_wm_*) */
+	int		override;	/* override-redirect: never managed */
 };
 
 /* a window's background: its pixel (or pixmap), none at all (never painted,
