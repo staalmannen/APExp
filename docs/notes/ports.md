@@ -3536,10 +3536,31 @@ followed by `qjs-node -e` requiring it prints `[ [ 1, 2 ], [ 3, 4 ] ]`
 the ladder must then fail rung 2 and every network rung after it while
 1, 3 and 4 pass.
 
-**Not done**: `npm run`/`test`/`start` (package.json scripts are sh
-command lines that call `node`), redirects (curl runs without `-L`),
-ES-module packages through `require`, and `--omit=dev` does not PRUNE
-dev packages already installed.
+**`npm run`, `npm test` and `npm start` exist now, and the ladder is
+thirteen rungs** (12 and 13 not yet measured on the VM). A script line
+goes to `/bin/sh -c` -- APExp's bash -- in the package root, pre/main/
+post, with the environment and directory passed as a PREAMBLE of sh
+assignments rather than through `os.exec`'s `env`, which replaces the
+whole environment and would round-trip everything Plan 9 keeps in
+`/env`. **Two things exist only because of Plan 9**: `node` inside a
+script is `sys/lib/qpm/shim/node`, a sh script that runs the Node layer
+and is on PATH there and NOWHERE ELSE (a configure asking
+`node --version` outside a script must still get no answer); and
+`node_modules/.bin` holds two-line sh WRAPPERS rather than npm's
+symlinks, since there are no symlinks and no `/usr/bin/env` for the
+target's own `#!` to find. The wrapper names the interpreter from that
+`#!` line. **Its control needs a machine with no Node**, and that is
+the shape to remember: on the build host the shim removed still passed
+13 of 13, because a real `node` was further down PATH -- *a fallback the
+target does not have makes a control pass for the wrong reason*. With a
+PATH holding no node at all, removing the shim fails exactly rungs 12
+and 13. The `execute bit` has to survive git and the export's `cp`,
+which it does for `rc/bin/npm` already.
+
+**Not done**: redirects (curl runs without `-L`), ES-module packages
+through `require`, `stream`, and `--omit=dev` does not PRUNE dev
+packages already installed. Lifecycle scripts of installed packages
+never run, on purpose.
 
 ## The archivers: a local round trip, and lz4's threadpool
 

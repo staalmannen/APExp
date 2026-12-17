@@ -833,8 +833,8 @@ even a `throw`'s stderr, so every probe sends stdout/stderr to FILES and
 reports byte counts beside the answer a gcc-built qjs gives, and the
 native-call probes turn "which call threw" into an EXIT STATUS, which
 survives broken printing), and **`sys/lib/qpm/scripts/qpm-ladder`**
-(eleven rungs from "qjs prints" to a nested install and a `require` of
-it; every rung runs, the first FAIL is the one to read; its control is a
+(thirteen rungs from "qjs prints" to a nested install, a `require` of
+it and `qpm run` through a linked `node_modules/.bin`; every rung runs, the first FAIL is the one to read; its control is a
 `curl` that always fails). **They are rc on purpose**: a harness
 written in the shell under test dies with it.
 
@@ -2601,7 +2601,9 @@ silent:
   CommonJS packages through qpm's Node layer. Three libap fixes were the
   APExp side of it -- QuickTS's signed enum bit-field, `SOCK_NONBLOCK`,
   `popen`'s missing shell. `docs/notes/ports.md` has the rest, including
-  what is not done (`npm run`, redirects, ES-module packages).
+  what is not done (redirects, ES-module packages, `stream`). `npm run`/
+  `test`/`start` run package.json scripts through `/bin/sh`, with
+  `sys/lib/qpm/shim/node` as `node` inside a script and nowhere else.
 - **muon** — builds and prints its own usage. *A port that builds and
   prints a usage is not a port*: `muon setup` on a real `meson.build` is
   the next thing that would say anything.

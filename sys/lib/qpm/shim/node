@@ -1,0 +1,7 @@
+#!/bin/sh
+# qpm's `node' for package.json scripts: runs the QuickJS Node layer.
+# `qpm run' puts this directory on PATH after node_modules/.bin, so a
+# script line saying `node build.js' works with no Node installed.  It is
+# deliberately NOT on PATH anywhere else: a configure asking `node
+# --version' outside a script should not be told Node is here.
+exec qjs --std -m "${0%/*}/../bin/node-qjs.js" "$@"

@@ -1,5 +1,8 @@
 // Install planner and executor.
-// Resolve first, verify integrity, extract into node_modules. No lifecycle scripts.
+// Resolve first, verify integrity, extract into node_modules, link
+// node_modules/.bin.  No lifecycle scripts: an installed package's
+// preinstall/install/postinstall never run (`qpm run' runs the project's
+// own scripts, on request).
 
 import { assertInstallerHost, fetchBytes } from "./host.js";
 import { resolveDependencies } from "./resolver.js";
@@ -7,6 +10,7 @@ import { makeFetchPackument } from "./host.js";
 import { buildLockfile, stringifyLockfile, preferredVersionsFromLockfile, parseLockfile } from "./lockfile.js";
 import { verifyIntegrity, pickIntegrity, parseIntegrity } from "./integrity.js";
 import { planPlacement } from "./placement.js";
+import { linkBins } from "./bin-links.js";
 
 /**
  * Compute the node_modules path for a package name (supports scopes).
@@ -159,6 +163,8 @@ export async function installProject(host, options) {
     log
   });
 
+  const bins = await linkBins(host, rootDir, result.placement, manifest, log);
+
   const lock = buildLockfile(manifest, resolved, null, result.placement);
   await host.writeText(lockPath, stringifyLockfile(lock));
   log("wrote package-lock.json");
@@ -168,6 +174,7 @@ export async function installProject(host, options) {
     installed: result.installed,
     skipped: result.skipped,
     placement: result.placement,
+    bins,
     lock
   };
 }
