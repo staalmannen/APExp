@@ -39,7 +39,7 @@ OFILES=\
 
 CC=pcc
 LD=pcc
-CFLAGS= -c -I. -I$XFSRC -DPREFIX='/' -DSHARE_SUBDIR='/sys/lib/ape' -DDB_SUBDIR='/sys/lib/ape'
+CFLAGS= -c -I. -I$XFSRC -DPREFIX='/'
 
 %.$O: $XFSRC/%.c
     $CC $CFLAGS $XFSRC/$stem.c
