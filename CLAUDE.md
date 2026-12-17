@@ -3074,6 +3074,23 @@ Wis., or Cha. is your   LITERAL `primitives` rather than `$1`, so every `extern 
   `ocaml-4.06.1/tools/make-version-header.rc` and `make-prims.rc` are
   the PRE-FIX copies of files already fixed in `plan9/tools/`, so each
   bug exists twice with one copy repaired; `$OCPLAN9` is the authority.
+  ***AND THE SEVENTH WAS A COMPAT SHIM THAT OUTLIVED ITS GAP, WHERE THE
+  ERROR IS WHAT SAVED THE PORT.*** `6l` answered `redefinition:
+  getprotobynumber`: cat-v's `plan9/otherlibs/unix/libc/` is six lines
+  returning NULL, needed because APE had none, and libap has had musl's
+  real protocol table in `network/proto.c` for some time. *Had the link
+  resolved the other way ocaml would have built clean with
+  `Unix.getprotobynumber` answering `Not_found` for ever* -- **the loud
+  case is the lucky one**, and it was loud only because BOTH are archive
+  members; a shim compiled into an object on the link line would simply
+  have won. **The stub-that-answers-nothing family seen from the PORT's
+  side**, second after f2c's own `malloc`: *a port's own compat shims
+  are worth re-reading whenever libap grows*, the opposite direction
+  from a hand-answered `config.h`. **No sweep, audited instead**: five
+  such directories under `external/`, and the other four are the stale
+  ocaml duplicate, `tk/compat` (no `.c`), `quickts/compat` (one) and
+  libressl's 36, which are upstream's own portability layer in a port
+  that links and runs.
   **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
   at all, since it needs the runtime. *Not in the default build and no
   VM stage has completed*, so everything here is a compile-time result.

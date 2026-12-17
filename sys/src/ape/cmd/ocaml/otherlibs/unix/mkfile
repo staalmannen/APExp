@@ -23,22 +23,42 @@ OFILES=\
 	termios.$O time.$O times.$O truncate.$O umask.$O unixsupport.$O\
 	unlink.$O utimes.$O wait.$O write.$O
 
-SYSOFILES=getprotobynumber.$O
+# ***cat-v's `getprotobynumber' SHIM IS GONE, AND THE LINK ERROR WAS THE
+# LUCKY OUTCOME.***  `$OCPLAN9/otherlibs/unix/libc/getprotobynumber.c'
+# is six lines returning NULL -- a stub cat-v needed because APE had no
+# `getprotobynumber' -- and libap has had a real one for a while
+# (`lib/ap/network/proto.c', musl's built-in protocol table, with
+# `getprotobyname'/`getprotoent'/`setprotoent'/`endprotoent' beside it,
+# all declared in `<netdb.h>').  So `6l' answered
+#
+#	getprotobynumber: /amd64/lib/ape/libap.a(getprotobynumber):
+#		redefinition: getprotobynumber
+#
+# *and that diagnostic is what saved the port*: had the link resolved
+# the other way, ocaml would have built cleanly with `Unix.getprotobynumber'
+# answering `Not_found' for every protocol, for ever, with nothing to see.
+# **The loud case is the lucky one**, and the shape is this tree's
+# stub-that-answers-nothing family seen from the PORT's side: a package
+# supplies a replacement for something the platform lacked, the platform
+# acquires it, and nothing connects the two.  *A port's own compat
+# shims are worth re-reading whenever libap grows.*
+#
+# **Dropping a name from an object list does not remove its member from
+# the archive** (`ar vu' replaces by NAME), which is the `mcontext.$O'
+# rule -- but `cmd/ocaml/mkfile's `clean' removes `*.a' in every `$DIRS'
+# entry, so `mk clean' there is enough and no `nuke' is needed here.
 
 all:V: unix.cma libunix.a
 
 unix.cma: $CMOFILES
 	$OCAMLBOOT -a -o $target $CMOFILES
 
-libunix.a: $OFILES $SYSOFILES
+libunix.a: $OFILES
 	$AR vu $target $newprereq
 	$RANLIB $target
 
 %.$O: $OCSRC/otherlibs/unix/%.c
 	$CC -c -o $target $CFLAGS $OCSRC/otherlibs/unix/$stem.c
-
-getprotobynumber.$O: $OCPLAN9/otherlibs/unix/libc/getprotobynumber.c
-	$CC -c -o $target $CFLAGS $prereq
 
 %.cmi: $OCSRC/otherlibs/unix/%.mli
 	$OCAMLBOOT $OCAMLFLAGS -o $target $prereq
