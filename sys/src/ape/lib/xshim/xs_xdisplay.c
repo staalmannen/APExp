@@ -302,6 +302,17 @@ XDefaultScreenOfDisplay(Display *dpy)
 	return ScreenOfDisplay(dpy, DefaultScreen(dpy));
 }
 
+/*
+ * The function form of ConnectionNumber, which was declared and not
+ * defined.  xshim has no connection, so it is -1, as XOpenDisplay sets it:
+ * xfile's forked reader closes it, and close(-1) is a harmless EBADF.
+ */
+int
+XConnectionNumber(Display *dpy)
+{
+	return ConnectionNumber(dpy);
+}
+
 Colormap
 XDefaultColormap(Display *dpy, int scr)
 {
