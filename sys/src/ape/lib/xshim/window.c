@@ -2,7 +2,6 @@
 #include <libc.h>
 #include <draw.h>
 #include "xshim_p.h"
-#include <X11/Xatom.h>
 
 /*
  * The window functions, over the window tree in xs_win.c.  Only the rio window

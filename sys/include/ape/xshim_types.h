@@ -20,9 +20,16 @@ typedef struct _XRegion *Region;
 #define RectanglePart	2
 
 /* the predefined atoms are 1..68, as in X11 */
-#define XA_LAST_PREDEFINED	((Atom)68)
-#define XA_STRING	((Atom)31)
-#define XA_WM_NAME	((Atom)39)
+#define XA_LAST_PREDEFINED ((Atom) 68)
+#define XA_STRING ((Atom) 31)
+#define XA_WM_NAME ((Atom) 39)
+/* for the window-manager policy (window.c); spelled character for character
+ * as <X11/Xatom.h> spells it, since a TU may see both and cpp refuses a
+ * redefinition whose white space differs -- the three above did, which
+ * stopped window.c including Xatom.h; they match it now too */
+#ifndef XA_WM_TRANSIENT_FOR
+#define XA_WM_TRANSIENT_FOR ((Atom) 68)
+#endif
 typedef int Bool;
 typedef int Status;
 
