@@ -2,8 +2,12 @@
  * APExp: the part of libXpm's interface xshim answers, written for xshim
  * rather than imported.  The names and values are libXpm 3.5's; the
  * attribute structure keeps libXpm's member NAMES and ORDER for the members
- * it has, and stops there -- a client is compiled against this header, so
- * nothing depends on the members it lacks.
+ * it has.  It now runs to libXpm's LAST member, because xfile sets
+ * bitmap_format; the tail was appended, never inserted, and xs_xpm.c reads
+ * nothing past color_key.  So those seven are ACCEPTED and not acted on:
+ * the mask is always xshim's depth-1 pixmap whatever bitmap_format asks
+ * (which only chooses libXpm's XImage layout for it), and the application
+ * colour functions are never called -- xshim allocates colours itself.
  *
  * The reader is xshim's own (xs_xpm.c): XPM3 and XPM2, from a file or from
  * the C array, into a pixmap and a depth-1 mask.  There is no writer and no
@@ -47,12 +51,25 @@ typedef unsigned long Pixel;
 #define XpmReturnExtensions XpmExtensions
 #define XpmExactColors	(1L<<11)
 #define XpmCloseness	(1L<<12)
+#define XpmRGBCloseness	(1L<<13)
+#define XpmColorKey	(1L<<14)
+#define XpmColorTable	(1L<<15)
+#define XpmReturnColorTable XpmColorTable
+#define XpmReturnAllocPixels (1L<<16)
+#define XpmAllocCloseColors (1L<<17)
+#define XpmBitmapFormat	(1L<<18)
+#define XpmAllocColor	(1L<<19)
+#define XpmFreeColors	(1L<<20)
+#define XpmColorClosure	(1L<<21)
 
 typedef struct {
 	char	*name;
 	char	*value;
 	Pixel	pixel;
 } XpmColorSymbol;
+
+typedef int (*XpmAllocColorFunc)(Display*, Colormap, char*, XColor*, void*);
+typedef int (*XpmFreeColorsFunc)(Display*, Colormap, Pixel*, int, void*);
 
 typedef struct {
 	unsigned long	valuemask;
@@ -83,6 +100,13 @@ typedef struct {
 	unsigned int	green_closeness;
 	unsigned int	blue_closeness;
 	int		color_key;
+	Pixel		*alloc_pixels;
+	Bool		nalloc_pixels;
+	Bool		alloc_close_colors;
+	int		bitmap_format;
+	XpmAllocColorFunc alloc_color;
+	XpmFreeColorsFunc free_colors;
+	void		*color_closure;
 } XpmAttributes;
 
 _XFUNCPROTOBEGIN

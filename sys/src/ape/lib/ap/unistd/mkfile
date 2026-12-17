@@ -13,6 +13,7 @@ OFILES=\
 	dup2.$O\
 	fchdir.$O\
 	fsync.$O\
+	nice.$O\
 	ftruncate.$O\
 	getcwd.$O\
 	getgid.$O\

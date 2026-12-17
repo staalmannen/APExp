@@ -132,6 +132,8 @@ extern pid_t setsid(void);
 
 /* files and directories */
 extern int fsync(int);
+extern int fdatasync(int);
+extern int nice(int);
 extern int chdir(const char *);
 extern int chroot(const char *);
 extern int link(const char *, const char *);
