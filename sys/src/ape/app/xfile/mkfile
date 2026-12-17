@@ -1,0 +1,47 @@
+APEXPROOT=../../../../..
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+XFSRC=../../../external/xfile/src
+
+TARG=xfile
+
+BIN=$APEXPROOT/$objtype/bin/ape
+
+OFILES=\
+	main.$O\
+	menu.$O\
+	defaults.$O\
+	comdlgs.$O\
+	guiutil.$O\
+	typedb.$O\
+	path.$O\
+	listw.$O\
+	pathw.$O\
+	filemgr.$O\
+	graphics.$O\
+	cbproc.$O\
+	exec.$O\
+	stack.$O\
+	fsutil.$O\
+	mbstr.$O\
+	attrib.$O\
+	mount.$O\
+	fsproc.$O\
+	fstab.$O\
+	progw.$O\
+	select.$O\
+	usrtool.$O\
+	info.$O\
+	debug.$O
+
+<$APEXPROOT/sys/src/cmd/mkone
+
+CC=pcc
+LD=pcc
+CFLAGS= -c -I. -I$XFSRC -DPREFIX='/' -DSHARE_SUBDIR='/sys/lib/ape' -DDB_SUBDIR='/sys/lib/ape'
+
+%.$O: $XFSRC/%.c
+    $CC $CFLAGS $XFSRC/$stem.c
+
+
