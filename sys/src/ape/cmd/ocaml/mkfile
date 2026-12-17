@@ -196,7 +196,7 @@ yacc/%.$O: $OCSRC/yacc/%.c yacc/version.h
 	$CC -c -o $target -I$OCBLD/yacc -I$OCPLAN9/byterun -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -D_POSIX_SOURCE -DCAML_NAME_SPACE -Bc $OCSRC/yacc/$stem.c
 
 yacc/version.h: $OCSRC/VERSION
-	echo '#define OCAML_VERSION "'^`{sed -e 1q $prereq | tr -d ''}^'"' > $target
+	echo '#define OCAML_VERSION "'^`{sed -e 1q $prereq | tr -d '\r'}^'"' > $target
 
 # ---- the stdlib, built by its own mkfile, then installed into boot/ ----
 
@@ -315,11 +315,44 @@ bytecomp/opcodes.ml: tools/make_opcodes
 bytecomp/opcodes.cmi bytecomp/opcodes.cmo: bytecomp/opcodes.ml
 	$OCAMLC $OCAMLFLAGS -o $target bytecomp/opcodes.ml
 
-bytecomp/runtimedef.ml: byterun/primitives
+# ***TWO FAULTS IN ONE SED, FROM TWO DIFFERENT PLACES, AND NEITHER IS
+# WHAT IT LOOKS LIKE.***
+#
+#   (1) `("[A-Za-z_]*")' captured nothing, so `\1' is a hard error:
+#       `invalid reference \1 on `s' command's RHS'.  **It came verbatim
+#       from cat-v's `external/ocaml/plan9/mkfile:199'** -- checked, not
+#       assumed -- so it is INHERITED and not a transcription slip, and
+#       the other two seds in this file already use `\(' `\)'.  *The
+#       likely reason it was written that way is that Plan 9's own sed
+#       takes `(' `)' AS the grouping* (egrep-style, per regexp(6)),
+#       where POSIX BRE wants `\(' `\)' and a bare paren is a literal --
+#       so the line may well be correct for the sed cat-v were running
+#       and wrong for the one `apexp-sh' resolves, which is GNU sed
+#       4.2.1.  **That half is a READING**: Plan 9's sed is not in this
+#       tree (`sys/man/1/sed' is GNU's own page), so it is not checked
+#       here, and the measured part is only that GNU sed refuses it and
+#       accepts the escaped form.  Same family as `basename -d' in
+#       `cmd/php/mkfile': *a command name inside apexp-sh is whatever
+#       the union resolves it to.*
+#   (2) `tr -d '\r'' arrived as `tr -d '''', an empty set deleting
+#       nothing.  **That one IS a transcription loss, and the mechanism
+#       is worth keeping**: the source it was copied from holds a
+#       LITERAL CR BYTE between those quotes, which works and is
+#       invisible -- `grep' even renders the line as though the quotes
+#       were empty, because the CR returns the cursor.  Two such bytes
+#       survive in cat-v's files (`plan9/mkfile', `plan9/yacc/mkfile');
+#       they are left alone, being vendored and working.  Harmless here
+#       against Unix line endings either way, and invisible in any run
+#       where (1) kills the pipeline first.
+#
+# `fail.h' is a prerequisite because upstream makes it one: it is tracked
+# source, so it will not change on its own, but a rule that reads a file
+# and does not name it is the `HFILES' trap written small.
+bytecomp/runtimedef.ml: byterun/primitives $OCSRC/byterun/caml/fail.h
 	>$target{
 		echo 'let builtin_exceptions = [|'
-		cat $OCSRC/byterun/caml/fail.h | tr -d '' |
-		sed -n -e 's|.*/\* ("[A-Za-z_]*") \*/$|  \1;|p';
+		cat $OCSRC/byterun/caml/fail.h | tr -d '\r' |
+		sed -n -e 's|.*/\* \("[A-Za-z_]*"\) \*/$|  \1;|p';
 		echo '|]'
 		echo 'let builtin_primitives = [|'
 		sed -e 's/.*/  "&";/' byterun/primitives
