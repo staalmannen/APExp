@@ -4151,3 +4151,51 @@ occurrence is not a sweep's population, so the guard is a test instead —
 to FAIL on APExp today, with section 5 as the control that separates
 "negating `sizeof` is broken" from "`sizeof` in a subscript is broken"
 and section 3 asserting the workaround every caller here has to use.
+
+#### The run after the fix measured neither the fix nor the rule — two faults, both mine
+
+The VM came back with the SAME crash at a new address
+(`fault read addr=0x10065a3a8 pc=0x210d24`) and the test reported
+**only section 6 failing**, sections 1 and 2 passing. Read together
+those say "the mechanism is refuted and the fix did nothing". Both
+halves are instrument faults.
+
+**1. The test passed for the wrong reason, through the bug it was
+testing.** Sections 1 and 2 computed
+
+```c
+d = (long)(&p[-sizeof(value)] - p);
+```
+
+and **`long` is 32 bits here**. If kencc really forms `p + 4294967288`,
+the 64-bit pointer difference is 4294967288, which truncates to
+`0xFFFFFFF8` and reads back as `-8` — *the same number the correct
+address gives*. A pointer difference is the one thing that must not be
+used to measure this. The sections compare ADDRESSES as `unsigned long
+long` now, and **2b writes a byte and reads it back through the bare
+subscript**, which no arithmetic can disguise. 0 failures on gcc with
+`-Wall -Wextra`, no warnings.
+
+*This is the tree's own "a check that can pass for the wrong reason",
+written by someone who had put that warning in the file's own header
+one screen earlier.*
+
+**2. The build did not contain the change.** `mlvalues.h` is upstream's
+header, and `cmd/ocaml/mkfile` made `$BYTEOBJS` depend on
+`caml/version.h` and `caml/jumptbl.h` — **the two GENERATED headers and
+nothing else**. Editing `mlvalues.h`, which every byterun object
+includes, rebuilt nothing.
+
+***The tell was in the transcript and I read past it***: after a header
+change the run re-archived `byterun/debugger.6`, `byterun/misc.6` and
+`byterun/prims.6`, three objects out of forty, for unrelated reasons.
+The `HFILES` trap, and the first rule under *Before believing a
+result*. `CAMLHDRS` is taken from the directory with `ls` at parse time
+rather than transcribed, so it covers all 52 and cannot go stale.
+
+**So the diagnosis is neither confirmed nor refuted.** What corroborates
+it is that the new address fits the same arithmetic exactly —
+`0x10065a3a8 - 0xFFFFFFF8 = 0x65a3b0`, 8-aligned, an ordinary heap
+value — which is the signature again on a different binary and a
+different run. *Corroboration is not confirmation*, and the run that
+can settle it is a `mk clean` away.
