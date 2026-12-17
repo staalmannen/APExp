@@ -125,17 +125,6 @@ main(void)
 			(long)(ap(&p[neg]) == ap(p) - sizeof(value)), 1);
 	}
 
-	/*
-	 * 2b. And READ through the bare form, which no arithmetic can
-	 * disguise: a wrong address faults or returns the wrong byte.
-	 * Section 4 wrote 0xA5 at p-8 through the cast form, so this must
-	 * see it.  **If the address is 4GB out this section is the one
-	 * that crashes**, which is why it comes after everything that can
-	 * still print.
-	 */
-	p[- (long long) sizeof(value)] = 0x5A;
-	ck("2b read back through the bare subscript",
-		(long)p[-sizeof(value)], 0x5A);
 
 	/*
 	 * 3. The WORKAROUND, which must pass everywhere.  Casting to a
@@ -186,6 +175,24 @@ main(void)
 			failures++;
 		}
 	}
+
+	/*
+	 * 7. READ through the bare form, which no arithmetic can disguise:
+	 * a wrong address faults or returns the wrong byte.  Section 4 put
+	 * 0xA5 at p-8 through the cast form, so this must see it.
+	 *
+	 * ***IT IS LAST BECAUSE IT CAN KILL THE PROCESS, AND THE FIRST
+	 * VERSION PUT IT AT 2b AND LOST EVERYTHING AFTER IT.*** The VM run
+	 * faulted here at `addr=0x100407910' -- confirming the mechanism,
+	 * since 0x100407910 - 0xFFFFFFF8 is the byte it meant to read --
+	 * and sections 3, 4, 5 and 6 never ran. **Section 3 is the one that
+	 * measures whether the WORKAROUND works**, i.e. whether the fix
+	 * applied to ocaml can be right at all, so losing it cost the whole
+	 * run. *This file's own header carries that rule, and 2b's comment
+	 * even stated the reason while sitting in the wrong place.*
+	 */
+	ck("7 read back through the bare subscript",
+		(long)p[-sizeof(value)], 0xA5);
 
 	printf("sizeofneg-test: %d failures\n", failures);
 	return failures;

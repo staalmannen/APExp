@@ -229,8 +229,16 @@ here**, so a genuinely wrong `p + 4294967288` truncates to
 `0xFFFFFFF8` and reads back as `-8` -- *the same number the right
 address gives*, through the very width bug being measured. **A pointer
 difference cannot measure this**: addresses are compared as
-`unsigned long long` now, and section 2b writes a byte and READS IT
-BACK through the bare subscript, which no arithmetic can disguise), `initzero-test` (a compound literal must
+`unsigned long long` now, and the last section writes a byte and READS
+IT BACK through the bare subscript, which no arithmetic can disguise.
+***THE CORRECTED RUN CONFIRMS THE MECHANISM***: 1 and 2 FAIL and the
+read FAULTS at `addr=0x100407910`, whose low 32 bits are the byte it
+meant to read. **But it was numbered 2b and so killed sections 3-6**,
+and *section 3 is the only one that measures whether the WORKAROUND
+works* -- this file's own can-hang rule, violated in a comment that
+stated the reason. It is section 7 now, and section 3 is the
+discriminator for whether `[- (intnat) sizeof(value)]` is a fix at
+all), `initzero-test` (a compound literal must
 zero the members its list omits — muon's crash), `longconst-test` (an
 `L` is a floor on a constant's type, not a ceiling), `switchcase-test`
 (a wide case LABEL is truncated, not discarded), `structalign-test`

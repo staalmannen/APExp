@@ -4199,3 +4199,50 @@ it is that the new address fits the same arithmetic exactly —
 value — which is the signature again on a different binary and a
 different run. *Corroboration is not confirmation*, and the run that
 can settle it is a `mk clean` away.
+
+#### The mechanism is CONFIRMED, and the fix is now the open question
+
+The corrected test on the VM:
+
+```
+FAIL 1 &p[-sizeof(value)] vs p-8: got 0, want 1
+FAIL 2 negated into unsigned long, then indexed: got 0, want 1
+sizeofneg-test 5281: suicide: sys: trap: fault read addr=0x100407910
+```
+
+So `p[-sizeof(T)]` really does form `p + 4294967288` here —
+`0x100407910 - 0xFFFFFFF8` is the byte it meant to read — and the READ
+through it faults outright. **The diagnosis of ocaml's `Tag_val` is
+confirmed**, and the earlier `PASS 1 / PASS 2` was the pointer
+difference truncating through the same 32-bit `long`.
+
+***But the run cost its own most valuable section.*** Section 2b
+crashed, so 3, 4, 5 and 6 never ran — and **section 3 is the only thing
+that measures whether the WORKAROUND works**, i.e. whether
+`[- (intnat) sizeof(value)]` is a fix at all. This file's own header
+carries the rule that a case which can kill the process goes last, and
+2b's own comment stated the reason *while sitting in the wrong place*.
+It is section 7 now.
+
+#### Why the identical pc is the lead
+
+ocaml after `mk clean && mk install` answered
+`fault read addr=0x10065a3a8 pc=0x210d24` — **byte-identical to the run
+before the fix**, address and pc both. The objects were rebuilt (the
+transcript archives `fix_code.6`, `custom.6`, `compact.6`,
+`debugger.6`, `misc.6`, `prims.6` and relinks `ocamlrun`), the fix is
+in the file, and `CAMLHDRS` now forces the dependency.
+
+**A code change that reaches `Tag_val` should move the pc.** It did not,
+and the simplest reading is that *the generated code for `Tag_val` did
+not change* — which would mean the `(intnat)` cast does not widen the
+negation under kencc either, and the fix is no fix. The alternative is
+that the crash is a different site whose code is untouched, with
+`0x210d24` only 0x10d24 into the text, i.e. in one of the first archive
+members.
+
+**Section 3 separates them in one run.** *Prediction*: section 3 FAILS,
+and 4 and 4b with it, since all three use the cast form. *Refuted by*:
+section 3 passing — in which case the cast is a real fix, the ocaml
+crash is somewhere else, and `acid` on `boot/ocamlrun` with
+`src(0x210d24)` names it.
