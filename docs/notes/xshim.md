@@ -1688,3 +1688,35 @@ half of it.
 fix: they would pass with Adobe's metrics and fail with any other
 face, which is why upstream already globs some of them.
 
+
+## A window-manager policy: a top-level fills the rio window (not yet on 9front)
+
+**Before**, xshim had no window manager and a top-level got exactly the
+size it asked for: xfile's `XFile.geometry: 480x320` sat in the corner of
+the rio window and did not follow a rio resize, which repainted the root
+and resized nothing. **Now** xshim answers as a one-window tiling manager
+(`window.c`, `managed()`/`fill()`/`xs_wm_refill()`): a MANAGED window -- a
+child of the root, not override-redirect, with no `WM_TRANSIENT_FOR` -- is
+put at 0,0 and sized to the root, outer edge to outer edge, when it is
+MAPPED, whenever the client configures it while mapped (the request is
+refused and the `ConfigureNotify` reports what it has), and on every rio
+resize (`eresized` in `display.c`). Clients learn it the way they learn
+any manager's decision: Xt's `Shell.c` ConfigureNotify arm takes width and
+height from any such event and resizes its child, and Tk's wrapper window
+does the same. Popups (override-redirect) and dialogs (transient) keep
+their own geometry. A user choice, "always fill" over an opt-in switch.
+
+- **`xs_win` gained `override`**, APPENDED; `XChangeWindowAttributes`
+  (and so `XCreateWindow`) stores `CWOverrideRedirect` now, where it was
+  accepted and dropped. `XGetWindowAttributes` still reports `False`,
+  because it reads the tree through `xs_winattrs` and nothing needs it.
+- **`xshim-test` had eight top-levels whose cases depend on exact
+  geometry** (pointer, crossing, focus); they are override-redirect now,
+  through a `rootwin()` helper, which is what such a test does under any
+  real manager. Section **W** checks the policy: W1 unmapped keeps its
+  geometry, W2/W3 map fills and notifies, W4 a mapped resize is refused
+  and notified, W5 transient and W6 override-redirect keep theirs, W7 a
+  non-top-level is never managed.
+- **Expected to move Tk's suite**: every Tk toplevel is managed now, so
+  `wm geometry` and `winfo` tests that expect the requested size will see
+  the rio window's. Re-measure against run 14 (105) by NAME.

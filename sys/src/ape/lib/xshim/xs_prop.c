@@ -44,6 +44,13 @@ findprop(xs_win *w, Atom name, xs_prop ***linkp)
 	return nil;
 }
 
+/* does w carry the property?  For the window-manager policy (window.c) */
+int
+xs_prop_has(xs_win *w, Atom name)
+{
+	return findprop(w, name, nil) != nil;
+}
+
 int
 XChangeProperty(Display *dpy, Window w, Atom property, Atom type, int format,
 	int mode, unsigned char *data, int nelements)

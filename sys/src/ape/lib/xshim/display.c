@@ -151,6 +151,7 @@ eresized(int new)
 	xs_win_setroot(screen->r.min.x, screen->r.min.y, Dx(screen->r), Dy(screen->r));
 	if(xs_xdpy != nil)
 		xs_resizexdisplay(xs_xdpy, Dx(screen->r), Dy(screen->r));
+	xs_wm_refill();
 	xs_expose = 1;
 }
 

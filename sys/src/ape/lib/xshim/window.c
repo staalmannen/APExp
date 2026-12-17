@@ -2,6 +2,7 @@
 #include <libc.h>
 #include <draw.h>
 #include "xshim_p.h"
+#include <X11/Xatom.h>
 
 /*
  * The window functions, over the window tree in xs_win.c.  Only the rio window
@@ -47,6 +48,58 @@ uncover(xs_win *c, Rectangle r)
 {
 	if(c->parent != nil)
 		xs_exposerect(c->parent, r);
+}
+
+/*
+ * THE WINDOW-MANAGER POLICY.  xshim has no window manager and the rio window
+ * is the screen, so a top-level used to get exactly the size it asked for --
+ * xfile's 480x320 in the corner of a rio window, not following a resize.
+ * Now xshim answers as a one-window tiling manager would: a MANAGED window
+ * (a child of the root, not override-redirect, with no WM_TRANSIENT_FOR) is
+ * placed at 0,0 and sized to the root, outer edge to outer edge, when it is
+ * mapped, whenever the client configures it while mapped, and when rio
+ * resizes the window.  Each time the client gets the ConfigureNotify a
+ * manager's change produces, which is how Xt's shell (Shell.c's
+ * ConfigureNotify arm takes width and height from any such event) and Tk
+ * learn their size.  Override-redirect windows (popup menus, tooltips) and
+ * transients (dialogs) keep their own geometry.
+ */
+static int
+managed(xs_win *c)
+{
+	return c->parent == xs_win_root() && !c->override
+		&& !xs_prop_has(c, XA_WM_TRANSIENT_FOR);
+}
+
+/* set c's geometry to the root's; 1 if anything changed */
+static int
+fill(xs_win *c)
+{
+	xs_win *r;
+	unsigned int w, h;
+
+	r = xs_win_root();
+	w = r->w > 2*c->bw ? r->w - 2*c->bw : 1;
+	h = r->h > 2*c->bw ? r->h - 2*c->bw : 1;
+	if(c->x == 0 && c->y == 0 && c->w == w && c->h == h)
+		return 0;
+	c->x = 0;
+	c->y = 0;
+	c->w = w;
+	c->h = h;
+	return 1;
+}
+
+/* after rio resized the root: refill every mapped managed window.  The
+ * whole tree is exposed by the resize itself (event.c), so no exposure here */
+void
+xs_wm_refill(void)
+{
+	xs_win *c;
+
+	for(c = xs_win_root()->first; c != nil; c = c->next)
+		if(c->mapped && managed(c) && fill(c))
+			xs_event_struct(c, ConfigureNotify);
 }
 
 Window
@@ -110,6 +163,10 @@ XMapWindow(Display *dpy, Window w)
 	if(c == nil)
 		return 0;
 	if(!c->mapped){
+		/* the manager's placement comes before the map, as after a
+		 * MapRequest; the expose below covers the new rectangle */
+		if(managed(c) && fill(c))
+			xs_event_struct(c, ConfigureNotify);
 		c->mapped = 1;
 		xs_event_struct(c, MapNotify);
 		xs_event_visibility(c);
@@ -280,6 +337,10 @@ XConfigureWindow(Display *dpy, Window w, unsigned int mask, XWindowChanges *wc)
 		xs_win_raise(c, wc->stack_mode != Below);
 		changed = 1;
 	}
+	/* a mapped managed window keeps the root's geometry whatever was
+	 * asked: the notify reports what it has, as a manager's refusal does */
+	if(c->mapped && managed(c) && fill(c))
+		changed = 1;
 	if(mask & (CWX|CWY|CWWidth|CWHeight|CWBorderWidth|CWStackMode))
 		xs_event_struct(c, ConfigureNotify);
 	if(changed && xs_win_viewable(c)){
@@ -569,8 +630,8 @@ XIconifyWindow(Display *dpy, Window w, int screen)
 }
 
 /* the attributes the tree keeps: background, border, event mask and cursor;
- * the rest (colormap, gravity, backing store, override-redirect) has no
- * effect here and is accepted.  A pixmap and a pixel in one call: the pixel
+ * override-redirect is kept for the window-manager policy above; the rest
+ * (colormap, gravity, backing store) has no effect here and is accepted.  A pixmap and a pixel in one call: the pixel
  * wins, as X applies them in bit order. */
 int
 XChangeWindowAttributes(Display *dpy, Window w, unsigned long valuemask,
@@ -599,6 +660,8 @@ XChangeWindowAttributes(Display *dpy, Window w, unsigned long valuemask,
 	}
 	if(valuemask & CWEventMask)
 		c->mask = a->event_mask;
+	if(valuemask & CWOverrideRedirect)
+		c->override = a->override_redirect;
 	if(valuemask & CWCursor)
 		xs_setcursor(c, a->cursor);
 	if(valuemask & (CWBorderPixmap|CWBorderPixel))

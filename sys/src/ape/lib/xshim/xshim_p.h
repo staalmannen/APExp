@@ -86,6 +86,10 @@ extern void	xs_exposetree(xs_win *w);
 extern void	xs_paintborder(xs_win *w);
 extern Rectangle	xs_win_cover(xs_win *w);
 
+/* the window-manager policy (window.c): a top-level fills the rio window */
+extern int	xs_prop_has(xs_win *w, Atom name);
+extern void	xs_wm_refill(void);
+
 /* queue a PropertyNotify for w if it selects PropertyChangeMask (event.c) */
 extern void	xs_event_property(xs_win *w, Atom atom, int state);
 
