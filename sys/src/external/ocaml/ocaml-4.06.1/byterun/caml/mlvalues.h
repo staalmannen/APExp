@@ -171,7 +171,18 @@ bits  63        (64-P) (63-P)        10 9     8 7   0
 #define Tag_hp(hp) (((unsigned char *) (hp)) [sizeof(value)-1])
                                                  /* Also an l-value. */
 #else
-#define Tag_val(val) (((unsigned char *) (val)) [-sizeof(value)])
+/* APExp: the cast is REQUIRED and its absence is a 4GB-wrong address.
+   C says `sizeof' yields `size_t', so `-sizeof(value)' is the 64-bit
+   unsigned 0xFFFFFFFFFFFFFFF8 and indexing wraps to val-8, which is
+   what upstream relies on.  kencc gives `sizeof' a 32-bit type
+   (`cc/com.c:894', TULONG), so the negation happens in 32 bits and the
+   index is 0xFFFFFFF8, ZERO-extended to a 64-bit pointer offset:
+   val + 4294967288 instead of val - 8.  It faulted at
+   `fault read addr=0x100b77bc8' running `boot/ocamlc', whose low 32
+   bits are exactly the byte Tag_val meant to read.
+   Casting to the signed `intnat' makes the negation 64-bit and is
+   identical under gcc.  Big-endian above uses [-1] and never had it. */
+#define Tag_val(val) (((unsigned char *) (val)) [- (intnat) sizeof(value)])
                                                  /* Also an l-value. */
 #define Tag_hp(hp) (((unsigned char *) (hp)) [0])
                                                  /* Also an l-value. */

@@ -214,7 +214,15 @@ an array literal's frame slot is reserved as ZERO bytes, because
 `compoundlit()` calls `adecl()` before `doinit()` learns the size --
 `sizeof` is unaffected, which is why bison never saw it; 0.6's
 inventory has the mechanism), `designated-init-test`, `charptr-test`,
-`rol64-test`, `u64float-test`, `initzero-test` (a compound literal must
+`rol64-test`, `u64float-test`, **`sizeofneg-test`** (*expected to
+FAIL on APExp today, sections 1/2/6, and that is the point*: negating
+`sizeof` is 32-bit here and zero-extends, so `p[-sizeof(T)]` reads
+`p + 4294967288` -- ocaml's `Tag_val`, `fault read addr=0x100b77bc8`.
+**Section 5 is the control** that separates "negating `sizeof` is
+broken" from "`sizeof` in a subscript is broken", section 3 asserts
+the workaround every caller here must use, and section 4 checks it is
+still an L-VALUE, which is why a helper function is not the fix.
+`hostkencc` cannot run this one -- its `long` is 64 bits), `initzero-test` (a compound literal must
 zero the members its list omits — muon's crash), `longconst-test` (an
 `L` is a floor on a constant's type, not a ceiling), `switchcase-test`
 (a wide case LABEL is truncated, not discarded), `structalign-test`
@@ -3091,6 +3099,14 @@ Wis., or Cha. is your   LITERAL `primitives` rather than `$1`, so every `extern 
   ocaml duplicate, `tk/compat` (no `.c`), `quickts/compat` (one) and
   libressl's 36, which are upstream's own portability layer in a port
   that links and runs.
+  ***AND `ocamlrun` RUNS NOW AND THE FAULT ADDRESS NAMED THE NEXT BUG BY
+  ITSELF.*** It loads `boot/ocamlc` and dies at
+  `fault read addr=0x100b77bc8`: `mlvalues.h:174`'s `Tag_val` is
+  `p[-sizeof(value)]`, and `0xb77bd0 + 0xfffffff8 == 0x100b77bc8` to the
+  digit -- see the `sizeof` invariant above, third symptom of one root.
+  **The big-endian arm is `[-1]` and never had it**, which is why no
+  upstream platform has. *No debugger was needed and none would have
+  been better*: the low 32 bits of the bad address were the address.
   **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
   at all, since it needs the runtime. *Not in the default build and no
   VM stage has completed*, so everything here is a compile-time result.
@@ -3900,7 +3916,21 @@ the index, so that nothing here is a surprise.
   relies on the wraparound -- multiplies in 32 bits and then
   **ZERO-extends**: `SUBL` / `SALL $4` / `MOVLQZX`, 4294967280 where
   gcc gives 2**64-16. **Every `exit()` in every php script then asked
-  the allocator for 4GB.** The conformant fix is one line and is NOT
+  the allocator for 4GB.**
+  ***AND NEGATING IT GIVES A WRONG ADDRESS, WHICH IS THE THIRD SYMPTOM
+  AND THE WORST-LOOKING***: `-sizeof(T)` is C's 64-bit
+  `0xFFFFFFFFFFFFFFF8`, which as a subscript wraps to `p-8`; kencc
+  negates in 32 bits, gets `0xFFFFFFF8` and **ZERO-extends** it, so
+  `p[-sizeof(T)]` reads `p + 4294967288`. ocaml's `Tag_val` is that
+  macro and `boot/ocamlc` faulted at `addr=0x100b77bc8`, **whose LOW 32
+  BITS are exactly the byte it meant to read** -- *that shape is the
+  family's signature and is what to recognise, not the arithmetic.*
+  Fixed in the package (`[- (intnat) sizeof(value)]`); **one occurrence
+  in the whole tree**, measured, so `sizeofneg-test.c` is the guard
+  rather than a sweep -- and ***`hostkencc` cannot see any of it***,
+  its `long` being 64 bits, which is that harness's own stated limit
+  biting where it was written down.
+  The conformant fix is one line and is NOT
   taken, because a 64-bit `sizeof` hands a variadic `%d` eight bytes;
   `docs/notes/kencc.md` has the measurement, the trade and the control
   set to run if anyone takes it.

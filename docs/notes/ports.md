@@ -4082,3 +4082,72 @@ bounded audit is written down here instead.
 which is the `mcontext.$O` trap — but `cmd/ocaml/mkfile`'s `clean`
 removes `*.a` in every `$DIRS` entry, so `mk clean` there is enough and
 this directory needs no `nuke`.
+
+### ocaml: the fault address was the whole diagnosis
+
+`ocamlrun` links and runs now, loads `boot/ocamlc` and dies:
+
+```
+ocamlrun 2423: suicide: sys: trap: fault read addr=0x100b77bc8 pc=0x21a76e
+```
+
+**The address names the bug with no debugger.** `caml/mlvalues.h:174`,
+the little-endian arm, is
+
+```c
+#define Tag_val(val) (((unsigned char *) (val)) [-sizeof(value)])
+```
+
+C defines `sizeof` in terms of `size_t`, 64 bits, so `-sizeof(value)` is
+`0xFFFFFFFFFFFFFFF8` and the subscript wraps to `val-8`, reading the tag
+byte out of the object's header. Every 64-bit platform ocaml runs on
+does that and upstream relies on it. **kencc gives `sizeof` a 32-bit
+type** (`cc/com.c:894`, TULONG, and this tree's `long` is 4 bytes), so
+the negation happens in 32 bits, the index is `0xFFFFFFF8`, and *that
+zero-extends* to a 64-bit pointer offset: `val + 4294967288`.
+
+```
+0xb77bd0 + 0xfffffff8 == 0x100b77bc8
+```
+
+to the digit — and `0xb77bd0` is 8-aligned and about 12MB in, a
+perfectly ordinary heap value, whose header byte at `0xb77bc8` is
+**exactly the low 32 bits of the fault address**. *That shape — the low
+32 bits of a bad address being the address that was wanted — is the
+signature of this family*, and is the thing to look for next time
+rather than the arithmetic.
+
+Fixed where the tree fixes this family, in the package:
+`[- (intnat) sizeof(value)]`, which makes the negation 64-bit, stays an
+l-value (ocaml assigns through `Tag_val`), and is identical under gcc.
+**The big-endian arm is `[-1]` and never had it**, which is why no
+upstream platform has ever hit this.
+
+#### Three things about it that outlive the bug
+
+**It is the third symptom of one root and the first to produce a wrong
+ADDRESS.** php's `zend_object_properties_size` was
+`sizeof(zval) * (count - 1)` with count 0, asking the allocator for 4GB;
+this one reads 4GB past a live object. The kencc deviation is recorded
+in 0.6's inventory and still not taken, because a 64-bit `sizeof` hands
+a variadic `%d` eight bytes — so the family will keep arriving one
+package at a time, which is the argument for an instrument.
+
+***`hostkencc` CANNOT see it, exactly as its own warning says.*** The
+host-built `6c` has a 64-bit `long`, so `sizeof` is 64 bits there and
+both spellings are correct — "UNSOUND for anything keyed on `long` being
+32 bits", biting in the one place it was written down for. The mirror
+reports `compiled 48, errors 0` before and after. *A harness that
+compiles the subject cleanly has said nothing about a width question.*
+
+**And the sweep was measured and declined.** The hazard is unary minus
+applied to `sizeof`, which is always wrong here and always silent; a
+tight grep for it (in a subscript, after `=`, or parenthesised) over
+every `.c`/`.h` under `sys/` finds **exactly one file in the tree**,
+this one. The 536 loose hits are all binary `a - sizeof(b)`, which is
+fine: subtracting 8 is 8 whatever width it is computed in. One
+occurrence is not a sweep's population, so the guard is a test instead —
+`sys/lib/tests/sizeofneg-test.c`, 0 on gcc, sections 1, 2 and 6 expected
+to FAIL on APExp today, with section 5 as the control that separates
+"negating `sizeof` is broken" from "`sizeof` in a subscript is broken"
+and section 3 asserting the workaround every caller here has to use.
