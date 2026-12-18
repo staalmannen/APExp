@@ -434,6 +434,14 @@ main(void)
 			&& (XGetPixel(im, 1, 1) & 0xFFFFFF) == 0xFFFFFF
 			&& (XGetPixel(im, 6, 6) & 0xFFFFFF) == 0xFFFFFF,
 			"K5: the GC's clip rectangles limit a fill");
+		/* the three pixels, whatever the verdict: inside wants 123456 and
+		 * both outside ffffff.  "inside ffffff" means the clip HID the
+		 * fill -- which is what blank Motif labels would look like --
+		 * and "outside 123456" means the clip was ignored */
+		if(im != NULL)
+			printf("     K5 pixels: inside(3,3)=%06lx outside(1,1)=%06lx outside(6,6)=%06lx\n",
+				XGetPixel(im, 3, 3) & 0xFFFFFF, XGetPixel(im, 1, 1) & 0xFFFFFF,
+				XGetPixel(im, 6, 6) & 0xFFFFFF);
 		if(im != NULL)
 			XDestroyImage(im);
 

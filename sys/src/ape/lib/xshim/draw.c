@@ -391,6 +391,9 @@ paintbg(xs_win *w, Rectangle r)
 	if(!rectclip(&r, v))
 		return;
 	xs_win_abs(o, &ox, &oy);
+	if(xs_drawtrace())
+		fprint(2, "xshim-draw: bg w=0x%lux abs %d,%d %dx%d pixel=%06lux\n",
+			(ulong)w->id, r.min.x, r.min.y, Dx(r), Dy(r), o->bg & 0xFFFFFF);
 	paint(w, r, o->bg, o->bgpix, Pt(ox, oy));
 }
 

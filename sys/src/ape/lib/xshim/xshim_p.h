@@ -86,6 +86,11 @@ extern void	xs_exposetree(xs_win *w);
 extern void	xs_paintborder(xs_win *w);
 extern Rectangle	xs_win_cover(xs_win *w);
 
+/* the env-gated traces to fd 2 (display.c) */
+extern int	xs_traceflag(char *name, int *cache);
+extern int	xs_wmtrace(void);
+extern int	xs_drawtrace(void);
+
 /* the window-manager policy (window.c): a top-level fills the rio window */
 extern int	xs_prop_has(xs_win *w, Atom name);
 extern void	xs_wm_refill(void);

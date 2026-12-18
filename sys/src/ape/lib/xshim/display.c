@@ -103,6 +103,39 @@ inputmask(void)
 	return Ekeyboard|Emouse;
 }
 
+/*
+ * The two traces, read once each: XS_WMTRACE (window.c, the window-manager
+ * policy) and XS_DRAWTRACE (text drawn and backgrounds painted).  Both print
+ * to fd 2 and are off by default, as XS_VERBOSE is, since Tcl's exec reads
+ * any stderr as failure.  Set and not "0" means on.
+ */
+int
+xs_traceflag(char *name, int *cache)
+{
+	char *e;
+
+	if(*cache < 0){
+		e = getenv(name);
+		*cache = e != nil && *e != 0 && strcmp(e, "0") != 0;
+		free(e);
+	}
+	return *cache;
+}
+
+static int wmcache = -1, drawcache = -1;
+
+int
+xs_wmtrace(void)
+{
+	return xs_traceflag("XS_WMTRACE", &wmcache);
+}
+
+int
+xs_drawtrace(void)
+{
+	return xs_traceflag("XS_DRAWTRACE", &drawcache);
+}
+
 Display*
 XOpenDisplay(char *name)
 {
@@ -120,6 +153,11 @@ XOpenDisplay(char *name)
 	xs_xdpy = xs_newxdisplay(Dx(screen->r), Dy(screen->r));
 	xs_defaultgc(xs_xdpy);
 	nopen = 1;
+	/* so an empty trace can only mean the variable did not arrive or the
+	 * binary predates the trace, never that the policy saw no window */
+	if(xs_wmtrace() || xs_drawtrace())
+		fprint(2, "xshim: display open, root %dx%d, wmtrace=%d drawtrace=%d\n",
+			Dx(screen->r), Dy(screen->r), xs_wmtrace(), xs_drawtrace());
 	return (Display*)xs_xdpy;
 }
 
