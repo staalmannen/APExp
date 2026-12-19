@@ -74,29 +74,14 @@ managed(xs_win *c)
  * XS_WMTRACE=1 in the environment prints the policy's decisions to fd 2:
  * every map and configure of a top-level and of a top-level's child (Xt's
  * shell resizing its one child is the second), with what was asked and
- * what the window has afterwards.  Off by default, as XS_VERBOSE is, since
- * Tcl's exec reads any stderr as failure.
+ * what the window has afterwards.  The flag is read in display.c.
  */
-static int
-wmtrace(void)
-{
-	static int on = -1;
-	char *e;
-
-	if(on < 0){
-		e = getenv("XS_WMTRACE");
-		on = e != nil && *e != 0 && strcmp(e, "0") != 0;
-		free(e);
-	}
-	return on;
-}
-
 static void
 trace(char *op, xs_win *c, unsigned int mask, XWindowChanges *wc)
 {
 	xs_win *r;
 
-	if(!wmtrace())
+	if(!xs_wmtrace())
 		return;
 	r = xs_win_root();
 	if(c->parent != r && (c->parent == nil || c->parent->parent != r))

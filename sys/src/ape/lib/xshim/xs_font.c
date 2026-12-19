@@ -197,10 +197,14 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 	Image *c, *bg, *dst;
 	Point org, torg, p;
 	Rectangle clip;
-	int w, how;
+	int w, how, pieces, bytes;
 
-	if((dst = xs_target(d, &org, &clip)) == nil)
+	bytes = n;
+	if((dst = xs_target(d, &org, &clip)) == nil){
+		if(xs_drawtrace())
+			fprint(2, "xshim-draw: text d=0x%lux: no target\n", (ulong)d);
 		return 0;
+	}
 	f = fontof(fid);
 	if(f == nil || n <= 0)
 		return f != nil;
@@ -217,7 +221,9 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 		return 0;
 	p = Pt(org.x + x, org.y + y - f->ascent);
 	xs_clipset(&cl, dst, d, gc, org, clip);
+	pieces = 0;
 	while(xs_clipnext(&cl)){
+		pieces++;
 		if(image){
 			w = runes != nil ? runestringnwidth(f, runes, n) : stringnwidth(f, s, n);
 			bg = xs_ink(dst, gc->background);
@@ -232,6 +238,16 @@ xs_drawtext(Drawable d, GC gc, XID fid, int x, int y, char *s, Rune *runes,
 			stringn(dst, p, c, xs_gcsp(c, p, torg), f, s, n);
 	}
 	xs_gcdone(c, how);
+	/* PIECES is the discriminator: 0 means clipped away entirely, and a
+	 * line that never appears means the toolkit never asked */
+	if(xs_drawtrace()){
+		if(runes != nil)
+			fprint(2, "xshim-draw: text d=0x%lux at %d,%d \"%.*S\" fg=%06lux pieces=%d\n",
+				(ulong)d, x, y, n, runes, gc->foreground & 0xFFFFFF, pieces);
+		else
+			fprint(2, "xshim-draw: text d=0x%lux at %d,%d \"%.*s\" fg=%06lux pieces=%d\n",
+				(ulong)d, x, y, bytes, s, gc->foreground & 0xFFFFFF, pieces);
+	}
 	return 1;
 }
 
