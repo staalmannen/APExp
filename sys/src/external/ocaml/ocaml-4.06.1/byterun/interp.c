@@ -588,7 +588,32 @@ value caml_interprete(code_t prog, asize_t prog_size)
     Instruct(PUSHOFFSETCLOSURE):
       *--sp = accu; /* fallthrough */
     Instruct(OFFSETCLOSURE):
-      accu = env + *pc++ * sizeof(value); Next;
+      /*
+       * APExp: `(intnat)' round sizeof, and it is NOT cosmetic.
+       * `opcode_t' is int32_t and the operand is NEGATIVE for a closure
+       * that points back at an earlier infix block, while kencc gives
+       * `sizeof' a 32-BIT type -- so `int32 * (32-bit unsigned)' is
+       * computed in 32 bits and -1 * 8 comes out 0xFFFFFFF8, which then
+       * ZERO-extends into the 64-bit `value'.  `env + 4294967288'
+       * instead of `env - 8', and the bad pointer faults later, where
+       * APPTERM dereferences accu through `Code_val' (interp.c:445):
+       *
+       *	ocamlrun: suicide: sys: trap: fault read addr=0x10065a3a8
+       *
+       * with env 0x65a3b0, so the fault address's LOW 32 BITS are
+       * 0x65a3a8 == env-8, exactly the word it meant to read.  The cast
+       * moves the multiply into signed 64-bit, where -1 * 8 is -8.
+       *
+       * Identical on a conforming compiler, which reaches env-8 by
+       * unsigned wraparound instead.  `sys/lib/tests/sizeofneg-test.c'
+       * sections 6b and 6c are the measurement; the same root through
+       * the other spelling is `caml/mlvalues.h's `Tag_val'.
+       *
+       * OFFSETCLOSUREM2 and OFFSETCLOSURE2 below need no cast: their
+       * operand is the literal 2, so the 32-bit product is 16 either
+       * way and positive.
+       */
+      accu = env + *pc++ * (intnat) sizeof(value); Next;
 
     Instruct(PUSHOFFSETCLOSUREM2):
       *--sp = accu; /* fallthrough */

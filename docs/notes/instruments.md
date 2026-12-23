@@ -2015,3 +2015,45 @@ address is 4GB out. Still 0 on gcc.
 
 *The file's own header already carried the warning about checks that
 pass for the wrong reason.*
+
+### `sizeofneg-test.c`, sections 6b and 6c — when the pattern was narrower than the family
+
+The file was built as a standing guard *instead of* a sweep, and the
+reason was a number: a tight grep for unary minus on `sizeof` answered
+**one occurrence in the whole tree**. One site is not a population, so a
+sweep would have had nothing to find and no positive control.
+
+That reasoning was sound and the pattern was too narrow. The next crash
+in the same port was the same root with **no minus sign anywhere near
+`sizeof`** — `interp.c:591`'s `accu = env + *pc++ * sizeof(value)`,
+where the negative arrives in a *variable* and meets `sizeof` through a
+multiply. No grep for `-sizeof` can match it.
+
+**The lesson is about the pattern, not the bug.** *The family is "a
+negative value meets `sizeof` in an expression"*, and a pattern narrow
+enough to give a clean sweep is narrow enough to miss the next member.
+The honest form of the earlier note would have been "one occurrence of
+*this spelling*", which is a weaker claim than the one that got written
+down.
+
+**What the re-sweep did and did not settle.** Asked on the wider shape —
+every product of `sizeof` under `byterun` — it is still one site, and
+now measured rather than assumed: 30-odd hits across `alloc.c`,
+`array.c`, `backtrace*.c`, `bigarray.c`, `compare.c`, `debugger.c`,
+`finalise.c`, `fix_code.c`, `floats.c`, `freelist.c`, `globroots.c`,
+`intern.c` and `ints.c`, every one with a count, a length, a dimension,
+a pointer difference or a shift width on the other side. `interp.c:596`
+and `:604` take the literal `2`, so their 32-bit product is 16 either
+way and positive. *So the conclusion survived and the route to it did
+not*, which is the shape to recognise rather than the one to be relieved
+by.
+
+**6c is the load-bearing half**, as section 3 is for the other
+spelling: it asserts the workaround (`k * (long long)sizeof(value)`),
+so a run that shows 6b failing and 6c passing says the fix applied to
+ocaml is a fix. 6b carries the VM's own `env` (`0x65a3b0`) and prints
+`0x65a3a8`, the fault address's low 32 bits, so the number in the
+output is the number in the crash.
+
+Neither section can go after 7, which dereferences and can kill the
+process; both are pure integer arithmetic, so they sit between 6 and 7.

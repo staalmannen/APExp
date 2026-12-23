@@ -40,7 +40,7 @@
  *    biting exactly as its own warning says.  So this has to run on the
  *    VM, and it is correct on gcc, where every section passes.
  *
- * EXPECTED: 0 failures on gcc.  On APExp today, sections 1 and 2 FAIL
+ * EXPECTED: 0 failures on gcc.  On APExp today, sections 1, 2, 6 and 6b FAIL
  * and that is the point -- they are the compiler deviation, recorded in
  * 0.6's inventory and not fixed in kencc, because making `sizeof' 64-bit
  * hands a variadic `%d' eight bytes.  Section 3 is the WORKAROUND and
@@ -174,6 +174,68 @@ main(void)
 				wide);
 			failures++;
 		}
+	}
+
+	/*
+	 * 6b. THE SECOND SPELLING, AND THE ONE THE FIRST SWEEP MISSED.
+	 * `Tag_val' negates `sizeof' directly, and a grep for unary minus
+	 * on `sizeof' found exactly one site in the whole tree -- so no
+	 * sweep was built and this file was made the standing guard.  The
+	 * NEXT ocaml crash was the same root through a spelling that grep
+	 * cannot match: `interp.c:591', OFFSETCLOSURE,
+	 *
+	 *	accu = env + *pc++ * sizeof(value);
+	 *
+	 * where `opcode_t' is `int32_t' and the operand is NEGATIVE for a
+	 * closure that points back at an earlier infix block.  `int32 *
+	 * (32-bit unsigned)' is computed in 32 bits, so -1 * 8 is
+	 * 0xFFFFFFF8, which then zero-extends into the 64-bit `value'.
+	 * Same wrong number, no minus sign anywhere near `sizeof'.
+	 *
+	 * *The family is "a negative value meets `sizeof' in an
+	 * expression", not "-sizeof"*, which is the lesson rather than the
+	 * bug: a pattern narrow enough to give a clean sweep is narrow
+	 * enough to miss the next member.
+	 *
+	 * The numbers are the VM's own: env was 0x65a3b0 and the fault was
+	 * at 0x10065a3a8, whose low 32 bits are 0x65a3a8 == env-8.
+	 */
+	{
+		int k = -1;			/* ocaml's opcode_t */
+		value env = 0x65a3b0ULL;	/* the VM's own env */
+		value got;
+
+		got = env + k * sizeof(value);
+		if (got == env - 8) {
+			printf("PASS 6b (int)-1 * sizeof(value) offsets by -8"
+				" (0x%llx)\n", got);
+		} else if (got == env + 0xFFFFFFF8ULL) {
+			printf("FAIL 6b (int)-1 * sizeof(value) is 0xFFFFFFF8:"
+				" 32-bit product, zero-extends to +4294967288"
+				" (0x%llx)\n", got);
+			failures++;
+		} else {
+			printf("FAIL 6b (int)-1 * sizeof(value) gives 0x%llx,"
+				" neither form\n", got);
+			failures++;
+		}
+	}
+
+	/*
+	 * 6c. The WORKAROUND for 6b, and the half that decides whether the
+	 * fix applied to ocaml is a fix at all -- section 3's job for the
+	 * other spelling.  Casting `sizeof' to a SIGNED 64-bit type makes
+	 * the multiply happen there, so -1 * 8 is -8 and stays -8.  Must
+	 * PASS on both compilers; on gcc it is what the uncast form already
+	 * computes by wraparound, so the cast changes nothing there.
+	 */
+	{
+		int k = -1;
+		value env = 0x65a3b0ULL;
+
+		ck("6c k * (long long)sizeof(value) offsets by -8",
+			(long)((env + k * (long long)sizeof(value)) == env - 8),
+			1);
 	}
 
 	/*
