@@ -256,7 +256,9 @@ parsetag(Strlit *note)
 		return EscUnknown;
 	if(strncmp(note->s, "esc:", 4) != 0)
 		return EscUnknown;
-	em = atoi(note->s + 4);
+	// Not atoi: the tag is hexadecimal, and 9front's atoi is decimal only.
+	// It made every tag 0, a parameter that does not escape.
+	em = strtol(note->s + 4, nil, 0);
 	if (em == 0)
 		return EscNone;
 	return EscReturn | (em << EscBits);

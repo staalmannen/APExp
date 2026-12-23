@@ -79,6 +79,7 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 	if(priv == NULL)
 		return EAGAIN;
 	priv->created = 1;
+	_threadsinit();
 	priv->detached = attr != NULL && *attr == PTHREAD_CREATE_DETACHED;
 	tag = (void *)priv;
 	pid = _RFORK(RFFDG|RFPROC|RFMEM|RFNOWAIT);
@@ -101,6 +102,7 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 		 * through this frame does not disturb the child sitting in
 		 * it.
 		 */
+		priv->pid = getpid();	/* for _endthreads() */
 		_RENDEZVOUS(tag, (void *)0);
 		p = f(arg);
 		pthread_exit(p);
@@ -126,5 +128,5 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 int
 _pthreadmark(void)
 {
-	return 2;
+	return 3;
 }

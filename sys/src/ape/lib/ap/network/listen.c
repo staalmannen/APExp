@@ -78,6 +78,7 @@ listenproc(Rock *r, int fd)
 		close(nfd);
 		return -1;
 	case 0:
+		_ishelper();
 		_detachbuf();
 		_sessleader = 0;
 		if(sid == -1) {

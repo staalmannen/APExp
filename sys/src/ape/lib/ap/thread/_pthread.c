@@ -4,6 +4,7 @@
 #include "lib.h"
 
 static Lock privlock;
+static pthread_t mainthread;
 static Thread privileges[PTHREAD_THREADS_MAX];
 
 Thread *
@@ -97,4 +98,37 @@ _pthreadfree(Thread *priv)
 	lock(&privlock);
 	priv->inuse = 0;
 	unlock(&privlock);
+}
+
+/* see exit/_exit.c; no locks, we could have interrupted who holds them */
+static void
+endthreads(int forked)
+{
+	Thread *p, *ep;
+	pthread_t self;
+
+	ep = privileges+nelem(privileges);
+	_endthreads = 0;
+	if(forked){
+		for(p = privileges; p < ep; p++)
+			if(p->created)
+				p->inuse = 0;
+		return;
+	}
+	self = getpid();
+	for(p = privileges; p < ep; p++)
+		if(p->inuse && p->created && !p->exited && p->pid > 0 && p->pid != self)
+			kill(p->pid, SIGTERM);
+	if(mainthread != self)
+		kill(mainthread, SIGTERM);
+}
+
+/* the process is going to have threads */
+void
+_threadsinit(void)
+{
+	if(_endthreads == 0 && !_finishing){
+		mainthread = getpid();
+		_endthreads = endthreads;
+	}
 }

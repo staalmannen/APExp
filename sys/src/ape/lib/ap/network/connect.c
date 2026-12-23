@@ -101,6 +101,7 @@ asyncconnect(Rock *r, char *msg)
 		goto now;
 	}
 	if(pid == 0){
+		_ishelper();
 		/*
 		 * EVERY OTHER DESCRIPTOR GOES. listen.c records what an
 		 * inherited copy of descriptor 1 costs: a Plan 9 pipe

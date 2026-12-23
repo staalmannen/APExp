@@ -162,7 +162,11 @@ extern int _selregular(int);
 
 extern Fdinfo	_fdinfo[];
 
+extern void	_threadsinit(void);
 extern int	_finishing;
+extern void	(*_endthreads)(int);
+extern void	_ishelper(void);
+extern void	_noteexit(char*);
 extern int	_sessleader;
 extern void	(*_sighdlr[])(int);
 extern char	*_sigstring(int);

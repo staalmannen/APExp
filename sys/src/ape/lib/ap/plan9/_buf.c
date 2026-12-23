@@ -241,6 +241,7 @@ Found:
 	b->fd = fd;
 	_helpers();
 	if((pid = _RFORK(RFFDG|RFPROC|RFNOWAIT)) == 0){
+		_ishelper();
 		/* copy process ... */
 		if(_muxsid == -1) {
 			_RFORK(RFNOTEG);
@@ -814,7 +815,7 @@ alarmed(int)
 static void
 killhelpers(void)
 {
-	if(_mainpid != getpid())
+	if(_mainpid != getpid() && !_endthreads)	/* any thread will do */
 		return;
 	_mainpid = -1;
 	if(timerpid > 0){
@@ -842,6 +843,7 @@ _timerproc(void)
 	int i;
 
 	if((timerpid = _RFORK(RFFDG|RFPROC|RFNOWAIT)) == 0){
+		_ishelper();
 		/* timer process */
 		setpgid(getpid(), _muxsid);
 		signal(SIGALRM, alarmed);

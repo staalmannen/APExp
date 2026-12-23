@@ -50,6 +50,8 @@ fork(void)
 		_syserrno();
 	if(n == 0) {
 		_detachbuf();
+		if(_endthreads)
+			(*_endthreads)(1);
 		_sessleader = 0;
 		_nkids = 0;
 		for(i = 0; i < nchild; i++)

@@ -16,7 +16,37 @@ int _sessleader = 0;
  */
 void (*_killhelpers)(void);
 
+/*
+ * _endthreads(0) ends the other threads of this process, main too: they
+ * share _finishing and exitstatus with us, so any note makes them leave with
+ * that status (see _notehandler).  _endthreads(1) forgets them, in the child
+ * of a fork().  Set by the first pthread_create().
+ */
+void (*_endthreads)(int forked);
+
 static char exitstatus[ERRMAX];
+
+/* this process is one of the helpers itself: it has nothing to clean up */
+void
+_ishelper(void)
+{
+	_killhelpers = 0;
+	_endthreads = 0;
+}
+
+/* we are going to die of this note */
+void
+_noteexit(char *msg)
+{
+	if(_killhelpers)
+		(*_killhelpers)();
+	if(_endthreads){
+		strncpy(exitstatus, msg, ERRMAX);
+		exitstatus[ERRMAX-1] = '\0';
+		_finishing = 1;
+		(*_endthreads)(0);
+	}
+}
 
 _Noreturn void
 _exit(int status)
@@ -41,6 +71,8 @@ _finish(int status, char *term)
 	}
 	if(_killhelpers)
 		(*_killhelpers)();
+	if(_endthreads)
+		(*_endthreads)(0);
 	if(_sessleader)
 		kill(0, SIGTERM);
 	_EXITS(exitstatus);
