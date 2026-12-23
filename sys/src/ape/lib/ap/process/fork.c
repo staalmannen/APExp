@@ -14,6 +14,7 @@ static void (*childhdlr[NHANDLERS])(void);
 static int nprepare;
 static int nparent;
 static int nchild;
+extern int _nkids;		/* wait.c */
 
 int
 pthread_atfork(void (*prepare)(void), void (*parent)(void), void
@@ -50,10 +51,13 @@ fork(void)
 	if(n == 0) {
 		_detachbuf();
 		_sessleader = 0;
+		_nkids = 0;
 		for(i = 0; i < nchild; i++)
 			childhdlr[i]();
 		return 0;
 	}
+	if(n > 0)
+		_nkids++;
 	for(i = 0; i < nparent; i++)
 		parenthdlr[i]();
 	return n;

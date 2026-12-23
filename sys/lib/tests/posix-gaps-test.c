@@ -1,0 +1,301 @@
+/*
+ * posix-gaps-test.c -- the libap entries of docs/releases/0.6.md's open
+ * list that said "not measured", one section each.
+ *
+ * They were recorded while reading source on a host with no Plan 9 to
+ * ask.  With 9front running beside the tree (docs/notes/local-9front.md)
+ * asking is cheap, so here are the questions: posix_spawnp and its
+ * envp, waitpid(WNOHANG), strtol at LONG_MIN, what mktime writes back,
+ * strftime %s, unlink of a directory, FIONREAD and the link count fts
+ * computes with.
+ *
+ *   gcc -Wall -o posix-gaps-test posix-gaps-test.c
+ *   pcc -o posix-gaps-test posix-gaps-test.c && ./posix-gaps-test
+ *
+ * Exit status is the number of failures; 99 is the alarm.  WNOHANG is
+ * the section that can block, so it is the last.
+ */
+#define _GNU_SOURCE
+#define _BSD_EXTENSION
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+#include <errno.h>
+#include <time.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <spawn.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <sys/ioctl.h>
+#include <fts.h>
+
+extern char **environ;
+static int fails;
+static const char *doing = "start";
+
+static void
+ok(const char *what, long long got, long long want)
+{
+	printf("%s  %s: got %lld, want %lld\n",
+		got == want ? "PASS" : "FAIL", what, got, want);
+	if(got != want)
+		fails++;
+}
+
+static void
+onalarm(int sig)
+{
+	(void)sig;
+	printf("FAIL  BLOCKED in: %s\n", doing);
+	fflush(stdout);
+	_exit(99);
+}
+
+static void
+tstrtol(void)
+{
+	char b[64], *e;
+	long v;
+	unsigned long u;
+
+	printf("--- 1. strtol and strtoul at their limits ---\n");
+	sprintf(b, "%ld", LONG_MIN);
+	errno = 0;
+	v = strtol(b, &e, 10);
+	ok("strtol(LONG_MIN)", v, LONG_MIN);
+	ok("  is no ERANGE", errno, 0);
+	sprintf(b, "%ld", LONG_MAX);
+	errno = 0;
+	ok("strtol(LONG_MAX)", strtol(b, &e, 10), LONG_MAX);
+	ok("  is no ERANGE", errno, 0);
+	/* one past each, and values that wrap to something plausible */
+	sprintf(b, "%lu", (unsigned long)LONG_MAX + 1);
+	errno = 0;
+	ok("strtol(LONG_MAX+1)", strtol(b, &e, 10), LONG_MAX);
+	ok("  is ERANGE", errno, ERANGE);
+	sprintf(b, "-%lu", (unsigned long)LONG_MAX + 2);
+	errno = 0;
+	ok("strtol(LONG_MIN-1)", strtol(b, &e, 10), LONG_MIN);
+	ok("  is ERANGE", errno, ERANGE);
+	/* ULONG_MAX+1 times 3, whose low word is small */
+	sprintf(b, "3%0*d", (int)(sizeof(long)*2), 5);
+	errno = 0;
+	ok("strtol(0x3<0..>5, 16)", strtol(b, &e, 16), LONG_MAX);
+	ok("  is ERANGE", errno, ERANGE);
+	ok("  and ends after the digits", *e, 0);
+	errno = 0;
+	u = strtoul(b, &e, 16);
+	ok("strtoul of the same is ULONG_MAX", u == ULONG_MAX, 1);
+	ok("  is ERANGE", errno, ERANGE);
+	sprintf(b, "%lu", ULONG_MAX);
+	errno = 0;
+	u = strtoul(b, &e, 10);
+	ok("strtoul(ULONG_MAX)", u == ULONG_MAX, 1);
+	ok("  is no ERANGE", errno, 0);
+	/* a wrap that lands ABOVE the old value is still a wrap */
+	sprintf(b, "%lu0", ULONG_MAX / 4 + 1);
+	errno = 0;
+	u = strtoul(b, &e, 10);
+	ok("strtoul((ULONG_MAX/4+1) * 10) is ULONG_MAX", u == ULONG_MAX, 1);
+	ok("  is ERANGE", errno, ERANGE);
+}
+
+static void
+tmktime(void)
+{
+	struct tm tm, l;
+	time_t t, back;
+	char b[64];
+	int i;
+	static const long long when[] = {
+		1700000000, 1720000000,		/* winter, summer */
+		4102444800LL, -86400, -1000000000, 0 };
+
+	printf("--- 2. mktime writes the whole struct back ---\n");
+	for(i = 0; i < (int)(sizeof when/sizeof when[0]); i++){
+		t = when[i];
+		l = *localtime(&t);
+		tm = l;
+		tm.tm_isdst = -1;
+		tm.tm_gmtoff = 12345;
+		tm.tm_zone = "junk";
+		tm.tm_wday = tm.tm_yday = 0;
+		errno = 0;
+		back = mktime(&tm);
+		printf("  %lld:\n", (long long)t);
+		ok("  the time", back, t);
+		ok("  tm_isdst", tm.tm_isdst, l.tm_isdst);
+		ok("  tm_gmtoff", tm.tm_gmtoff, l.tm_gmtoff);
+		ok("  tm_zone", strcmp(tm.tm_zone, l.tm_zone), 0);
+		ok("  tm_wday", tm.tm_wday, l.tm_wday);
+		ok("  tm_yday", tm.tm_yday, l.tm_yday);
+	}
+	/* a tm_zone nobody set, as gnulib passes; %s must not follow it */
+	t = 1700000000;
+	tm = *localtime(&t);
+	tm.tm_zone = (char*)0x834383635LL;
+	strftime(b, sizeof b, "%s", &tm);
+	ok("strftime %s", atoll(b), 1700000000);
+}
+
+static void
+tunlink(void)
+{
+	struct stat st;
+	FTS *f;
+	FTSENT *p;
+	char *av[2];
+	int e, r, n;
+
+	printf("--- 3. unlink of a directory, and fts ---\n");
+	mkdir("pgt.d", 0777);
+	errno = 0;
+	r = unlink("pgt.d");
+	e = errno;
+	ok("unlink(dir) fails", r, -1);
+	ok("  with EPERM or EISDIR", e == EPERM || e == EISDIR, 1);
+	ok("  and the directory is still there", stat("pgt.d", &st), 0);
+	mkdir("pgt.d", 0777);
+	mkdir("pgt.d/a", 0777);
+	mkdir("pgt.d/a/b", 0777);
+	mkdir("pgt.d/c", 0777);
+	close(open("pgt.d/a/f", O_CREAT|O_WRONLY, 0666));
+	av[0] = "pgt.d";
+	av[1] = NULL;
+	n = 0;
+	f = fts_open(av, FTS_PHYSICAL, NULL);
+	while((p = fts_read(f)) != NULL)
+		n += p->fts_info == FTS_D ? 100 : p->fts_info == FTS_F ? 1 : 0;
+	fts_close(f);
+	ok("fts_read sees 4 directories and 1 file", n, 401);
+	n = 0;
+	f = fts_open(av, FTS_PHYSICAL|FTS_NOSTAT, NULL);
+	while((p = fts_read(f)) != NULL)
+		n += p->fts_info == FTS_D;
+	fts_close(f);
+	ok("and with FTS_NOSTAT all 4 directories", n, 4);
+	unlink("pgt.d/a/f");
+	rmdir("pgt.d/a/b");
+	rmdir("pgt.d/a");
+	rmdir("pgt.d/c");
+	ok("remove(dir) works on a directory", remove("pgt.d"), 0);
+}
+
+static void
+tfionread(void)
+{
+	struct { int before, n, after; } s;
+	int p[2];
+
+	printf("--- 4. FIONREAD stores an int ---\n");
+	s.before = s.after = 0x5a5a5a5a;
+	s.n = -1;
+	pipe(p);
+	write(p[1], "hello", 5);
+	usleep(20000);
+	ok("ioctl", ioctl(p[0], FIONREAD, &s.n), 0);
+	ok("  bytes in the pipe", s.n, 5);
+	ok("  the neighbours are untouched",
+		s.before == 0x5a5a5a5a && s.after == 0x5a5a5a5a, 1);
+	close(p[0]);
+	close(p[1]);
+}
+
+/* what the child finds in $PGT, as its exit status */
+static int
+spawned(int usepath, const char *self, char **env)
+{
+	char *av[] = { (char*)self, "child", NULL };
+	pid_t pid;
+	int r, st;
+
+	r = usepath ? posix_spawnp(&pid, self, NULL, NULL, av, env)
+		: posix_spawn(&pid, self, NULL, NULL, av, env);
+	if(r != 0)
+		return -r;
+	waitpid(pid, &st, 0);
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1000;
+}
+
+static void
+tspawn(const char *self)
+{
+	char *env[] = { "PGT=7", NULL };
+	char dir[1024], path[2048];
+
+	printf("--- 5. posix_spawnp gives the child envp ---\n");
+	setenv("PGT", "3", 1);
+	ok("posix_spawn, envp", spawned(0, self, env), 7);
+	ok("posix_spawn, environ", spawned(0, self, environ), 3);
+	getcwd(dir, sizeof dir);
+	snprintf(path, sizeof path, "%s:%s", dir, getenv("PATH"));
+	setenv("PATH", path, 1);
+	self = strrchr(self, '/') ? strrchr(self, '/') + 1 : self;
+	ok("posix_spawnp, envp", spawned(1, self, env), 7);
+	ok("posix_spawnp, environ", spawned(1, self, environ), 3);
+}
+
+static void
+twnohang(void)
+{
+	pid_t slow, quick, r;
+	int st, i;
+
+	printf("--- 6. WNOHANG never blocks ---\n");
+	alarm(20);
+	if((slow = fork()) == 0){
+		sleep(60);
+		_exit(0);
+	}
+	doing = "waitpid(slow, WNOHANG), nothing has exited";
+	ok("nothing yet", waitpid(slow, &st, WNOHANG), 0);
+	if((quick = fork()) == 0)
+		_exit(5);
+	usleep(500000);
+	doing = "waitpid(slow, WNOHANG) with ANOTHER child's status waiting";
+	ok("another child has exited: still 0",
+		waitpid(slow, &st, WNOHANG), 0);
+	doing = "waitpid(-1, WNOHANG)";
+	r = waitpid(-1, &st, WNOHANG);
+	ok("and that one can still be collected", r == quick, 1);
+	ok("  with its status", WIFEXITED(st) ? WEXITSTATUS(st) : -1, 5);
+	kill(slow, SIGKILL);
+	doing = "waitpid(slow)";
+	for(i = 0; (r = waitpid(slow, &st, WNOHANG)) == 0 && i < 100; i++)
+		usleep(20000);
+	ok("the slow one, killed", r == slow, 1);
+	doing = "waitpid(slow, WNOHANG), collected already";
+	errno = 0;
+	ok("a child already collected is an error",
+		waitpid(slow, &st, WNOHANG), -1);
+	ok("  ECHILD", errno, ECHILD);
+	doing = "waitpid(-1, WNOHANG), no children";
+	errno = 0;
+	ok("no children at all is an error", waitpid(-1, &st, WNOHANG), -1);
+	ok("  ECHILD", errno, ECHILD);
+	doing = "wait(), no children";
+	errno = 0;
+	ok("wait() without children", wait(&st), -1);
+	ok("  ECHILD", errno, ECHILD);
+}
+
+int
+main(int argc, char **argv)
+{
+	if(argc > 1)
+		return getenv("PGT") ? atoi(getenv("PGT")) : 0;
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	signal(SIGALRM, onalarm);
+	tstrtol();
+	tmktime();
+	tunlink();
+	tfionread();
+	tspawn(argv[0]);
+	twnohang();
+	printf("%d failure(s)\n", fails);
+	return fails;
+}

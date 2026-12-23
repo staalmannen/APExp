@@ -6,7 +6,7 @@ unsigned long
 strtoul(const char *nptr, char **endptr, int base)
 {
 	const char *p, *zero;
-	unsigned long n, nn;
+	unsigned long n;
 	int c, ovfl, neg, v, ndig;
 
 	p = (char*)nptr;
@@ -75,10 +75,11 @@ strtoul(const char *nptr, char **endptr, int base)
 			v = c - 'A' + 10;
 		if(v >= base)
 			break;
-		nn = n*base + v;
-		if(nn < n)
+		/* a product that wraps may well be larger than n was */
+		if(n > ULONG_MAX/base || (n == ULONG_MAX/base && v > ULONG_MAX%base))
 			ovfl = 1;
-		n = nn;
+		else
+			n = n*base + v;
 	}
 
     Return:
