@@ -1,12 +1,10 @@
 #include <pthread.h>
+#include "lib.h"
+
+extern int	_condwait(pthread_cond_t*, pthread_mutex_t*, const struct timespec*);
 
 int
 pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex)
 {
-	pthread_mutex_unlock(mutex);
-	qlock(cond->r.l);
-	rsleep(&cond->r);
-	qunlock(cond->r.l);
-	pthread_mutex_lock(mutex);
-	return 0;
+	return _condwait(cond, mutex, NULL);
 }

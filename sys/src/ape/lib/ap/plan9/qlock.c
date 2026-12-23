@@ -27,9 +27,12 @@ enum
 	Sleeping,
 };
 
-/* find a free shared memory location to queue ourselves in */
-static QLp*
-getqlp(void)
+/*
+ * find a free shared memory location to queue ourselves in.
+ * thread/_condwait.c and the barriers queue in the same pool.
+ */
+QLp*
+_getqlp(void)
 {
 	QLp *p, *op;
 
@@ -61,7 +64,7 @@ qlock(QLock *q)
 	}
 
 	/* chain into waiting list */
-	mp = getqlp();
+	mp = _getqlp();
 	p = q->tail;
 	if(p == nil)
 		q->head = mp;
@@ -125,7 +128,7 @@ rlock(RWLock *q)
 		return;
 	}
 
-	mp = getqlp();
+	mp = _getqlp();
 	p = q->tail;
 	if(p == nil)
 		q->head = mp;
@@ -197,7 +200,7 @@ wlock(RWLock *q)
 	}
 
 	/* wait */
-	mp = getqlp();
+	mp = _getqlp();
 	p = q->tail;
 	if(p == nil)
 		q->head = mp;
@@ -291,7 +294,7 @@ rsleep(Rendez *r)
 		abort();
 
 	/* add ourselves to the wait list */
-	me = getqlp();
+	me = _getqlp();
 	me->state = Sleeping;
 	if(r->head == nil)
 		r->head = me;

@@ -4,6 +4,7 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 
 OFILES=\
+	_condwait.$O\
 	_pthread.$O\
 	cond_broadcast.$O\
 	cond_destroy.$O\
