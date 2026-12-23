@@ -193,17 +193,11 @@
 	long double _Complex: cprojl,				\
 	default:              cproj)(x)
 
-/*
- * cimag and creal are already macros in <complex.h>; redefine them
- * here as type-generic versions per C11.
- */
-#undef cimag
 #define cimag(x)	_Generic((x),				\
 	float _Complex:       cimagf,				\
 	long double _Complex: cimagl,				\
 	default:              cimag)(x)
 
-#undef creal
 #define creal(x)	_Generic((x),				\
 	float _Complex:       crealf,				\
 	long double _Complex: creall,				\

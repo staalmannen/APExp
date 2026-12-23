@@ -6,6 +6,7 @@ codgen(Node *n, Node *nn)
 {
 	Prog *sp;
 	Node *n1, nod, nod1;
+	long frame;
 
 	cursafe = 0;
 	curarg = 0;
@@ -30,6 +31,7 @@ codgen(Node *n, Node *nn)
 			break;
 	}
 	nearln = nn->lineno;
+	frame = stkoff;
 	gpseudo(ATEXT, n1->sym, nodconst(stkoff));
 	sp = p;
 
@@ -112,7 +114,7 @@ codgen(Node *n, Node *nn)
 	
 	if(thechar=='6' || thechar=='7' || thechar=='9' || hasdoubled)	/* [sic] */
 		maxargsafe = round(maxargsafe, 8);
-	sp->to.offset += maxargsafe;
+	sp->to.offset += maxargsafe + stkoff - frame;	/* and tmpauto() */
 	dwtypes_emit_func(n1->sym);
 }
 
@@ -629,7 +631,7 @@ bcomplex(Node *n, Node *c)
 	Node *b, nod;
 
 
-	complex(n);
+	complextest(n);
 	if(n->type != T)
 	if(tcompat(n, T, n->type, tnot))
 		n->type = T;

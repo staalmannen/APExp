@@ -5,6 +5,42 @@ static Node*	mkvlasym(Node*);
 static Node*	initz(Node*, Type*, long, Node*);
 
 /*
+ * A hidden automatic variable of type t, for the type checker.  Most of
+ * a function is checked when code is generated for it: its blocks are
+ * closed by then, and adecl() would start again at the top of the frame,
+ * on the function's own variables.  _Complex arithmetic did that.  Then
+ * the frame grows instead, which codgen() adds to TEXT.
+ */
+Node*
+tmpauto(Type *t, char *prefix)
+{
+	static long seq;
+	char name[40];
+	Sym *s;
+	Node *n;
+
+	snprint(name, sizeof name, ".%s%ld", prefix, seq++);
+	s = slookup(name);
+	if(autobn != 0)
+		adecl(CAUTO, t, s);
+	else {
+		stkoff = align(stkoff, t, Aaut3);
+		s->type = t;
+		s->class = CAUTO;
+		s->offset = -stkoff;
+	}
+	s->aused = 1;		/* after adecl(), which clears it */
+	n = new(ONAME, Z, Z);
+	n->sym = s;
+	n->type = t;
+	n->etype = t->etype;
+	n->xoffset = s->offset;
+	n->class = CAUTO;
+	n->addable = 1;
+	return n;
+}
+
+/*
  * compoundlit(t, initnode) -- lower a C99 compound literal to a hidden auto.
  *
  * Called from the cc.y xuexpr production after both the type and the
@@ -764,6 +800,26 @@ init1(Sym *s, Type *t, long o, int exflag)
 
 			l = new(OASI, l, a);
 			return l;
+		}
+
+		if(iscmplx(t->etype)) {
+			double c[2];
+			int i;
+
+			if(!cplxconst(a, &c[0], &c[1])) {
+				diag(a, "initializer is not a constant: %s", s->name);
+				return Z;
+			}
+			t1 = cplxbase(t->etype);
+			for(i = 0; i < 2; i++) {
+				if(c[i] == 0 && !fpnegzero(c[i]))
+					continue;
+				l = new(OCONST, Z, Z);
+				l->type = t1;
+				l->fconst = c[i];
+				gextern(s, l, o + i*t1->width, t1->width);
+			}
+			return Z;
 		}
 
 		complex(a);

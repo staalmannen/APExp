@@ -18,47 +18,40 @@
  */
 #include "cc.h"
 
-static int cplxtmpno;
-
-/*
- * cplxtmp: allocate a fresh anonymous auto of complex type ct.
- * Each call produces a unique name to prevent aliasing.
- *
- * We use adecl(CAUTO, ct, s) exactly as compoundlit() and mkvlasym() do:
- *   - adecl() calls push1(s) to save sym state on dclstack so that
- *     revertdcl() at the enclosing block exit restores the sym and
- *     reclaims the frame slot.
- *   - adecl() bumps autoffset/stkoff and assigns s->offset = -autoffset,
- *     giving each temp a unique, correctly-sized slot in the stack frame.
- *   - adecl() sets s->aused = 0; we set it to 1 immediately after (must
- *     follow adecl) to suppress the "auto declared and not used" warning
- *     for these hidden temporaries.
- *
- * The old code set s->offset = 0 and never called adecl(), so all .cx temps
- * aliased each other at offset 0 and the stack frame was never grown.
- */
 static Node*
 cplxtmp(Type *ct)
 {
-	char buf[40];
-	Sym *s;
+	return tmpauto(ct, "cx");
+}
+
+/*
+ * a, b.  Not an OLIST: that has no type, and cgen() passes over a node
+ * without one, which is how all of this once came to nothing.
+ */
+static Node*
+cseq(Node *a, Node *b)
+{
 	Node *n;
 
-	snprint(buf, sizeof buf, ".cx%d", cplxtmpno++);
-	s = slookup(buf);
-
-	/* Assign a real stack slot; push1(s) is called inside adecl() for CAUTO. */
-	adecl(CAUTO, ct, s);
-	s->aused = 1;	/* suppress "auto declared and not used" — must follow adecl() */
-
-	n = new(ONAME, Z, Z);
-	n->sym     = s;
-	n->type    = ct;
-	n->etype   = ct->etype;
-	n->xoffset = s->offset;	/* real frame offset assigned by adecl() */
-	n->class   = CAUTO;
-	n->addable = 1;
+	n = new(OCOMMA, a, b);
+	n->type = b->type;
 	return n;
+}
+
+/*
+ * cplxreal: the real component of any complex expression n.
+ */
+Node*
+cplxreal(Node *n)
+{
+	Node *tmp, *as;
+
+	if(n->op == ONAME)
+		return cplxre(n);
+	tmp = cplxtmp(n->type);
+	as = new(OAS, tmp, n);
+	as->type = n->type;
+	return copytree(cseq(as, cplxre(tmp)));
 }
 
 /*
@@ -109,7 +102,7 @@ cplxim(Node *n)
 }
 
 /*
- * cplxstore: build OLIST(OAS(dest.re, re), OAS(dest.im, im)).
+ * cplxstore: build OAS(dest.re, re), OAS(dest.im, im).
  */
 static Node*
 cplxstore(Node *dest, Node *re, Node *im)
@@ -124,7 +117,7 @@ cplxstore(Node *dest, Node *re, Node *im)
 	asre->type = bt;
 	asim = new(OAS, dim, im);
 	asim->type = bt;
-	return new(OLIST, asre, asim);
+	return cseq(asre, asim);
 }
 
 /*
@@ -138,7 +131,7 @@ cplxstore(Node *dest, Node *re, Node *im)
 Node*
 cplxcast(Node *n, Type *ct)
 {
-	Node *tmp, *asgn, *result;
+	Node *tmp, *asgn;
 	Type *bt, *sbt;
 
 	bt = cplxbase(ct->etype);
@@ -156,9 +149,9 @@ cplxcast(Node *n, Type *ct)
 		if(sbt != bt) {
 			cre = new(OCAST, src_re, Z); cre->type = bt;
 			cim = new(OCAST, src_im, Z); cim->type = bt;
-			asgn = new(OLIST, stmpas, cplxstore(tmp, cre, cim));
+			asgn = cseq(stmpas, cplxstore(tmp, cre, cim));
 		} else {
-			asgn = new(OLIST, stmpas, cplxstore(tmp, src_re, src_im));
+			asgn = cseq(stmpas, cplxstore(tmp, src_re, src_im));
 		}
 	} else {
 		/* real -> complex: imaginary = 0 */
@@ -170,18 +163,78 @@ cplxcast(Node *n, Type *ct)
 		im->fconst = 0.0;
 		asgn = cplxstore(tmp, re, im);
 	}
-	result = new(OCOMMA, asgn, tmp);
-	result->type = ct;
-	return result;
+	return copytree(cseq(asgn, tmp));	/* no node may be in it twice */
+}
+
+static int
+isarith(Type *t)
+{
+	return t != T && (typefd[t->etype] || typechl[t->etype] || typev[t->etype]);
+}
+
+/*
+ * cplxconv: n converted to t, one of them complex; else n as it is.
+ */
+Node*
+cplxconv(Node *n, Type *t)
+{
+	Node *c;
+
+	if(t == T || n->type == T)
+		return n;
+	if(iscmplx(t->etype)) {
+		if(n->type->etype == t->etype || !isarith(n->type) && !iscmplx(n->type->etype))
+			return n;
+		return cplxcast(n, t);
+	}
+	if(!iscmplx(n->type->etype) || !isarith(t))
+		return n;
+	if(t->isbool)
+		return cplxtest(n);
+	n = cplxreal(n);		/* the imaginary part is dropped */
+	if(sametype(n->type, t))
+		return n;
+	c = new(OCAST, n, Z);
+	c->type = t;
+	return c;
+}
+
+/*
+ * cplxtest: n != 0, for a complex n; else n as it is.
+ */
+Node*
+cplxtest(Node *n)
+{
+	Node *z, *q;
+
+	if(n->type == T || !iscmplx(n->type->etype))
+		return n;
+	z = new(OCONST, Z, Z);
+	z->type = types[TINT];
+	z->vconst = 0;
+	q = new(ONE, n, z);
+	cplxarith(q);
+	return q;
+}
+
+/*
+ * cplxcommon: the type two operands are brought to, one of them complex.
+ */
+Type*
+cplxcommon(Type *a, Type *b)
+{
+	if(a->etype == TCDOUBLE || a->etype == TDOUBLE ||
+	   b->etype == TCDOUBLE || b->etype == TDOUBLE)
+		return types[TCDOUBLE];
+	return types[TCFLOAT];
 }
 
 /*
  * cplxarith: expand complex arithmetic or comparison node n in-place.
  *
  * On entry:
- *   n->op    the operation (OADD, OSUB, OMUL, ODIV, ONEG, OEQ, ONE,
- *            OASADD, OASSUB, OASMUL, OASDIV)
- *   n->type  result complex type (set by caller); int for OEQ/ONE
+ *   n->op    the operation (OADD, OSUB, OMUL, ODIV, ONEG, OEQ, ONE);
+ *            asopwide() in com.c has written out the assignments
  *   n->left, n->right  operands (already through tcom())
  *
  * On exit: *n replaced with an OCOMMA tree that evaluates operands into
@@ -197,38 +250,21 @@ cplxarith(Node *n)
 	Node *ltmp, *rtmp, *tmp;
 	Node *ltmpas, *rtmpas;
 	Node *lre, *lim, *rre, *rim;
-	Node *resre, *resim, *asgn, *result;
+	Node *resre, *resim, *asgn;
 	Type *ct, *bt;
 
-	/*
-	 * Determine the complex type to work in.
-	 * For OEQ/ONE the caller sets n->type = int after calling us,
-	 * so we derive ct from the operands.
-	 */
 	l = n->left;
 	r = n->right;
-	ct = n->type;
-	if(ct == T || !iscmplx(ct->etype)) {
-		if(l != Z && l->type != T && iscmplx(l->type->etype))
-			ct = l->type;
-		else if(r != Z && r->type != T && iscmplx(r->type->etype))
-			ct = r->type;
-		else {
-			diag(n, "cplxarith: cannot determine complex type");
-			return;
-		}
-	}
+	if(r != Z)
+		ct = cplxcommon(l->type, r->type);
+	else
+		ct = l->type;
 	bt = cplxbase(ct->etype);
 
 	/* promote any real operands to complex */
-	if(l != Z && l->type != T && !iscmplx(l->type->etype)) {
-		l = cplxcast(l, ct);
-		n->left = l;
-	}
-	if(r != Z && r->type != T && !iscmplx(r->type->etype)) {
-		r = cplxcast(r, ct);
-		n->right = r;
-	}
+	l = cplxconv(l, ct);
+	if(r != Z)
+		r = cplxconv(r, ct);
 
 	/* spill left operand to temp to avoid double-evaluation */
 	ltmp = cplxtmp(ct);
@@ -245,31 +281,28 @@ cplxarith(Node *n)
 		return;
 
 	case OADD:
-	case OASADD:
 		/* (a+bi) + (c+di) = (a+c) + (b+d)i */
 		rtmp = cplxtmp(ct);
 		rtmpas = new(OAS, rtmp, r); rtmpas->type = ct;
 		rre = cplxre(rtmp); rim = cplxim(rtmp);
 		resre = new(OADD, lre, rre); resre->type = bt;
 		resim = new(OADD, lim, rim); resim->type = bt;
-		asgn = new(OLIST, ltmpas,
-			new(OLIST, rtmpas, cplxstore(tmp, resre, resim)));
+		asgn = cseq(ltmpas,
+			cseq(rtmpas, cplxstore(tmp, resre, resim)));
 		break;
 
 	case OSUB:
-	case OASSUB:
 		/* (a+bi) - (c+di) = (a-c) + (b-d)i */
 		rtmp = cplxtmp(ct);
 		rtmpas = new(OAS, rtmp, r); rtmpas->type = ct;
 		rre = cplxre(rtmp); rim = cplxim(rtmp);
 		resre = new(OSUB, lre, rre); resre->type = bt;
 		resim = new(OSUB, lim, rim); resim->type = bt;
-		asgn = new(OLIST, ltmpas,
-			new(OLIST, rtmpas, cplxstore(tmp, resre, resim)));
+		asgn = cseq(ltmpas,
+			cseq(rtmpas, cplxstore(tmp, resre, resim)));
 		break;
 
 	case OMUL:
-	case OASMUL:
 		/*
 		 * (a+bi)(c+di) = (ac - bd) + (ad + bc)i
 		 */
@@ -288,12 +321,11 @@ cplxarith(Node *n)
 		resim->type = bt;
 		resim->left->type = bt;
 		resim->right->type = bt;
-		asgn = new(OLIST, ltmpas,
-			new(OLIST, rtmpas, cplxstore(tmp, resre, resim)));
+		asgn = cseq(ltmpas,
+			cseq(rtmpas, cplxstore(tmp, resre, resim)));
 		break;
 
-	case ODIV:
-	case OASDIV: {
+	case ODIV: {
 		/*
 		 * (a+bi)/(c+di) = ((ac+bd) + (bc-ad)i) / (c^2+d^2)
 		 */
@@ -317,8 +349,8 @@ cplxarith(Node *n)
 		resim = new(ODIV, new(OSUB, bc, ad), denom);
 		resim->type = bt;
 		resim->left->type = bt;
-		asgn = new(OLIST, ltmpas,
-			new(OLIST, rtmpas, cplxstore(tmp, resre, resim)));
+		asgn = cseq(ltmpas,
+			cseq(rtmpas, cplxstore(tmp, resre, resim)));
 		break;
 	}
 
@@ -326,7 +358,7 @@ cplxarith(Node *n)
 		/* -(a+bi) = (-a) + (-b)i */
 		resre = new(ONEG, lre, Z); resre->type = bt;
 		resim = new(ONEG, lim, Z); resim->type = bt;
-		asgn = new(OLIST, ltmpas, cplxstore(tmp, resre, resim));
+		asgn = cseq(ltmpas, cplxstore(tmp, resre, resim));
 		break;
 
 	case OEQ:
@@ -342,21 +374,98 @@ cplxarith(Node *n)
 		cmpre = new(OEQ, lre, rre); cmpre->type = types[TINT];
 		cmpim = new(OEQ, lim, rim); cmpim->type = types[TINT];
 		both = new(OANDAND, cmpre, cmpim); both->type = types[TINT];
-		pre = new(OLIST, ltmpas, rtmpas);
+		pre = cseq(ltmpas, rtmpas);
 		if(n->op == ONE) {
 			expr = new(ONOT, both, Z);
 			expr->type = types[TINT];
 		} else {
 			expr = both;
 		}
-		result = new(OCOMMA, pre, expr);
-		result->type = types[TINT];
-		*n = *result;
+		*n = *copytree(cseq(pre, expr));
 		return;
 	}
 	}
 
-	result = new(OCOMMA, asgn, tmp);
-	result->type = ct;
-	*n = *result;
+	*n = *copytree(cseq(asgn, tmp));
+}
+
+/*
+ * cplxconst: the value of constant expression n, which has not been
+ * through tcom(), for a static initializer.  I is a call here, of the
+ * function <complex.h> declares.  Returns 0 if n is not constant.
+ */
+int
+cplxconst(Node *n, double *re, double *im)
+{
+	double a, b, c, d, m;
+
+	switch(n->op) {
+	case OPOS:
+		return cplxconst(n->left, re, im);
+	case ONEG:
+		if(!cplxconst(n->left, re, im))
+			return 0;
+		*re = -*re;
+		*im = -*im;
+		return 1;
+	case OCAST:
+		if(n->type == T || !iscmplx(n->type->etype))
+			break;
+		if(!cplxconst(n->left, re, im))
+			return 0;
+		if(n->type->etype == TCFLOAT) {
+			*re = (float)*re;
+			*im = (float)*im;
+		}
+		return 1;
+	case OFUNC:
+		if(n->left->op != ONAME || n->right == Z || n->right->op != OLIST)
+			return 0;
+		if(strcmp(n->left->sym->name, "__plan9_cmplx") != 0 &&
+		   strcmp(n->left->sym->name, "__plan9_cmplxf") != 0)
+			return 0;
+		return cplxconst(n->right->left, re, &m) && cplxconst(n->right->right, im, &m);
+	case OADD:
+	case OSUB:
+	case OMUL:
+	case ODIV:
+		if(!cplxconst(n->left, &a, &b) || !cplxconst(n->right, &c, &d))
+			return 0;
+		if(b == 0 && d == 0)
+			break;		/* it may be an integer division */
+		switch(n->op) {
+		case OADD:
+			*re = a + c;
+			*im = b + d;
+			break;
+		case OSUB:
+			*re = a - c;
+			*im = b - d;
+			break;
+		case OMUL:
+			*re = a*c - b*d;
+			*im = a*d + b*c;
+			break;
+		case ODIV:
+			m = c*c + d*d;
+			if(m == 0)
+				return 0;
+			*re = (a*c + b*d) / m;
+			*im = (b*c - a*d) / m;
+			break;
+		}
+		return 1;
+	}
+	n = copytree(n);
+	complex(n);
+	if(n->op != OCONST || n->type == T)
+		return 0;
+	if(typefd[n->type->etype])
+		*re = n->fconst;
+	else if(typeu[n->type->etype])
+		*re = (uvlong)n->vconst;
+	else
+		*re = n->vconst;
+	*im = 0;
+	return 1;
 }

@@ -110,36 +110,59 @@ main(void)
 	check("uvlong >>= 1 is logical", u, 0x7fffffffffffffffULL);
 
 	/*
-	 * Not counted, and expected to differ: a KNOWN LIMITATION beyond
-	 * the signedness fix.
-	 *
-	 * C99 promotes the long to uvlong, divides in 64 bits unsigned,
-	 * then converts back, giving -1. kencc performs a compound
-	 * assignment in the lvalue's own width, casting the right operand
-	 * down to long first, which divides 0xffffffff by 2 and gives
-	 * 2147483647. Making this agree means rewriting E1 op= E2 as
-	 * E1 = (T1)(E1 op E2), which is a much larger change than
-	 * choosing the right opcode.
+	 * The operation happens in the type both sides promote to, not in
+	 * the type of E1.  This was a known limitation until `c /= 257'
+	 * was measured: it divided by (unsigned char)257, which is 1.
 	 */
 	{
+		unsigned char c, a[4] = { 250, 251, 252, 253 };
+		signed char sc;
+		unsigned short us;
+		int i, n;
+		unsigned ui;
+		float f;
+		double d = 1.1;
+		_Bool b;
+		struct { int pad; unsigned x : 5; short s; } st = { 0, 30, -9 };
 		long lv = -1;
-		uvlong d = 2;
-		unsigned long got, want;
+		uvlong d2 = 2;
+		unsigned char *p;
 
-		/* What C requires: promote lv to uvlong, divide there,
-		   convert the result back to long. Computed rather than
-		   written out, because long is 64-bit on an LP64 host and
-		   32-bit on Plan 9 amd64, and only the narrower case can
-		   differ. */
-		want = (unsigned long)(long)(((uvlong)(long)-1) / 2);
-
-		lv /= d;
-		got = (unsigned long)lv;
-		printf("%s  long /= uvlong: got %lu, C requires %lu%s\n",
-		       got == want ? "note " : "KNOWN",
-		       got, want,
-		       got == want ? " (widths equal here, nothing to truncate)"
-				   : " -- the width limitation described above");
+		n = 257;
+		c = 250; c /= 257; check("uchar /= 257", c, 0);
+		c = 250; c /= n; check("uchar /= int 257", c, 0);
+		c = 250; c %= 300; check("uchar %= 300", c, 250);
+		c = 250; c /= 7; check("uchar /= 7", c, 35);
+		sc = -100; sc /= 1000; check("schar /= 1000", sc, 0);
+		sc = -100; sc %= 7u; check("schar %= 7u", sc, (signed char)((unsigned)-100 % 7u));
+		us = 60000; us /= 65537; check("ushort /= 65537", us, 0);
+		i = -8; i /= 4294967294LL; check("int /= 4294967294LL", i, 0);
+		i = 100; i %= 0x100000007LL; check("int %= 0x100000007LL", i, 100);
+		i = -7; i /= 2; check("int /= 2", i, -3);
+		ui = 7; ui /= -3; check("unsigned /= -3", ui, 0);
+		lv /= d2;
+		check("long /= uvlong", lv, (long)(((uvlong)(long)-1) / 2));
+		lv = -1; lv /= 2ULL;
+		check("long /= 2ULL", lv, (long)(((uvlong)(long)-1) / 2));
+		f = 3; f *= 1.1;
+		check("float *= double constant", f == (float)(3 * 1.1), 1);
+		f = 7; f /= d;
+		check("float /= double", f == (float)(7 / d), 1);
+		f = 16777216; f += 1; check("float += 1", f == 16777216, 1);
+		/* E1 has side effects: once, and the value is the new one */
+		p = a; i = *p++ /= 257;
+		check("*p++ /= 257: value", i, 0);
+		check("*p++ /= 257: p moved once", p - a, 1);
+		check("*p++ /= 257: stored", a[0] == 0 && a[1] == 251, 1);
+		i = 1; a[i++] %= 1000 + n;
+		check("a[i++] %= big: i", i, 2);
+		check("a[i++] %= big: a[1]", a[1], 251);
+		st.x /= 257; check("bit field /= 257", st.x, 0);
+		st.s /= 100000; check("short member /= 100000", st.s, 0);
+		b = 1; b += 2; check("bool += 2", b, 1);
+		b = 0; b |= 4; check("bool |= 4", b, 1);
+		b = 1; b -= 1; check("bool -= 1", b, 0);
+		b = 0; b |= n == 257; check("bool |= comparison", b, 1);
 	}
 
 	if (failures)
