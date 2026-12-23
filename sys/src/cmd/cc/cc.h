@@ -979,6 +979,7 @@ void	pragincomplete(void);
  * inl.c
  */
 Type*	iretype(Node*);
+void	igen(Node*, Node*);
 void	markinl(Node*, Node*);
 void	iexpand(Node*);
 void	idecl(Node*, Decl*);

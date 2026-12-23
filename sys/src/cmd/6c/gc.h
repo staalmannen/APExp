@@ -199,7 +199,6 @@ extern	char*	anames[];
  */
 void	codgen(Node*, Node*);
 void	gen(Node*);
-void	igen(Node*, Node*);
 void	noretval(int);
 void	usedset(Node*, int);
 void	xcom(Node*);

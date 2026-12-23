@@ -328,6 +328,10 @@ cgen(Node *n, Node *nn)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			igen(n, nn);
+			break;
+		}
 		if(l->complex >= FNX) {
 			if(l->op != OIND)
 				diag(n, "bad function call");
@@ -1000,6 +1004,19 @@ sugen(Node *n, Node *nn, long w)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			/*
+			 * inline into a temporary and load the pair from it,
+			 * as the call path below does
+			 */
+			if(nn != Z && nn->op == OREGPAIR) {
+				regsalloc(&nod1, nn);
+				igen(n, &nod1);
+				gmove(&nod1, nn);
+			} else
+				igen(n, nn);
+			break;
+		}
 		/* this transformation should probably be done earlier */
 		if(nn == Z) {
 			sugen(n, nodrat, w);
@@ -1471,6 +1488,19 @@ cgen64(Node *n, Node *nn)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			/*
+			 * inline into a temporary and load the pair from it,
+			 * as the call path below does
+			 */
+			if(nn != Z && nn->op == OREGPAIR) {
+				regsalloc(&nod1, nn);
+				igen(n, &nod1);
+				gmove(&nod1, nn);
+			} else
+				igen(n, nn);
+			break;
+		}
 		/* this transformation should probably be done earlier */
 		if(nn == Z) {
 			regsalloc(&nod1, n);

@@ -381,6 +381,10 @@ cgenrel(Node *n, Node *nn, int inrel)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			igen(n, nn);
+			break;
+		}
 		l = uncomma(l);
 		if(l->complex >= FNX) {
 			if(l->op != OIND)
@@ -1068,6 +1072,10 @@ sugen(Node *n, Node *nn, long w)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			igen(n, nn);
+			break;
+		}
 		if(nn == Z) {
 			regsalloc(&nod0, n);
 			sugen(n, &nod0, w);
