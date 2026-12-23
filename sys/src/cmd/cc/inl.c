@@ -15,29 +15,24 @@ struct	Ifunc
 	Node	*args;
 };
 
-static Node*	argsubst(Node*, Node*, Node*);
+static Node*	argsubst(Node*, Node*, Node*, int);
 static Node*	copynode(Node*);
 static Node*	copytree(Node*);
-static Node*	doinline(Node*);
+static Node*	doinline(Node*, int);
 static Node*	findall(Node*, int);
 static void	fixlabel(Node*, int);
 static Sym*	gensym(Sym*, int);
-static int	iexpand1(Sym*, Node*, int);
+static int	iexpand1(Sym*, Node*, int, int);
 static void	reloadsym(Node*);
-static void	relocate(Node*, Sym*, long);
+static void	relocate(Node*, Sym*, Sym*, long, long, long);
 static void	rename(Node*, Sym*, Sym*);
 static Decl*	replaydcl(Node*, Decl*);
-
-int
-isinline(Type *t)
-{
-	return t && t->etype == TFUNC && t->link && t->link->garb & GINLINE;
-}
 
 void
 markinl(Node *fn, Node *body)
 {
 	Ifunc *i;
+	Type *t;
 
 	if(fn == Z)
 		diag(fn, "markinl: no func");
@@ -56,6 +51,16 @@ markinl(Node *fn, Node *body)
 
 	i = fn->left->sym->ifunc;
 	if(body == Z){
+		/*
+		 * a variadic function cannot be expanded: the extra
+		 * arguments have nowhere to go and va_start has no
+		 * frame to walk.  Nor can an old-style one, whose
+		 * arguments are not converted to anything.  Both stay
+		 * ordinary calls.
+		 */
+		for(t = fn->left->type->down; t != T; t = t->down)
+			if(t->etype == TDOT || t->etype == TOLD)
+				return;
 		i = alloc(sizeof(Ifunc));
 		i->type = fn->left->type->link;
 		i->decl = D;
@@ -63,18 +68,40 @@ markinl(Node *fn, Node *body)
 		return;
 	}
 
+	if(i == nil)
+		return;
 	i->args = copytree(fn->right);
 	i->body = copytree(body);
+}
+
+/* the declared return type of the inline function n calls */
+Type*
+iretype(Node *n)
+{
+	Ifunc *i;
+
+	if(n->left == Z || n->left->sym == S)
+		return T;
+	i = n->left->sym->ifunc;
+	return i != nil ? i->type : T;
 }
 
 void
 iexpand(Node *n)
 {
-	iexpand1(S, n, 0);
+	iexpand1(S, n, 0, 0);
 }
 
+/*
+ * done: n is inside an ODOTDOT, i.e. a tree tcom has already been
+ * run on.  isstruct() does that to a struct initialiser while the
+ * declaration is parsed, long before iexpand sees the function, and
+ * tcom is not idempotent (a second pass over a lowered `f->prev'
+ * loses the member).  The arguments copied out of such a call are
+ * marked ODOTDOT in turn, which tcom takes as already done.
+ */
 static int
-iexpand1(Sym *s, Node *n, int depth)
+iexpand1(Sym *s, Node *n, int depth, int done)
 {
 	int bad;
 	Ifunc *i;
@@ -82,6 +109,8 @@ iexpand1(Sym *s, Node *n, int depth)
 
 	if(n == Z)
 		return 0;
+	if(n->op == ODOTDOT)
+		done = 1;
 
 	bad = 0;
 	if(depth >= Maxinline){
@@ -104,11 +133,11 @@ iexpand1(Sym *s, Node *n, int depth)
 
 		markdcl();
 
-		iblock = doinline(n);
+		iblock = doinline(n, done);
 		if(iblock == Z)
 			bad = -1;
 		else
-			bad = iexpand1(n->left->sym, iblock->left, depth+1);
+			bad = iexpand1(n->left->sym, iblock->left, depth+1, 0);
 
 		d = revertdcl();
 		if(d != Z && iblock != Z)
@@ -121,11 +150,12 @@ iexpand1(Sym *s, Node *n, int depth)
 			n->iblock = iblock;
 	}
 
-	return bad | iexpand1(s, n->left, depth) | iexpand1(s, n->right, depth);
+	return bad | iexpand1(s, n->left, depth, done) |
+		iexpand1(s, n->right, depth, done);
 }
 
 static Node*
-doinline(Node *n)
+doinline(Node *n, int done)
 {
 	Ifunc *i;
 	Node *body, *args;
@@ -134,7 +164,7 @@ doinline(Node *n)
 	body = copytree(i->body);
 	args = copytree(n->right);
 
-	body = argsubst(body, i->args, args);
+	body = argsubst(body, i->args, args, done);
 	if(debug['_'] && debug['v'])
 		prtree(body, "arg subst");
 
@@ -150,7 +180,7 @@ doinline(Node *n)
 }
 
 static Node*
-argsubst(Node *body, Node *proto, Node *args)
+argsubst(Node *body, Node *proto, Node *args, int done)
 {
 	Sym *s;
 	Node *p, *a, *n, *init, **t;
@@ -161,6 +191,8 @@ argsubst(Node *body, Node *proto, Node *args)
 	while(proto != Z && args != Z){
 		p = proto->op == OLIST ? proto->left : proto;
 		a = args->op == OLIST ? args->left : args;
+		if(done)
+			a = new(ODOTDOT, a, Z);
 
 		for(n = p; n != Z; n = n->left){
 			if(n->op == ONAME)
@@ -303,14 +335,14 @@ replaydcl(Node *body, Decl *d)
 				cnames[d->class], d->block, d->offset,
 				d->type);
 		}
-		if(d->block < block){
-			if(debug['_'])
-				print("replaydcl: close block %d\n", autobn);
-
-			/* revertdcl() return statements already added in parse */
-			revertdcl();
+		/*
+		 * an entry from an outer block ends this one.  the
+		 * caller opened this block and closes it, so every
+		 * markdcl() here is paired with a revertdcl() whether
+		 * the list ends inside a nested block or not.
+		 */
+		if(d->block < block)
 			return d;
-		}
 		switch(d->val){
 		default:
 			warn(Z, "%L: unexpected decl type %d\n", nearln, d->val);
@@ -319,6 +351,10 @@ replaydcl(Node *body, Decl *d)
 		case DMARK:
 			markdcl();
 			d = replaydcl(body, d);
+			if(debug['_'])
+				print("replaydcl: close block %d\n", autobn);
+			/* revertdcl() return statements already added in parse */
+			revertdcl();
 			continue;
 
 		case DSUE:
@@ -333,10 +369,20 @@ replaydcl(Node *body, Decl *d)
 				/* warned during parse, don't rub it in */
 				d->sym->aused = 1;
 
-				/* shift Node xoffset rather than overwriting,
-				   to preserve struct+array init offsets */
-				delta = d->offset - d->sym->offset;
-				relocate(body, d->sym, delta);
+				/*
+				 * shift Node xoffset rather than overwriting,
+				 * to preserve struct+array init offsets.  the
+				 * nodes move from the old slot to the new one,
+				 * so the delta is new minus old.  they also
+				 * move to a fresh Sym: the same name declared
+				 * in two sibling blocks is one Sym, and its
+				 * second replay must not shift the first's
+				 * nodes again.
+				 */
+				delta = d->sym->offset - d->offset;
+				relocate(body, d->sym, gensym(d->sym, autobn),
+					d->offset, d->type ? d->type->width : 0,
+					delta);
 				break;
 
 			case CLOCAL:
@@ -406,13 +452,23 @@ copytree(Node *n)
 	return n;
 }
 
+/*
+ * move the nodes naming s in its old slot [off, off+width) to ns,
+ * delta bytes away.  a node already moved names ns, so it is
+ * never matched twice.
+ */
 static void
-relocate(Node *n, Sym *s, long delta)
+relocate(Node *n, Sym *s, Sym *ns, long off, long width, long delta)
 {
 	for(; n != Z; n = n->right){
-		relocate(n->left, s, delta);
-		if(n->op == ONAME && n->sym == s)
-			n->xoffset += delta;
+		relocate(n->left, s, ns, off, width, delta);
+		if(n->op != ONAME || n->sym != s)
+			continue;
+		if(n->xoffset != off)
+		if(n->xoffset < off || n->xoffset >= off + width)
+			continue;
+		n->sym = ns;
+		n->xoffset += delta;
 	}
 }
 

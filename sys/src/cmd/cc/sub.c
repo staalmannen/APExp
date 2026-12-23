@@ -178,10 +178,6 @@ simpleg(Spec s)
 		return GCONSTNT|GVOLATILE;
 	case BNORET:
 		return GNORET;
-	case BINLINE:
-		return GINLINE;
-	case BINLINE|BNORET:
-		return GINLINE|GNORET;
 	}
 	return GXXX;
 }
@@ -1569,8 +1565,6 @@ Init	gnamesinit[] =
 	GVOLATILE,		0,	"VOLATILE",
 	GVOLATILE|GCONSTNT,	0,	"CONST-VOLATILE",
 	GNORET,			0,	"NORET",
-	GINLINE,		0,	"INLINE",
-	GINLINE|GNORET,		0,	"INLINE-NORET",
 	-1,			0,	0,
 };
 
