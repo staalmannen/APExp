@@ -1150,8 +1150,7 @@ failing entry aborts the whole tree's `mk`, so anything newly enabled is
 a thing the next full rebuild can stop on, and *a port that has only been
 built by hand has not been measured in that position*.
 
-**The clisp campaign — A WORKING PORT NOW, still out of the default
-build.** It is kept as its own section rather than folded into the list
+**The clisp campaign — A WORKING PORT, in the default build.** It is kept as its own section rather than folded into the list
 below because the nine bugs it flushed out are the reason the list
 below is shorter than it was, and four of them were in the COMPILER and
 silent:
@@ -1313,12 +1312,9 @@ silent:
   automatically only for `SYS::*QUIET*` or batch mode. For a script,
   `clisp -q -x '(progn (print (+ 1 2)) (values))'` — no banner, and
   zero values means no echo.
-  **NOT in `_OPTIONAL_APPS` yet, and the blocker is now purely the
-  BUILD COST**: `install` depends on `build` depends on `base`, a `V:`
-  target, so a tree-wide `mk install` would re-run the whole
-  three-stage bootstrap every time. Making `install` depend on
-  `$BUILD/lispinit.mem` as a FILE instead is the change that would
-  make enabling it cheap.
+  **It is in `_OPTIONAL_APPS`**, and `install` depends on `base`, a `V:`
+  target, so every tree-wide `mk install` runs the whole bootstrap again.
+  Depending on `$BUILD/lispinit.mem` as a FILE would make that cheap.
 
 **Ports built and running**, each with what is NOT measured:
 - **go** — all of `go-ladder`, `go test sort strings` included. `go list
@@ -2667,8 +2663,8 @@ silent:
   `basic_string`, `set` and `map` in this same library all have such
   constructors and every one resolves it with
   `throw_on_true<bad_alloc>`. **The way to tell was to read the other
-  containers rather than reason from the one rule.** `deque` has the
-  same gap, recorded and not filled.
+  containers rather than reason from the one rule.** `deque` has
+  it too now.
   **What re2c itself needed was four lines**: `insert` returns
   `expected<pair<iterator, bool>>`, correctly, since it CAN report, and
   four call sites read it as a pair. `sys/src/ape/c++/re2c/mkfile`

@@ -295,6 +295,15 @@ int main(void) {
     chkn("size after 20 push/pop rounds", static_cast<long>(q.size()), 299);
   }
 
+  printf("section 7b: from a list\n");
+  {
+    std::deque<int> d{3, 1, 2};
+    chkn("size", static_cast<long>(d.size()), 3);
+    chkn("in order", d[0] * 100 + d[1] * 10 + d[2], 312);
+    std::deque<int> e = {};
+    chk("an empty list", e.empty());
+  }
+
 #ifndef REFERENCE
   /* ---- section 8: the APExp-only API --------------------------- */
   /*

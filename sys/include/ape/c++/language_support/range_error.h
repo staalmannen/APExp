@@ -31,6 +31,13 @@ public:
    */
   range_error_impl() noexcept = default;
   /**
+   * @brief Constructors with a message.  The second takes a string: a template,
+   *        because basic_string includes this header and not the reverse.
+   */
+  explicit range_error_impl(char const *s) noexcept : ::std::runtime_error(s) {}
+  template<class t_string, class = decltype(static_cast<t_string const *>(nullptr)->c_str())>
+  explicit range_error_impl(t_string const &s) noexcept : ::std::runtime_error(s.c_str()) {}
+  /**
    * @brief Default copy constructor.
    */
   range_error_impl(range_error_impl const &) noexcept = default;
@@ -60,7 +67,7 @@ public:
  * @return const char pointer to ntbs message.
  */
 template<class t_object> inline char const * range_error_impl<t_object>::what() const noexcept {
-  return "range error from portable_stl.";
+  return this->m_text.get("range error from portable_stl.");
 }
 
 /*

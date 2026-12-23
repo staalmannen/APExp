@@ -31,6 +31,13 @@ public:
    */
   length_error_impl() noexcept = default;
   /**
+   * @brief Constructors with a message.  The second takes a string: a template,
+   *        because basic_string includes this header and not the reverse.
+   */
+  explicit length_error_impl(char const *s) noexcept : ::std::logic_error(s) {}
+  template<class t_string, class = decltype(static_cast<t_string const *>(nullptr)->c_str())>
+  explicit length_error_impl(t_string const &s) noexcept : ::std::logic_error(s.c_str()) {}
+  /**
    * @brief Default copy constructor.
    */
   length_error_impl(length_error_impl const &) noexcept = default;
@@ -60,7 +67,7 @@ public:
  * @return const char pointer to ntbs message.
  */
 template<class t_object> inline char const * length_error_impl<t_object>::what() const noexcept {
-  return "length error from portable_stl.";
+  return this->m_text.get("length error from portable_stl.");
 }
 
 /*
