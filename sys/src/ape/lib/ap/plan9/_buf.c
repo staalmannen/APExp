@@ -420,8 +420,8 @@ _copyproc(int fd, Muxbuf *b)
 }
 
 /* like read(), for a buffered fd; extra arg noblock says don't wait for data if true */
-int
-_readbuf(int fd, void *addr, int nwant, int noblock)
+static int
+bufread(int fd, void *addr, int nwant, int noblock, int peek)
 {
 	Muxbuf *b;
 	int ngot, wantwake;
@@ -490,6 +490,10 @@ goteof:
 	if(ngot > nwant)
 		ngot = nwant;
 	memcpy(addr, b->getnext, ngot);
+	if(peek){
+		unlock(&mux->lock);
+		return ngot;
+	}
 	b->getnext += ngot;
 	b->n -= ngot;
 	if(b->getnext == b->putnext && b->roomwait) {
@@ -501,6 +505,21 @@ goteof:
 	} else
 		unlock(&mux->lock);
 	return ngot;
+}
+
+int
+_readbuf(int fd, void *addr, int nwant, int noblock)
+{
+	return bufread(fd, addr, nwant, noblock, 0);
+}
+
+/* recv(MSG_PEEK): the same, and the data stays */
+int
+_peekbuf(int fd, void *addr, int nwant, int noblock)
+{
+	if(_startbuf(fd) < 0)
+		return -1;
+	return bufread(fd, addr, nwant, noblock, 1);
 }
 
 /*
