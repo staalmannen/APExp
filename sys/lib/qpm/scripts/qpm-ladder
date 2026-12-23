@@ -165,21 +165,26 @@ verdict 11 'want function true, got '^$"got
 echo
 echo '--- 12: qpm run: scripts, args, the node shim, exit status'
 project p12 '{"name":"ladder12","version":"1.0.0","scripts":{"pretest":"echo pre","test":"node -e \"console.log(''t:''+process.argv[1])\"","posttest":"echo post","fail":"exit 3","after":"echo never"}}'
-qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p12 test -- x >$tmp/out >[2=1]
+# stdout and stderr go to SEPARATE files and only stdout is compared:
+# Plan 9's kernel writes `process exceeds 100 file descriptors' to a
+# process's stderr when its fd table grows, and the first VM run of
+# this rung printed every right answer and failed on that notice alone.
+qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p12 test -- x >$tmp/out >[2]$tmp/err
 got=`{cat $tmp/out}
-qjs --std -m $root/bin/qpm-qjs.js run --dir $tmp/p12 fail >$tmp/out2 >[2=1]
+qjs --std -m $root/bin/qpm-qjs.js run --dir $tmp/p12 fail >$tmp/out2 >[2]$tmp/err2
 r=no
-if(~ $"got 'pre t:x post' && grep 'fail exited with status 3' $tmp/out2 >/dev/null) r=yes
-if(~ $r no) cat $tmp/out2 >>$tmp/out
+if(~ $"got 'pre t:x post' && grep 'fail exited with status 3' $tmp/err2 >/dev/null) r=yes
+if(~ $r no) cat $tmp/err $tmp/out2 $tmp/err2 >>$tmp/out
 verdict 12 'want pre t:x post and status 3 reported, got '^$"got
 
 echo
 echo '--- 13: install links node_modules/.bin, run finds it'
 project p13 '{"name":"ladder13","scripts":{"v":"semver 1.2.3 -r ^1"},"dependencies":{"semver":"6.3.1"}}'
 qjs --std -m $root/bin/qpm-qjs.js install --dir $tmp/p13 >$tmp/out >[2=1]
-got=`{qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p13 v >[2=1]}
+got=`{qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p13 v >[2]$tmp/err}
 r=no
 if(test -f $tmp/p13/node_modules/.bin/semver && ~ $"got 1.2.3) r=yes
+if(~ $r no) cat $tmp/err >>$tmp/out
 verdict 13 'want node_modules/.bin/semver and 1.2.3, got '^$"got
 
 echo

@@ -91,7 +91,8 @@ BIN=$APEXPROOT/$objtype/bin/ape
 # so WITHOUT this line, editing it rebuilds NOTHING and the next run
 # measures the old binary. That is how HELP_BUILTIN was turned on and
 # did not reach bash; see CLAUDE.md.
-HFILES=../../../external/bash/config.h ../../../external/bash/config-top.h ../../../external/bash/config-bot.h
+HFILES=../../../external/bash/config.h ../../../external/bash/config-top.h ../../../external/bash/config-bot.h\
+	../../../external/bash/general.h
 
 <$APEXPROOT/sys/src/cmd/mkone
 

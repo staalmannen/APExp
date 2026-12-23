@@ -250,7 +250,19 @@ typedef int sh_builtin_func_t (WORD_LIST *); /* sh_wlist_func_t */
 #define FS_READABLE	  0x40
 
 /* Default maximum for move_to_high_fd */
+#if defined (PLAN9)
+/* APExp: Plan 9's kernel prints `NAME PID: warning: process exceeds 100
+   file descriptors' (and again at 200) to the process's stderr whenever
+   its fd table grows past those marks.  Running ANY script file moves
+   the script's fd up with this cap (shell.c, open_shell_script), so at
+   256 every `#!/bin/sh' script printed two such lines -- each qpm
+   `node' shim and node_modules/.bin wrapper, inside every `npm run'.
+   64 stays under both marks and matches the 64 bash already uses for
+   its pipe fds (general.c, move_to_high_fd (pv[0], 1, 64)). */
+#define HIGH_FD_MAX	64
+#else
 #define HIGH_FD_MAX	256
+#endif
 
 /* The type of function passed as the fourth argument to qsort(3). */
 typedef int QSFUNC (const void *, const void *);

@@ -3537,7 +3537,7 @@ the ladder must then fail rung 2 and every network rung after it while
 1, 3 and 4 pass.
 
 **`npm run`, `npm test` and `npm start` exist now, and the ladder is
-thirteen rungs** (12 and 13 not yet measured on the VM). A script line
+thirteen rungs**. A script line
 goes to `/bin/sh -c` -- APExp's bash -- in the package root, pre/main/
 post, with the environment and directory passed as a PREAMBLE of sh
 assignments rather than through `os.exec`'s `env`, which replaces the
@@ -3556,6 +3556,27 @@ target does not have makes a control pass for the wrong reason*. With a
 PATH holding no node at all, removing the shim fails exactly rungs 12
 and 13. The `execute bit` has to survive git and the export's `cp`,
 which it does for `rc/bin/npm` already.
+
+***THE FIRST VM RUN WAS 11 OF 13 WITH EVERY ANSWER RIGHT.*** Rung 12
+printed `pre`, `t:x`, `post` and `fail exited with status 3`, rung 13
+printed `1.2.3` -- and both FAILED, because `>[2=1]` had folded in
+`node 1839: warning: process exceeds 100 file descriptors` and again at
+200. **That is the KERNEL**, which prints it to a process's stderr when
+its fd table grows past those marks, and the trigger is BASH:
+`open_shell_script` (`shell.c:1701`) moves every script file's fd as
+high as `HIGH_FD_MAX`, 256, so each `#!/bin/sh` script -- every `node`
+shim and every `.bin` wrapper -- dup2'd to fd 255 and printed two
+notices. *Rungs 10 and 11 run qjs directly, no script, which is why
+they stayed clean.* Two fixes, either sufficient for the ladder: the
+rungs compare STDOUT only now (stderr to its own file, shown on
+failure), and `general.h` caps `HIGH_FD_MAX` at **64 under `PLAN9`**,
+the value bash already passes for its pipe fds, so nothing prints at
+all. `general.h` joined bash's `HFILES` with it, since nothing made mk
+rebuild for it. **The ladder half is measured on the host by
+reproduction**: a fake notice echoed from the shim and the wrapper
+fails the OLD rungs with the VM's exact wording and passes the new
+ones. *The bash half reaches the VM only after bash is rebuilt*, and
+that it silences the notice is a prediction.
 
 **Not done**: redirects (curl runs without `-L`), ES-module packages
 through `require`, `stream`, and `--omit=dev` does not PRUNE dev
