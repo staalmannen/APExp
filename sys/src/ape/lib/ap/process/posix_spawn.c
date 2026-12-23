@@ -496,7 +496,9 @@ spawn(pid_t *pid, const char *path,
 		close(p[0]);
 		err = childsetup(fa, at, p[1]);
 		if(err == 0){
-			if(usepath)
+			if(usepath && envp != NULL)
+				execvpe(path, argv, envp);
+			else if(usepath)
 				execvp(path, (const char **)argv);
 			else if(envp != NULL)
 				execve(path, (const char **)argv, (const char **)envp);

@@ -45,6 +45,7 @@
 #include "../utility/general/forward.h"
 #include "../utility/general/move.h"
 #include "../utility/general/swap.h"
+#include "../utility/pair/pair.h"
 #include "../utility/tuple/tuple.h"
 #include "node_handle.h"
 #include "tree_algo.h"
@@ -536,10 +537,10 @@ public:
    * @tparam t_args
    * @param key_value
    * @param args
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_key_type, class... t_args>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
     emplace_unique_key_args(t_key_type const &key_value, t_args &&...args);
 
   /**
@@ -547,10 +548,10 @@ public:
    *
    * @tparam t_key_type
    * @tparam t_args
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_key_type, class... t_args>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
     emplace_hint_unique_key_args(const_iterator, t_key_type const &, t_args &&...);
 
   /**
@@ -558,10 +559,10 @@ public:
    *
    * @tparam t_args
    * @param args
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class... t_args>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
     emplace_unique_impl(t_args &&...args);
 
   /**
@@ -603,10 +604,10 @@ public:
    *
    * @tparam t_pair_type
    * @param value
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_pair_type>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> emplace_unique(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> emplace_unique(
     t_pair_type &&value) {
     return emplace_unique_extract_key(::std::forward<t_pair_type>(value),
                                       typename ::std::can_extract_key<t_pair_type, key_type>::type{});
@@ -619,7 +620,7 @@ public:
    * @tparam t_second_type
    * @param first
    * @param second
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_first_type,
            class t_second_type,
@@ -627,7 +628,7 @@ public:
              typename ::std::can_extract_map_key<t_first_type, key_type, t_container_value_type>::type,
              void *>
            = nullptr>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> emplace_unique(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> emplace_unique(
     t_first_type &&first, t_second_type &&second) {
     return emplace_unique_key_args(
       first, ::std::forward<t_first_type>(first), ::std::forward<t_second_type>(second));
@@ -638,10 +639,10 @@ public:
    *
    * @tparam t_args
    * @param args
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class... t_args>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> emplace_unique(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> emplace_unique(
     t_args &&...args) {
     return emplace_unique_impl(::std::forward<t_args>(args)...);
   }
@@ -651,10 +652,10 @@ public:
    *
    * @tparam t_pair_type
    * @param value
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_pair_type>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
     emplace_unique_extract_key(t_pair_type &&value, ::std::extract_key_fail_tag) {
     return emplace_unique_impl(::std::forward<t_pair_type>(value));
   }
@@ -664,10 +665,10 @@ public:
    *
    * @tparam t_pair_type
    * @param value
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_pair_type>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
     emplace_unique_extract_key(t_pair_type &&value, ::std::extract_key_self_tag) {
     return emplace_unique_key_args(value, ::std::forward<t_pair_type>(value));
   }
@@ -677,10 +678,10 @@ public:
    *
    * @tparam t_pair_type
    * @param value
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_pair_type>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
     emplace_unique_extract_key(t_pair_type &&value, ::std::extract_key_first_tag) {
     return emplace_unique_key_args(::std::get<0>(value), ::std::forward<t_pair_type>(value));
   }
@@ -723,7 +724,7 @@ public:
                                         first,
                                         ::std::forward<t_first_type>(first),
                                         ::std::forward<t_second_type>(second))
-      .transform([](::std::tuple<iterator, bool> &&tmp) -> iterator {
+      .transform([](::std::pair<iterator, bool> &&tmp) -> iterator {
         return ::std::get<0>(::std::move(tmp));
       });
   }
@@ -784,7 +785,7 @@ public:
     const_iterator hint_pos, t_pair_type &&value, ::std::extract_key_first_tag) {
     return emplace_hint_unique_key_args(
              hint_pos, ::std::get<0>(value), ::std::forward<t_pair_type>(value))
-      .transform([](::std::tuple<iterator, bool> &&tmp) -> iterator {
+      .transform([](::std::pair<iterator, bool> &&tmp) -> iterator {
         return ::std::get<0>(::std::move(tmp));
       });
   }
@@ -793,9 +794,9 @@ public:
    * @brief Try to inserts a new unique element into the tree.
    *
    * @param value_pair
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> insert_unique(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> insert_unique(
     t_container_value_type const &value_pair) {
     return emplace_unique_key_args(t_node_types::get_key(value_pair), value_pair);
   }
@@ -810,7 +811,7 @@ public:
   ::std::expected<iterator, ::std::std_error> insert_unique(
     const_iterator pos, t_container_value_type const &value_pair) {
     return emplace_hint_unique_key_args(pos, t_node_types::get_key(value_pair), value_pair)
-      .transform([](::std::tuple<iterator, bool> &&tmp) -> iterator {
+      .transform([](::std::pair<iterator, bool> &&tmp) -> iterator {
         return ::std::get<0>(::std::move(tmp));
       });
   }
@@ -819,9 +820,9 @@ public:
    * @brief Try to inserts a new unique element into the tree.
    *
    * @param value_pair
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> insert_unique(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> insert_unique(
     t_container_value_type &&value_pair) {
     return emplace_unique_key_args(t_node_types::get_key(value_pair), ::std::move(value_pair));
   }
@@ -836,7 +837,7 @@ public:
   ::std::expected<iterator, ::std::std_error> insert_unique(
     const_iterator pos, t_container_value_type &&value_pair) {
     return emplace_hint_unique_key_args(pos, t_node_types::get_key(value_pair), ::std::move(value_pair))
-      .transform([](::std::tuple<iterator, bool> &&tmp) -> iterator {
+      .transform([](::std::pair<iterator, bool> &&tmp) -> iterator {
         return ::std::get<0>(::std::move(tmp));
       });
   }
@@ -846,12 +847,12 @@ public:
    *
    * @tparam t_val_type
    * @param value
-   * @return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>
+   * @return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>
    */
   template<class t_val_type,
            class = ::std::enable_if_bool_constant_t<::std::negation<
              ::std::is_same<::std::remove_cref_t<t_val_type>, t_container_value_type>>>>
-  ::std::expected<::std::tuple<iterator, bool>, ::std::std_error> insert_unique(
+  ::std::expected<::std::pair<iterator, bool>, ::std::std_error> insert_unique(
     t_val_type &&value) {
     return emplace_unique(::std::forward<t_val_type>(value));
   }
@@ -925,9 +926,9 @@ public:
    *
    * @param value
    * @param dest_node_ptr
-   * @return ::std::tuple<iterator, bool>
+   * @return ::std::pair<iterator, bool>
    */
-  ::std::tuple<iterator, bool> node_assign_unique(t_container_value_type const &value,
+  ::std::pair<iterator, bool> node_assign_unique(t_container_value_type const &value,
                                                            t_node_pointer                dest_node_ptr);
 
   /**
@@ -1203,38 +1204,38 @@ public:
    *
    * @tparam t_key_type
    * @param key_value
-   * @return ::std::tuple<iterator, iterator>
+   * @return ::std::pair<iterator, iterator>
    */
-  template<class t_key_type>::std::tuple<iterator, iterator> equal_range_unique(t_key_type const &key_value);
+  template<class t_key_type>::std::pair<iterator, iterator> equal_range_unique(t_key_type const &key_value);
 
   /**
    * @brief
    *
    * @tparam t_key_type
    * @param key_value
-   * @return ::std::tuple<const_iterator, const_iterator>
+   * @return ::std::pair<const_iterator, const_iterator>
    */
   template<class t_key_type>
-  ::std::tuple<const_iterator, const_iterator> equal_range_unique(t_key_type const &key_value) const;
+  ::std::pair<const_iterator, const_iterator> equal_range_unique(t_key_type const &key_value) const;
 
   /**
    * @brief
    *
    * @tparam t_key_type
    * @param key_value
-   * @return ::std::tuple<iterator, iterator>
+   * @return ::std::pair<iterator, iterator>
    */
-  template<class t_key_type>::std::tuple<iterator, iterator> equal_range_multi(t_key_type const &key_value);
+  template<class t_key_type>::std::pair<iterator, iterator> equal_range_multi(t_key_type const &key_value);
 
   /**
    * @brief
    *
    * @tparam t_key_type
    * @param key_value
-   * @return ::std::tuple<const_iterator, const_iterator>
+   * @return ::std::pair<const_iterator, const_iterator>
    */
   template<class t_key_type>
-  ::std::tuple<const_iterator, const_iterator> equal_range_multi(t_key_type const &key_value) const;
+  ::std::pair<const_iterator, const_iterator> equal_range_multi(t_key_type const &key_value) const;
 
   /**
    * @brief
@@ -2214,13 +2215,13 @@ template<class... t_args>
  * @tparam t_args
  * @param key_value
  * @param args
- * @return ::std::expected<::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+ * @return ::std::expected<::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
  * bool>,
  * ::std::std_error>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type, class... t_args>
-::std::expected<::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator, bool>,
+::std::expected<::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator, bool>,
                          ::std::std_error>
   tree<t_type, t_compare, t_allocator>::emplace_unique_key_args(t_key_type const &key_value, t_args &&...args) {
   t_parent_pointer     parent;
@@ -2238,7 +2239,7 @@ template<class t_key_type, class... t_args>
     inserted = true;
   }
 
-  return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>(
+  return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>(
     {iterator(ret), inserted});
 }
 
@@ -2253,13 +2254,13 @@ template<class t_key_type, class... t_args>
  * @param hint_pos
  * @param key_value
  * @param args
- * @return ::std::expected<::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+ * @return ::std::expected<::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
  * bool>,
  * ::std::std_error>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type, class... t_args>
-::std::expected<::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator, bool>,
+::std::expected<::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator, bool>,
                          ::std::std_error>
   tree<t_type, t_compare, t_allocator>::emplace_hint_unique_key_args(
     const_iterator hint_pos, t_key_type const &key_value, t_args &&...args) {
@@ -2278,7 +2279,7 @@ template<class t_key_type, class... t_args>
     ret      = node_holder.release();
     inserted = true;
   }
-  return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>(
+  return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>(
     {iterator(ret), inserted});
 }
 
@@ -2290,13 +2291,13 @@ template<class t_key_type, class... t_args>
  * @tparam t_allocator
  * @tparam t_args
  * @param args
- * @return ::std::expected<::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+ * @return ::std::expected<::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
  * bool>,
  * ::std::std_error>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class... t_args>
-::std::expected<::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator, bool>,
+::std::expected<::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator, bool>,
                          ::std::std_error>
   tree<t_type, t_compare, t_allocator>::emplace_unique_impl(t_args &&...args) {
   auto result = create_node(::std::forward<t_args>(args)...);
@@ -2313,7 +2314,7 @@ template<class... t_args>
     ret      = node_holder.release();
     inserted = true;
   }
-  return ::std::expected<::std::tuple<iterator, bool>, ::std::std_error>(
+  return ::std::expected<::std::pair<iterator, bool>, ::std::std_error>(
     {iterator(ret), inserted});
 }
 
@@ -2414,10 +2415,10 @@ template<class... t_args>
  * @tparam t_allocator
  * @param value
  * @param dest_node_ptr
- * @return ::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator, bool>
+ * @return ::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator, bool>
  */
 template<class t_type, class t_compare, class t_allocator>
-::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator, bool>
+::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator, bool>
   tree<t_type, t_compare, t_allocator>::node_assign_unique(t_container_value_type const &value,
                                                            t_node_pointer                dest_node_ptr) {
   t_parent_pointer     parent;
@@ -2430,7 +2431,7 @@ template<class t_type, class t_compare, class t_allocator>
     ret      = dest_node_ptr;
     inserted = true;
   }
-  return ::std::tuple<iterator, bool>(iterator(ret), inserted);
+  return ::std::pair<iterator, bool>(iterator(ret), inserted);
 }
 
 /**
@@ -2770,7 +2771,7 @@ template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type>
 typename tree<t_type, t_compare, t_allocator>::size_type tree<t_type, t_compare, t_allocator>::erase_multi(
   t_key_type const &key) {
-  ::std::tuple<iterator, iterator> range_pair = equal_range_multi(key);
+  ::std::pair<iterator, iterator> range_pair = equal_range_multi(key);
   size_type                                 ret        = 0;
   for (; ::std::get<0>(range_pair) != ::std::get<1>(range_pair); ++ret) {
     ::std::get<0>(range_pair) = erase(::std::get<0>(range_pair));
@@ -2994,15 +2995,15 @@ typename tree<t_type, t_compare, t_allocator>::const_iterator tree<t_type, t_com
  * @tparam t_allocator
  * @tparam t_key_type
  * @param key_value
- * @return ::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+ * @return ::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
  * typename tree<t_type, t_compare, t_allocator>::iterator>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type>
-::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
                       typename tree<t_type, t_compare, t_allocator>::iterator>
   tree<t_type, t_compare, t_allocator>::equal_range_unique(t_key_type const &key_value) {
-  using t_return_range    = ::std::tuple<iterator, iterator>;
+  using t_return_range    = ::std::pair<iterator, iterator>;
   t_iter_pointer result   = get_end_node();
   t_node_pointer cur_root = get_root();
   while (cur_root != nullptr) {
@@ -3029,15 +3030,15 @@ template<class t_key_type>
  * @tparam t_allocator
  * @tparam t_key_type
  * @param key_value
- * @return ::std::tuple<typename tree<t_type, t_compare, t_allocator>::const_iterator,
+ * @return ::std::pair<typename tree<t_type, t_compare, t_allocator>::const_iterator,
  * typename tree<t_type, t_compare, t_allocator>::const_iterator>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type>
-::std::tuple<typename tree<t_type, t_compare, t_allocator>::const_iterator,
+::std::pair<typename tree<t_type, t_compare, t_allocator>::const_iterator,
                       typename tree<t_type, t_compare, t_allocator>::const_iterator>
   tree<t_type, t_compare, t_allocator>::equal_range_unique(t_key_type const &key_value) const {
-  using t_return_range    = ::std::tuple<const_iterator, const_iterator>;
+  using t_return_range    = ::std::pair<const_iterator, const_iterator>;
   t_iter_pointer result   = get_end_node();
   t_node_pointer cur_root = get_root();
   while (cur_root != nullptr) {
@@ -3064,15 +3065,15 @@ template<class t_key_type>
  * @tparam t_allocator
  * @tparam t_key_type
  * @param key_value
- * @return ::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+ * @return ::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
  * typename tree<t_type, t_compare, t_allocator>::iterator>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type>
-::std::tuple<typename tree<t_type, t_compare, t_allocator>::iterator,
+::std::pair<typename tree<t_type, t_compare, t_allocator>::iterator,
                       typename tree<t_type, t_compare, t_allocator>::iterator>
   tree<t_type, t_compare, t_allocator>::equal_range_multi(t_key_type const &key_value) {
-  using t_return_range    = ::std::tuple<iterator, iterator>;
+  using t_return_range    = ::std::pair<iterator, iterator>;
   t_iter_pointer result   = get_end_node();
   t_node_pointer cur_root = get_root();
   while (cur_root != nullptr) {
@@ -3098,15 +3099,15 @@ template<class t_key_type>
  * @tparam t_allocator
  * @tparam t_key_type
  * @param key_value
- * @return ::std::tuple<typename tree<t_type, t_compare, t_allocator>::const_iterator,
+ * @return ::std::pair<typename tree<t_type, t_compare, t_allocator>::const_iterator,
  * typename tree<t_type, t_compare, t_allocator>::const_iterator>
  */
 template<class t_type, class t_compare, class t_allocator>
 template<class t_key_type>
-::std::tuple<typename tree<t_type, t_compare, t_allocator>::const_iterator,
+::std::pair<typename tree<t_type, t_compare, t_allocator>::const_iterator,
                       typename tree<t_type, t_compare, t_allocator>::const_iterator>
   tree<t_type, t_compare, t_allocator>::equal_range_multi(t_key_type const &key_value) const {
-  using t_return_range    = ::std::tuple<const_iterator, const_iterator>;
+  using t_return_range    = ::std::pair<const_iterator, const_iterator>;
   t_iter_pointer result   = get_end_node();
   t_node_pointer cur_root = get_root();
   while (cur_root != nullptr) {

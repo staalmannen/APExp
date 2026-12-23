@@ -92,6 +92,18 @@ typedef struct fd_set {
 #define FD_CLR(n,p)	((p)->fds_bits[(n)>>5] &= ~(1 << ((n) &0x1f)))
 #define FD_ISSET(n,p)	((p)->fds_bits[(n)>>5] & (1 << ((n) &0x1f)))
 
+/*
+ * BSD's name for the element type, with its width.  Tk's select loop
+ * (tkUnixEvent.c, TkUnixDoOneXEvent) declares its masks as fd_mask arrays
+ * and indexes them with NFDBITS; every vendored package that typedefs the
+ * name itself does it inside a platform guard.  It is `long` because the
+ * macros above index 32-bit words of a `long` array.
+ */
+typedef long fd_mask;
+#ifndef NFDBITS
+#define NFDBITS	32
+#endif
+
 extern void __fd_zero(fd_set *);
 #define FD_ZERO(p)	__fd_zero(p)
 

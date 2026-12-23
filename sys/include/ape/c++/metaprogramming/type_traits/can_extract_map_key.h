@@ -12,6 +12,7 @@
 #ifndef PSTL_CAN_EXTRACT_MAP_KEY_H
 #define PSTL_CAN_EXTRACT_MAP_KEY_H
 
+#include "../../utility/pair/pair.h"
 #include "../../utility/tuple/tuple.h"
 #include "../cv_modifications/remove_const.h"
 #include "../other_transformations/conditional_bool_constant.h"
@@ -34,7 +35,7 @@ public:
 };
 
 template<class t_pair, class t_key, class t_first, class t_second>
-struct can_extract_key<t_pair, t_key, ::std::tuple<t_first, t_second>> {
+struct can_extract_key<t_pair, t_key, ::std::pair<t_first, t_second>> {
 public:
   using type = ::std::conditional_bool_constant_t<
     ::std::is_same<::std::remove_const_t<t_first>, t_key>,

@@ -146,6 +146,11 @@ int setupterm(const char *term, int filedes, int *errret)
     return ERR;
 }
 
+/* APExp: libap supplies a real termcap (lib/ap/termcap) defining
+   tgetent/tgetflag/tgetnum/tgetstr/tgoto/tputs.  These stubs would
+   duplicate them, and 6l rejects the link as soon as anything pulls
+   this object in for tparm() (NetHack's tty port). */
+#ifndef APEXP_LIBAP_TERMCAP
 int tgetent(char *bp, const char *name)
 {
     PDC_LOG(("tgetent() - called: name %s\n", name));
@@ -190,6 +195,8 @@ char *tgoto(const char *cap, int col, int row)
     return (char *)NULL;
 }
 
+#endif /* APEXP_LIBAP_TERMCAP */
+
 int tigetflag(const char *capname)
 {
     PDC_LOG(("tigetflag() - called: capname %s\n", capname));
@@ -232,6 +239,7 @@ char *tparm(const char *cap, long p1, long p2, long p3, long p4,
     return (char *)NULL;
 }
 
+#ifndef APEXP_LIBAP_TERMCAP
 int tputs(const char *str, int affcnt, int (*putfunc)(int))
 {
     PDC_LOG(("tputs() - called\n"));
@@ -241,3 +249,4 @@ int tputs(const char *str, int affcnt, int (*putfunc)(int))
     INTENTIONALLY_UNUSED_PARAMETER( putfunc);
     return ERR;
 }
+#endif /* APEXP_LIBAP_TERMCAP */

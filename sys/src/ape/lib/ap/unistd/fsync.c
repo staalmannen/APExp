@@ -55,6 +55,18 @@ fsync(int d)
 }
 
 /*
+ * fdatasync is fsync without the metadata, and fsync already has nothing
+ * to do, so the answer and the reason are the same -- including the EBADF,
+ * which POSIX requires of both.  xfile calls it during a copy when
+ * forceSync is set; sqlite and gnulib only want it declared.
+ */
+int
+fdatasync(int d)
+{
+	return fsync(d);
+}
+
+/*
  * Version marker for `fsync-test.c'.  `pcc -o x x.c' relinks against
  * the INSTALLED libap, so a test built from a fresh pull can run
  * days-old library code and report on it.  A test that calls this will

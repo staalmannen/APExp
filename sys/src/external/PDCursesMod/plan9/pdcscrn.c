@@ -39,7 +39,10 @@ int PDC_scr_open(void)
 	SP->cols = PDC_get_columns();
 	SP->lines = PDC_get_rows();
 	SP->cursrow = SP->curscol = 0;
-	SP->orig_attr = FALSE;
+	/* rio's ink and paper as the terminal's own colours: pdcutil.c */
+	SP->orig_attr = !p9darkmode;
+	SP->orig_fore = 16;	/* Cink */
+	SP->orig_back = 17;	/* Cpaper */
 	SP->orig_cursor = 0;
 
 	return OK;

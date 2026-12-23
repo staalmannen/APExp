@@ -13,6 +13,10 @@ _CORE_APP_DEPENDENCIES=\
 	flex\
 
 # xshim is upstream of Tk: Tk links it, and it depends only on libdraw.
+# The X toolkits follow it in dependency order: Xt, then its separate
+# VendorShell archive, Xmu, Xaw (which needs Xmu), and Motif's libXm
+# (which needs only Xt). The loop is sequential, so the order is the
+# dependency and cannot be alphabetical.
 _OPTIONAL_LIBS=\
 	bz2\
 	chicken\
@@ -40,6 +44,11 @@ _OPTIONAL_LIBS=\
 	xshim\
 		tk\
 		itcl\
+		xt\
+		xtvendor\
+		xmu\
+		xaw\
+		xm\
 	xml2\
 	z\
 	zstd\

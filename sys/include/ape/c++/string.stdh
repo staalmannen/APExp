@@ -1,6 +1,18 @@
 #ifndef APEXP_STD_STRING_STDH
 #define APEXP_STD_STRING_STDH
 
+// ***`<string>' MAKES `std::ostream' VISIBLE, AND NOT BECAUSE THE
+// STANDARD SAYS SO.***  It does not; but `<string>' declares the
+// stream inserters for `basic_string', so libstdc++ and libc++ both
+// pull in `<iosfwd>' and every program written against either one
+// assumes it.  re2c's `src/options/opt.h' is the ordinary case:
+// `<string>', `<vector>', `<unordered_set>' at the top and
+// `std::ostream &' in a declaration eight hundred lines down.
+// *Matching what every implementation does is this library's job --
+// it is a REPLACEMENT standard library, so the question is what real
+// programs need rather than what the wording requires.*  `iosfwd' is
+// forward declarations only, so the cost is nothing.
+#include "io/iosfwd.h"
 #include "string/string.h"
 #include "string/basic_string.h"
 #include "string/char_traits.h"

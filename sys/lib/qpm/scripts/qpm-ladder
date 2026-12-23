@@ -1,0 +1,194 @@
+#!/bin/rc
+# qpm-ladder -- how far does qpm get on this machine?  (Plan 9 rc)
+#
+#	rc scripts/qpm-ladder
+#	rc scripts/qpm-ladder >/tmp/qpm-ladder.out >[2=1]
+#
+# Thirteen rungs, cheapest first; each prints PASS or FAIL and the run goes
+# on, so one failure does not hide the rungs after it.  The useful
+# answer is the FIRST failure: every rung needs the ones above it, so a
+# later failure under an earlier one says nothing new.
+#
+#   1  qjs runs and std.out prints
+#   2  curl reaches the npm registry (TLS, DNS, the proxy if any)
+#   3  qjs's std.popen runs a command -- what std.urlGet is built on;
+#      it ran NO shell under apexp-sh until libap's _shexec fix
+#   4  qpm's own tests (tests/run.js) pass under qjs
+#   5  `qpm info' fetches and reads a packument
+#   6  `install' of one package: download, sha512, gunzip, tar, files
+#   7  a nested install: chalk@4.1.2 brings 5 dependencies, 6 in all
+#   8  a second install over the first leaves the same tree and lockfile
+#   9  the bin/qpm wrapper finds the tree from its own path
+#  10  the Node layer runs tests/node-fixture/app.js and prints exactly
+#      what real Node printed (expected.txt): require, exports, cycles
+#  11  the Node layer require()s packages that rung 7 installed
+#  12  `qpm run': pre/main/post in order, args after -- reach the main
+#      script, `node' in a script line is the Node layer (shim/node),
+#      and a failing script's status stops the run and is reported
+#  13  install links node_modules/.bin (semver@6.3.1's `semver') and a
+#      script calling it by bare name runs it
+#
+# Network rungs (2, 5-9, 13) need https://registry.npmjs.org.  Everything is
+# written under /tmp/qpm-ladder.$pid; nothing in the qpm tree changes.
+# rc and not bash, for the reason qjs-ladder gives: a harness written in
+# the shell it depends on dies with it.
+
+rfork e
+root=`{echo $0 | sed 's,/[^/]*$,,'}^/..
+if(! test -f $root/bin/qpm-qjs.js){
+	echo 'qpm-ladder: no bin/qpm-qjs.js under '^$root^' -- run it as rc scripts/qpm-ladder from the qpm tree'
+	exit noroot
+}
+tmp=/tmp/qpm-ladder.$pid
+mkdir -p $tmp || exit mkdir
+passed=()
+failed=()
+
+fn ok {
+	echo 'PASS '^$1
+	passed=($passed $1)
+}
+fn bad {
+	echo 'FAIL '^$1^'  ('^$2^')'
+	failed=($failed $1)
+	if(test -s $tmp/out){
+		echo '  [output]'
+		sed 's/^/  /' $tmp/out
+	}
+}
+# Each rung sets r to yes or no and then calls verdict.  Plan 9 rc's
+# `if not' would do, but a result word reads the same in every rc.
+fn verdict {
+	if(~ $r yes) ok $1
+	if(! ~ $r yes) bad $1 $2
+}
+fn project {
+	mkdir -p $tmp/$1
+	echo $2 >$tmp/$1/package.json
+}
+
+echo 'qpm-ladder: starting; qpm tree is '^$root
+echo 'qpm-ladder: objtype='^$objtype^' cputype='^$cputype
+
+echo
+echo '--- 1: qjs runs and prints'
+rm -f $tmp/out
+got=`{qjs --std -e 'std.out.puts("ok\n")' >[2]$tmp/out}
+r=no
+if(~ $got ok) r=yes
+verdict 1 'want ok, got '^$"got
+
+echo
+echo '--- 2: curl reaches the registry'
+rm -f $tmp/out
+got=`{curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/left-pad >[2]$tmp/out}
+r=no
+if(~ $got 200) r=yes
+verdict 2 'want HTTP 200, got '^$"got
+
+echo
+echo '--- 3: std.popen runs a shell command'
+rm -f $tmp/out
+got=`{qjs --std -e 'var f = std.popen("echo popen-ok", "r"); std.out.puts(f.getline() + "\n"); f.close()' >[2]$tmp/out}
+r=no
+if(~ $got popen-ok) r=yes
+verdict 3 'want popen-ok, got '^$"got
+
+echo
+echo '--- 4: qpm tests under qjs'
+qjs --std -m $root/tests/run.js >$tmp/out >[2=1]
+r=no
+if(grep 'All tests passed' $tmp/out >/dev/null) r=yes
+grep 'All tests passed' $tmp/out
+verdict 4 'no All tests passed line'
+
+echo
+echo '--- 5: qpm info'
+qjs --std -m $root/bin/qpm-qjs.js info left-pad 1.3.0 >$tmp/out >[2=1]
+got=`{sed 1q $tmp/out}
+r=no
+if(~ $got left-pad@1.3.0) r=yes
+verdict 5 'want left-pad@1.3.0 first, got '^$"got
+
+echo
+echo '--- 6: install one package'
+project p6 '{"name":"ladder6","dependencies":{"left-pad":"1.3.0"}}'
+qjs --std -m $root/bin/qpm-qjs.js install --dir $tmp/p6 >$tmp/out >[2=1]
+r=no
+if(test -f $tmp/p6/node_modules/left-pad/index.js && test -f $tmp/p6/package-lock.json) r=yes
+verdict 6 'no node_modules/left-pad/index.js or no package-lock.json'
+
+echo
+echo '--- 7: nested install (chalk@4.1.2, 6 packages)'
+project p7 '{"name":"ladder7","dependencies":{"chalk":"4.1.2"}}'
+qjs --std -m $root/bin/qpm-qjs.js install --dir $tmp/p7 >$tmp/out >[2=1]
+got=`{ls $tmp/p7/node_modules | wc -l}
+r=no
+if(~ $got 6 && test -f $tmp/p7/node_modules/color-name/index.js) r=yes
+verdict 7 'want 6 packages under node_modules, got '^$"got
+
+echo
+echo '--- 8: install again over the same tree'
+du -a $tmp/p7/node_modules | sort >$tmp/tree1
+cp $tmp/p7/package-lock.json $tmp/lock1
+qjs --std -m $root/bin/qpm-qjs.js install --dir $tmp/p7 >$tmp/out >[2=1]
+du -a $tmp/p7/node_modules | sort >$tmp/tree2
+r=no
+if(cmp -s $tmp/tree1 $tmp/tree2 && cmp -s $tmp/lock1 $tmp/p7/package-lock.json) r=yes
+verdict 8 'tree or package-lock.json changed'
+
+echo
+echo '--- 9: the bin/qpm wrapper'
+rm -f $tmp/out
+got=`{rc $root/bin/qpm info is-number 7.0.0 >[2]$tmp/out | sed 1q}
+r=no
+if(~ $got is-number@7.0.0) r=yes
+verdict 9 'want is-number@7.0.0 first, got '^$"got
+
+echo
+echo '--- 10: Node layer: the fixture against real Node'
+qjs --std -m $root/bin/node-qjs.js $root/tests/node-fixture/app.js a b >$tmp/out >[2=1]
+r=no
+if(cmp -s $tmp/out $root/tests/node-fixture/expected.txt) r=yes
+if(~ $r no) diff $root/tests/node-fixture/expected.txt $tmp/out
+verdict 10 'output differs from expected.txt'
+
+echo
+echo '--- 11: Node layer: require an installed package'
+rm -f $tmp/out
+echo 'var c = require("chalk"); var fs = require("fs"); console.log(typeof c.red + " " + fs.existsSync(__filename))' >$tmp/p7/t.js
+got=`{qjs --std -m $root/bin/node-qjs.js $tmp/p7/t.js >[2]$tmp/out}
+r=no
+if(~ $"got 'function true') r=yes
+verdict 11 'want function true, got '^$"got
+
+echo
+echo '--- 12: qpm run: scripts, args, the node shim, exit status'
+project p12 '{"name":"ladder12","version":"1.0.0","scripts":{"pretest":"echo pre","test":"node -e \"console.log(''t:''+process.argv[1])\"","posttest":"echo post","fail":"exit 3","after":"echo never"}}'
+# stdout and stderr go to SEPARATE files and only stdout is compared:
+# Plan 9's kernel writes `process exceeds 100 file descriptors' to a
+# process's stderr when its fd table grows, and the first VM run of
+# this rung printed every right answer and failed on that notice alone.
+qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p12 test -- x >$tmp/out >[2]$tmp/err
+got=`{cat $tmp/out}
+qjs --std -m $root/bin/qpm-qjs.js run --dir $tmp/p12 fail >$tmp/out2 >[2]$tmp/err2
+r=no
+if(~ $"got 'pre t:x post' && grep 'fail exited with status 3' $tmp/err2 >/dev/null) r=yes
+if(~ $r no) cat $tmp/err $tmp/out2 $tmp/err2 >>$tmp/out
+verdict 12 'want pre t:x post and status 3 reported, got '^$"got
+
+echo
+echo '--- 13: install links node_modules/.bin, run finds it'
+project p13 '{"name":"ladder13","scripts":{"v":"semver 1.2.3 -r ^1"},"dependencies":{"semver":"6.3.1"}}'
+qjs --std -m $root/bin/qpm-qjs.js install --dir $tmp/p13 >$tmp/out >[2=1]
+got=`{qjs --std -m $root/bin/qpm-qjs.js run -s --dir $tmp/p13 v >[2]$tmp/err}
+r=no
+if(test -f $tmp/p13/node_modules/.bin/semver && ~ $"got 1.2.3) r=yes
+if(~ $r no) cat $tmp/err >>$tmp/out
+verdict 13 'want node_modules/.bin/semver and 1.2.3, got '^$"got
+
+echo
+echo 'qpm-ladder: passed '^$#passed^' of 13'
+if(~ $#failed 0) echo 'qpm-ladder: COMPLETE, every rung passed'
+if(! ~ $#failed 0) echo 'qpm-ladder: first failure is rung '^$failed(1)^'; read that one first'
+rm -rf $tmp

@@ -1,0 +1,19 @@
+# xshimxt -- a proof-of-concept Xt program on libXt and libxshim.
+#
+# Not in the default build.  Build it by hand, after libxshim.a and libXt.a are installed:
+#	cd sys/src/ape/demo/xshimxt
+#	mk install
+# The Xt, Xlib and libdraw link libraries come from the #pragma lib lines in
+# the standard X11 headers (sys/include/ape/X11), so this mkfile names none.
+
+APEXPROOT=../../../../../
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+BIN=$APEXPROOT/$objtype/bin/ape
+TARG=xshimxt
+OFILES=xshimxt.$O
+
+</sys/src/cmd/mkone
+
+CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_PLAN9_SOURCE -D_C99_SNPRINTF_EXTENSION -I../../lib/ap/include

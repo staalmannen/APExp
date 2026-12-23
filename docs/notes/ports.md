@@ -3477,6 +3477,112 @@ gcc-built qjs does, byte counts and error text included --
 `ReferenceError: 'xyz' is not defined` and its stack line, `--std`,
 `std.out`/`std.err`, every native call, and `hello from QuickJS`.
 
+## qpm: an npm-compatible package manager on QuickTS, and a Node layer
+
+**`sys/lib/qpm` is GENERATED** from the qpm repository
+(`staalmannen/qpm`) by its `scripts/export-to-apexp.sh`;
+`sys/lib/qpm/SOURCE` names the commit. Edit qpm and export again --
+never the copy. `mount-include` binds this tree's `sys/lib` over
+`/sys/lib`, so it is `/sys/lib/qpm` inside `apexp-sh` with no bind of its
+own. Three rc wrappers in `rc/bin`, which `apexp-sh` binds over `/bin`:
+`qpm`; `npm`, which maps npm's verbs onto it (`install`/`i`/`add`,
+`view`/`info`/`show`, `help`, `--version`, and refuses the rest by name);
+and `qjs-node`, the Node layer's runner. All three take `$QPMROOT` to look
+somewhere other than `/sys/lib/qpm`.
+
+**`qjs-node` is deliberately not called `node`**: a build that asks
+`node --version` must not be told a real Node is present when there is
+no `stream`, `http` or ES-module `require`.
+
+**What it took on the APExp side was three libap fixes, none of them
+qpm's**: QuickTS printing nothing (the enum bit-field above); every
+`https://` curl hanging in its TLS shutdown (`SOCK_NONBLOCK` was 0,
+`socknonblock-test`); and `popen()`/`system()` running no shell at all
+under `apexp-sh`, because they exec'd stock APE's `/bin/ape/sh`
+(`popen-test`, `_shexec`). The last one made `std.urlGet` return an
+object with no `status`, which qpm's own check
+`status < 200 || status >= 300` let through as a success -- *false for
+undefined on both sides* -- so the symptom was `Unexpected end of JSON
+input` rather than a network error. Found by the ladder's control (a
+`curl` that always fails), fixed in qpm by testing for a number in range.
+
+**QuickJS has no crypto and no zlib**, so qpm carries pure-JS SHA-1/
+256/384/512 and a DEFLATE/gzip decoder, each cross-checked against
+Node's on the host (228 and 62 cases, 0 differences) before the VM saw
+them. An install under qjs gives a `node_modules` tree and lockfile
+byte-identical to one under Node.
+
+**The Node layer** (`node/` in qpm) is `require()` with Node's
+resolution (main, the node_modules walk, `exports` with conditions,
+subpaths and patterns), `process`, `Buffer`, `console`, timers, and
+path/fs/util/events/assert/os/tty/child_process(`*Sync`)/crypto/zlib
+(decompression)/url(file URLs). Anything else throws "not available"
+rather than half-working. A program ends when no timer is pending, which
+is what lets a late `process.exitCode` be honoured. A 28-check script
+over 21 real packages prints the same under it as under real Node except
+fast-glob, which needs `stream`; `tests/node-fixture/expected.txt` was
+printed by real Node and is the offline check. `process.platform` is
+`plan9` there, detected from `/dev/sysname` and `$cputype`, because
+QuickTS's own `os.platform` falls through to `linux` on Plan 9.
+
+**`sys/lib/qpm/scripts/qpm-ladder`** is the instrument: eleven rungs from
+"qjs prints" through curl, `std.popen`, the 261-assertion suite, `info`,
+a single and a nested install, a repeat install, the wrapper, the
+fixture and a `require` of an installed package. **11 of 11 pass on
+the VM**, from the installed copy in a fresh `apexp-sh`
+(`rc /sys/lib/qpm/scripts/qpm-ladder`), and `npm install lodash`
+followed by `qjs-node -e` requiring it prints `[ [ 1, 2 ], [ 3, 4 ] ]`
+-- the whole chain, rc wrapper to Node layer, measured end to end. Its control is a `curl` that always fails, and
+the ladder must then fail rung 2 and every network rung after it while
+1, 3 and 4 pass.
+
+**`npm run`, `npm test` and `npm start` exist now, and the ladder is
+thirteen rungs**. A script line
+goes to `/bin/sh -c` -- APExp's bash -- in the package root, pre/main/
+post, with the environment and directory passed as a PREAMBLE of sh
+assignments rather than through `os.exec`'s `env`, which replaces the
+whole environment and would round-trip everything Plan 9 keeps in
+`/env`. **Two things exist only because of Plan 9**: `node` inside a
+script is `sys/lib/qpm/shim/node`, a sh script that runs the Node layer
+and is on PATH there and NOWHERE ELSE (a configure asking
+`node --version` outside a script must still get no answer); and
+`node_modules/.bin` holds two-line sh WRAPPERS rather than npm's
+symlinks, since there are no symlinks and no `/usr/bin/env` for the
+target's own `#!` to find. The wrapper names the interpreter from that
+`#!` line. **Its control needs a machine with no Node**, and that is
+the shape to remember: on the build host the shim removed still passed
+13 of 13, because a real `node` was further down PATH -- *a fallback the
+target does not have makes a control pass for the wrong reason*. With a
+PATH holding no node at all, removing the shim fails exactly rungs 12
+and 13. The `execute bit` has to survive git and the export's `cp`,
+which it does for `rc/bin/npm` already.
+
+***THE FIRST VM RUN WAS 11 OF 13 WITH EVERY ANSWER RIGHT.*** Rung 12
+printed `pre`, `t:x`, `post` and `fail exited with status 3`, rung 13
+printed `1.2.3` -- and both FAILED, because `>[2=1]` had folded in
+`node 1839: warning: process exceeds 100 file descriptors` and again at
+200. **That is the KERNEL**, which prints it to a process's stderr when
+its fd table grows past those marks, and the trigger is BASH:
+`open_shell_script` (`shell.c:1701`) moves every script file's fd as
+high as `HIGH_FD_MAX`, 256, so each `#!/bin/sh` script -- every `node`
+shim and every `.bin` wrapper -- dup2'd to fd 255 and printed two
+notices. *Rungs 10 and 11 run qjs directly, no script, which is why
+they stayed clean.* Two fixes, either sufficient for the ladder: the
+rungs compare STDOUT only now (stderr to its own file, shown on
+failure), and `general.h` caps `HIGH_FD_MAX` at **64 under `PLAN9`**,
+the value bash already passes for its pipe fds, so nothing prints at
+all. `general.h` joined bash's `HFILES` with it, since nothing made mk
+rebuild for it. **The ladder half is measured on the host by
+reproduction**: a fake notice echoed from the shim and the wrapper
+fails the OLD rungs with the VM's exact wording and passes the new
+ones. *The bash half reaches the VM only after bash is rebuilt*, and
+that it silences the notice is a prediction.
+
+**Not done**: redirects (curl runs without `-L`), ES-module packages
+through `require`, `stream`, and `--omit=dev` does not PRUNE dev
+packages already installed. Lifecycle scripts of installed packages
+never run, on purpose.
+
 ## The archivers: a local round trip, and lz4's threadpool
 
 `sys/lib/tests/archive-roundtrip` exists because the two open decode
@@ -3597,3 +3703,739 @@ unset `BIN` and `eccp`'s `$O`. `tail -c 16` went the same way — Plan 9
 spells it `-16c` and the union may resolve `tail` to GNU's — so the
 tail dump is `xd -1x $f | tail -2`.
 
+
+### And xz's half was a CRC32 computed from an all-zero table
+
+**The lz4 half is closed above. This is the xz half, and the finding
+is not in xz at all: it is in a hand-answered `config.h` claiming a
+capability kencc has not got.**
+
+`sys/src/external/xz/src/liblzma/check/crc32_small.c` fills
+`lzma_crc32_table` in `crc32_init()`, and upstream gets that function
+run one of two ways:
+
+	//#ifdef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR
+	//__attribute__((__constructor__))
+	//#endif
+	static void crc32_init(void) { ... }
+
+	#ifndef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR
+	extern void lzma_crc32_init(void) { mythread_once(crc32_init); }
+	#endif
+
+**Both lines are commented out in this tree** — kencc swallows
+`__attribute__` whole, so the constructor could never have run — and
+`config.h:161` nonetheless said
+
+	#define HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR 1
+
+which compiles out the fallback call as well. *So the table was filled
+by a function nothing called, and stayed all zeros for the life of the
+process.* The person who commented out the attribute did not flip the
+answer, and nothing in the tree reads both files at once.
+
+**This is the hand-answered-capability family for the fifth time**
+(after clisp's `mprotect`, `vfork` and `VALID_FILENAME_CHAR`, and
+php's `HAVE_STATVFS`), and the sharpest instance yet: the two halves
+of one question are in two files, and each is locally consistent.
+
+#### The symptom was a CRC that depended only on the LENGTH
+
+liblzma's small loop is
+
+	crc = ~0; for each byte: crc = table[(crc^b)&0xFF] ^ (crc>>8);
+	return ~crc;
+
+With a zero table the indexed term is 0 whatever the data, so the
+whole thing is `~(~0 >> 8n)`: **0xFFFF0000 for two bytes, 0xFFFFFFFF
+for four or more**, for every input. That is a signature rather than
+noise, and it is what `archive-roundtrip` section 5c read out of a
+file APExp's own `xz` had just written:
+
+	GNU:   fd 37 7a 58 5a 00 | 00 04 | e6 d6 b4 46 | ...
+	APExp: fd 37 7a 58 5a 00 | 00 04 | 00 00 ff ff | ...
+	                                   ^^^^^^^^^^^ stream-header CRC32
+
+The magic and the stream flags are right, **the LZMA2 payload is
+byte-identical to GNU's for the same input**, and the field between
+them is a CONSTANT for every CRC64-check xz file in the world — CRC32
+of the two flag bytes, `0x46B4D6E6`. Runs of `ff ff ff ff` stand where
+the block-header, index and footer CRC32s belong.
+
+***Writer and reader shared the misunderstanding***, which is why this
+survived every measurement the campaign had made: APExp's `xz` wrote
+files APExp's `unxz` read back byte-identically (sections 1-5 all
+PASS), and `xz -lvv` on those same files listed them (section 5b
+PASS). **Every correctly made xz file in existence was rejected, and
+with `LZMA_DATA_ERROR` rather than a format error** — the magic
+matched and the CRC did not, so `stream_flags_decoder.c` says
+`Compressed data is corrupt`, which is exactly the message
+`sample.txt.xz` produced after its four container CRCs had been
+verified by hand.
+
+**CRC64 shares the fault** (`crc64_small.c` is the same two commented
+lines over the same `#ifndef`), so the block check was equally wrong
+and equally self-consistent.
+
+#### Measured on the build host, with no VM round
+
+`sys/lib/tests/lzmacrc-xcheck.{c,sh}` compiles the REAL `crc32_small.c`,
+`crc64_small.c`, `crc32_fast.c` and `crc64_fast.c` with gcc — nothing
+extracted, nothing transcribed, flags DERIVED from
+`sys/src/ape/lib/lzma/mkfile` with sed — and asks for the published
+check values. **A CRC is a pure function of its input**, so the host is
+sound here without reservation: no ABI, no `long` width, nothing kencc
+and gcc disagree about enters the answer.
+
+	small (config as it was):  crc32=ffffffff  crc64=ffffffffffffffff
+	fast:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+	want:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+
+**Its control is the pre-fix build replayed** — the macro forced back
+on over the `_small` sources — and it fires with 11 failures, *every
+assertion in the file*, printing `(got 0xffff0000; the bytes an xz
+file would carry are 00 00 ff ff)`. **The control reproduces the VM's
+own four bytes**, which is what makes this a positive identification
+rather than an absence. (The prediction written down first was 7
+failures, on the reasoning that section 4b's two-piece CRC64 identity
+would hold trivially for a constant answer. It does not — the seed is
+folded in — so the recorded number is the measured one.)
+
+#### Two fixes, and the root one is sufficient
+
+**`config.h` now answers `/* #undef HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR */`.**
+That alone is enough: with the macro gone the `#ifndef` arms come back
+and the `_small` arm answers correctly too, measured. It also corrects
+the only other reader of that macro,
+`liblzma/lz/lz_encoder.c:548`.
+
+**And `sys/src/ape/lib/lzma/mkfile` no longer lists `crc32_small.$O`
+or `crc64_small.$O`.** Upstream's `check/Makefile.inc` makes this an
+EITHER/OR on `COND_SMALL` and this tree's `config.h` undefs
+`HAVE_SMALL`, so the `_fast` pair is upstream's own selection — and it
+carries the PRECOMPUTED tables in `crc32_table_le.h` /
+`crc64_table_le.h`, needing no run-time init at all. *Listing both put
+two definitions of `lzma_crc32` in one archive and the first member
+won the link*, which is not a thing to leave standing once named.
+`lzmacrc-xcheck.sh` gates on that: both listed is a FAIL in its own
+right.
+
+#### What a rebuild has to do, and `mk install` is not it
+
+**Dropping a name from `OFILES` does not remove the object already in
+`liblzma.a`.** `mksyslib`'s `ar vu` replaces members by NAME and its
+`clean` never touches the archive, so a tree built before this change
+keeps `crc32_small.$O` and it keeps winning — the same rule this tree
+already wrote down for `mcontext.$O` surviving a rename. `mk nuke` in
+`sys/src/ape/lib/lzma`, or `ar d $LIB crc32_small.$O crc64_small.$O`,
+is what makes the change reach anything.
+
+**And then `xz` must be RELINKED**: `mk install` rebuilds `libap.a`
+and `liblzma.a` without relinking binaries already built against
+them, which is how `fsync` sat fixed and unused for a round in this
+very package.
+
+#### Confirmed on the VM, and the instrument that named it confirmed it
+
+After `mk nuke` in `lib/lzma`, `mk install` and a relink of `xz`,
+`archive-roundtrip` section 5c prints:
+
+	fd 37 7a 58 5a 00 | 00 04 | e6 d6 b4 46 | 04 c0 53 4e ...
+
+**`e6 d6 b4 46` where it printed `00 00 ff ff`.** Section 7 answers
+`sample xz: decodes` beside `sample lz4: decodes`, and the run ends
+`COMPLETE, 0 failure(s)`. *The archivers item is closed in both
+halves.*
+
+**A fixed 78-byte input is what made one instrument do both jobs.**
+Section 5c was written to name the field, on the reasoning that if the
+sha1 matched GNU's the writer was cleared outright and if it differed
+the hex would say where. It differed, the hex named the field, the
+host arithmetic named the mechanism — and the same section then
+measured the fix, because the input it compresses cannot drift.
+
+#### The 8 bytes that are left, and why they are not the CRC's
+
+APExp's tiny stream is **144 bytes against GNU's 136**, and the sha1
+is `0d051194af6b283940c530c12657ee66e3490ed3` where GNU's is
+`d9be97b4fd66b8ea7c482ee047b7781c1ff70348`.
+
+***It was 144 before the fix as well***, so the size difference is
+pre-existing and has nothing to do with the table. The LZMA2 payload
+row is byte-identical to GNU's, and all 8 bytes are in the BLOCK
+HEADER:
+
+	APExp  size byte 04 -> 20 bytes, flags 0xc0
+	GNU    size byte 02 -> 12 bytes, flags 0x00
+
+`0xc0` sets both optional size fields, and the two varints that follow
+are `53` (83) and `4e` (**78 — exactly the fixed input**). GNU omits
+them. 20 - 12 = 8 accounts for the difference to the byte.
+
+**Both forms are legal xz**, and this tree's own `xz -lvv` and `unxz`
+accept APExp's. ***Recorded and deliberately not chased***: calling it
+a fault needs GNU `xz` refusing an APExp stream, and **nothing on the
+VM can ask that question** — a check run by the tool under test is the
+shape this whole item was about. *The direction that IS measured is
+foreign → APExp, and it works now*, which is the one the open bug was
+filed on.
+
+## re2c: the link model's second half, which `--instantiate local` creates
+
+All 67 objects compiled and the VM's link answered:
+
+```
+_ZN4re2c22tagged_epsilon_closureINS_16determ_context_tINS_10phistory_tEEEEEvRT_: not defined
+_ZN4re2c10find_stateINS_16determ_context_tINS_10phistory_tEEEEEvRT_: not defined
+```
+
+referenced from `_INTERNAL_18_determinization_cc_...`.
+
+**The names are the finding.** `src/dfa/closure.cc:57` and
+`src/dfa/find_state.cc:86` carry **explicit instantiation definitions** —
+upstream's way of keeping two large function templates out of every
+caller's translation unit — and `determinization.cc` sees only the
+matching `extern template` declaration. That arrangement is exactly what
+`--instantiate local` cannot express: the mode gives every instantiation
+**internal** linkage, so the definition that upstream placed in one TU on
+purpose becomes `static` there and is invisible to the TU that was meant
+to use it.
+
+*This is not a new bug and not re2c's.* It is the cost `eccp` pays for
+having no prelinker, written down in this tree since the mode was
+adopted, arriving for the first time in a package that uses the idiom.
+unrar does not, which is why 49 of 49 linked.
+
+**Six files in re2c carry it**, and the fix is to compile them as one
+translation unit: `dfa_unity.cc` includes `closure.cc`, `find_state.cc`,
+`determinization.cc`, `tcmd.cc`, `dump_dfa.cc` and `dump_dfa_tree.cc`,
+so the definition and its one caller are in the same TU and internal
+linkage costs nothing. **Not a workaround for a compiler bug** — with
+`--instantiate local` the definition *has* to be where it is used, and a
+unity TU is the one arrangement that satisfies both that and upstream's
+intent. The alternative is deleting the explicit instantiations and
+letting every caller instantiate, which is the same object code with
+more compiles.
+
+**`cxxapp-host.sh`'s drift check had to learn about it.** It compares the
+mkfile's `OFILES` against the package's own link rule, and six objects
+disappearing from one side is exactly what a unity TU looks like — so
+`expand_unity()` now substitutes a unity file's `#include "...cc"` lines
+for the object, and the gate asks *"is every upstream source compiled
+exactly once"* rather than *"do the two lists match"*. Verified both
+ways: clean as it stands, and removing one include gives
+
+```
+*** OFILES DRIFT: .../sys/src/ape/c++/re2c/mkfile and the makefile's link rule
+*** makefile only: src/dfa/tcmd
+```
+
+## ocaml 4.06.1: four generator bugs and a capability nobody answered
+
+The VM's first build reached `bytecomp/runtimedef.cmi` and said
+`boot/ocamlrun: file does not exist`.
+
+### The race, which is mk's parallelism and not a missing rule
+
+An earlier commit made `$BYTEOBJS` and the stdlib depend on `$OCAMLRUN`,
+and that is right for every target built by the `%.cmi`/`%.cmo` pattern
+rules. **Fifteen targets have explicit rules of their own** —
+`utils/config`, `parsing/parser`, `parsing/lexer`,
+`bytecomp/opcodes`, `bytecomp/runtimedef`, `driver/compdynlink` and the
+rest — and an explicit rule does not inherit the pattern rule's
+prerequisites. mk runs `$NPROC` jobs, so another branch of the graph
+reached a stage-0 compile while `boot/ocamlrun` was still being linked.
+*A missing prerequisite is invisible until something runs in parallel*,
+and on a one-job build this would never have appeared.
+
+Fixed with a prerequisite-only rule naming those fifteen targets. It is
+written on **one physical line** deliberately: `mkcont-sweep.py` reads
+continuations and a wrapped prerequisite list is the shape it gates on.
+
+### `jumptbl.h` carried three labels that are not opcodes
+
+Found by compiling byterun with gcc, not on the VM. The rule here took
+every uppercase token between `enum instructions {` and `};`, which
+picks up the sentinel `FIRST_UNIMPLEMENTED_OP` (column 0, on the closing
+line) and the `CAML_INTERNALS` and `CAML_INSTRUCT_H` of two `#endif`
+comments. **Upstream's own sed is in `byterun/Makefile:167`** and anchors
+on two leading spaces:
+
+```
+sed -n -e '/^  /s/ \([A-Z]\)/ \&\&lbl_\1/gp' -e '/^}/q'
+```
+
+*The version here was written from the enum's shape; upstream's was
+written from the file's.* 39 labels now, and the three bogus ones are
+asserted absent by name in `ocaml-mirror.sh`, because they are valid C
+and no compile can see them.
+
+### `make-prims.rc` read a literal filename
+
+`sed 's/.*/extern value &();/' primitives` — the argument was ignored and
+a file called `primitives` was looked for in the current directory, which
+is `cmd/ocaml` while the real one is `byterun/primitives`. So every
+`extern value X();` declaration was absent from `prims.c`. `$1` now.
+
+### `install:V:` wrote outside the repository
+
+It used `/$objtype/bin`, `/rc/bin` and `/sys/lib/ocaml` — absolute paths
+into the host's own tree, where **APExp installs into the repo** and
+`apexp-sh` overlays it. `$APEXPROOT/...` with `mkdir -p` now, like every
+other APE command mkfile. The same edit took the hardcoded `amd64` out of
+the `utils/config.ml` and `tools/ocamlmklibconfig.ml` generation
+(`%%ARCH%%`, `%%HOST%%`, `%%TARGET%%`, `%%EXT_OBJ%%`, and a `-Iamd64` in
+the generated compile flags), so this does not become an eleventh
+cross-compilation blocker the moment someone tries.
+
+### And the one that was a capability answer: `HAS_STDINT_H`
+
+The host check's first run answered `compiled 1, errors 48`, and 48 of
+the 48 were `conflicting types for 'int64_t'`. **That reads exactly like
+the LP64-host/LLP64-target artifact `hostkencc/` warns about**, and it is
+not one.
+
+`caml/config.h:75` is
+
+```c
+#ifndef HAS_STDINT_H
+/* Not a C99 compiler, typically MSVC.  Define the C99 types we use. */
+typedef ARCH_INT64_TYPE int64_t;
+```
+
+and the plan9 overlay's `s.h` answered nine `HAS_*` questions and not
+that one, **although APE has a conforming `<stdint.h>`**. So ocaml was
+typedef'ing the C99 types itself, from `ARCH_INT64_TYPE` in `m.h`.
+
+On APExp both spellings are `long long`, so the VM build is not known to
+break — it is a duplicate typedef of an identical type, which C11 permits
+outright. On an LP64 host glibc's `int64_t` is `long` and ocaml's is
+`long long`, two genuinely different types and a hard error. *The answer
+is wrong on both and only the host says so.* One line in `s.h` took the
+check from 1 of 48 to **48 of 48, 0 errors**.
+
+**This is the hand-answered-capability family for the sixth time** —
+after clisp's `mprotect`, `vfork` and `VALID_FILENAME_CHAR`, php's
+`HAVE_STATVFS` and xz's `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR` — and the
+first of them where the fault is an answer that is **missing** rather
+than wrong. A `#define` nobody wrote looks like nothing at all, which is
+why the sweep for this family cannot be a grep over what is there.
+
+### What the host cannot say
+
+`otherlibs/unix` and `otherlibs/str` are in the same link and are
+deliberately not checked here: they are socket, termios, directory and
+signal glue written against APE's headers, so a gcc compile of them
+measures glibc. That is `cxxapp-host.sh`'s own stated limit, and writing
+it down cost less than finding it again. The OCaml half of the build —
+everything `ocamlrun` compiles — cannot be mirrored at all, since it
+needs the runtime this check is about.
+
+### ocaml: the BRE group, and what the audit around it cleared
+
+The VM's next stop after the `ocamlrun` race was
+
+```
+sed: -e expression #1, char 35: invalid reference \1 on `s' command's RHS
+mk: >bytecomp/runtimedef.ml{ echo ... : exit status=rc 13745: sed 13749: 1
+```
+
+`bytecomp/runtimedef.ml` is generated by lifting the twelve predefined
+exception names out of `byterun/caml/fail.h`, and the pattern was
+`s|.*/\* ("[A-Za-z_]*") \*/$|  \1;|p`. **A group in a POSIX basic
+regular expression is `\(` `\)`**; a bare `(` matches a literal
+parenthesis, which is exactly what `fail.h` has around each name — so
+nothing was captured and `\1` is a hard error. Upstream's `Makefile:911`
+writes `\("[A-Za-z_]*"\)`, and with that the rule produces the twelve
+names.
+
+**It came verbatim from cat-v's `plan9/mkfile:199` — checked, not
+assumed — so it is inherited rather than a transcription slip**, and the
+other two seds in this file already use `\(`. *The likely reason it was
+written that way is that Plan 9's own sed takes `(` `)` AS the
+grouping*, egrep-style per `regexp(6)`, where a bare paren is a literal
+under POSIX BRE. **That half is a reading and is labelled as one**:
+Plan 9's sed is not in this tree (`sys/man/1/sed` is GNU's own page), so
+nothing here can settle it. What is measured is only that GNU sed 4.2.1
+— which is what `apexp-sh`'s union resolves `sed` to — refuses the one
+form and accepts the other. Same family as `basename -d` in
+`cmd/php/mkfile`: *a command name inside apexp-sh is whatever the union
+resolves it to.*
+
+**Two further `tr` faults sat beside it, and the mechanism is worth
+more than the fix.** `tr -d '\r'` had arrived as `tr -d ''`, an empty
+set deleting nothing. The reason is that the file it was copied from
+holds a **literal CR byte** between those quotes — which works, and is
+invisible, and makes `grep` render the line as though the quotes were
+empty, because the CR returns the cursor. Two such bytes survive in
+cat-v's files (`plan9/mkfile`, `plan9/yacc/mkfile`) and are left alone,
+being vendored and working; the two live copies are the explicit
+two-character `\r` now. Harmless either way against this tarball's Unix
+line endings, and invisible in any run where the BRE error kills the
+pipeline first.
+
+#### The audit, and why there is no sweep
+
+A backreference with no group is a *hard* sed error, so it is the shape
+that sits undetected in a rule nothing triggers — this tree has been
+bitten twice by exactly that. So every one in the build files was
+checked: **342 mkfiles and rc scripts, 145 `sed` invocations, 16 lines
+carrying a `\N`, 8 with too few groups.** None of the eight is a live
+fault, and the reason differs in each group:
+
+- **six are dead copies** inside `external/ocaml/`. Two of them matter
+  as a trap rather than a bug: `ocaml-4.06.1/tools/make-version-header.rc`
+  and `make-prims.rc` are the **pre-fix** copies of files this campaign
+  already fixed in `plan9/tools/`, so each bug exists twice in the tree
+  with one copy repaired. Nothing reads them (`$OCPLAN9` is the
+  authority and `grep` for `$OCSRC/tools/make-` finds nothing), and
+  `mkfile` is byte-identical in both places, which says the duplication
+  is how cat-v ship the overlay rather than an accident. Left in place
+  and recorded.
+- **`external/f2c/src/mkfile.plan9:46`** is the same Plan 9 dialect
+  (`s/([^:]*):(.*)/#define \2 \1/`) and is dormant twice over: its
+  output `tokdefs.h` is tracked, and `sys/src/ape/cmd/f2c/mkfile` does
+  not reference that makefile at all.
+- **`sys/src/libc/9syscall/mkfile:5`** is in the build's path and is
+  never executed. `ap/syscall/mkfile` does not run `mk` there — it reads
+  that mkfile **as text** and lifts the `/switch/,/\$AS /` range into a
+  generated `gencall` script. Line 5 is above `switch`, and the
+  extracted text contains zero backreferences, which is why this has
+  always worked.
+
+*Those last two are independent corroboration of the Plan 9-sed
+reading*: two unrelated Plan 9-authored mkfiles in this tree, one of
+them 9front's own, use bare parens with `\1`.
+
+**So no sweep.** The population is 16 lines, one command reads all of
+them, and after the fix there is nothing left for a standing check to
+find — the same call already recorded for the `CDEFS` quoting shape:
+*a gate with no positive control and nothing to report gets switched
+off.* The audit is written down here instead, which is the thing that
+would otherwise have to be re-derived.
+
+## re2c: the C port is gone
+
+`re2c --version` answers **`re2c 4.6`** on the VM — built by `eccp` from
+67 C++ translation units, linked, installed. So `sys/src/ape/cmd/re2c`
+(the last C release, 1.0.0, from `sys/src/external/re2c`) and its entry
+in `cmd/mkfile` are deleted, which is the condition `c++/re2c/mkfile`
+had written down for itself.
+
+The man page moves with it: upstream builds `doc/re2c.1` from
+`manpage.rst.in` with python and docutils and **ships the result in
+`bootstrap/`**, for exactly the case where neither is present — the same
+convention that supplies the pre-generated parsers and scanners, so this
+port still needs no python, no bison and no re2c. `sys/man/1/re2c` is
+not tracked and was a build product under the old mkfile too.
+
+**One ordering fact comes out of it.** re2c is now a build-time tool
+living in `sys/src/ape/c++`, which runs *after* `sys/src/ape/cmd` —
+because it needs `lib/edg` + `cmd/edg`. So anything that ever wants re2c
+**as a tool** cannot live in `cmd`. Nothing does today: php and re2c
+itself both take upstream's pre-generated `bootstrap/` files. *That is
+the thing to check before adding such a package, not afterwards.*
+
+### ocaml: a compat shim that outlived its gap, and the error that saved it
+
+Past the BRE group, the link answered:
+
+```
+pcc -o .../boot/ocamlrun byterun/main.6 byterun/libcamlrun.a \
+        otherlibs/unix/libunix.a otherlibs/str/libstr.a
+getprotobynumber: /amd64/lib/ape/libap.a(getprotobynumber):
+        redefinition: getprotobynumber
+(765)   TEXT    getprotobynumber+0(SB),$16
+```
+
+`plan9/otherlibs/unix/libc/getprotobynumber.c` is six lines returning
+`NULL` — a stub cat-v needed because APE had no `getprotobynumber` —
+and libap has had a real one for some time: `lib/ap/network/proto.c`,
+musl's built-in protocol table, with `getprotoent`, `getprotobyname`,
+`setprotoent` and `endprotoent` beside it, all declared in `<netdb.h>`.
+The shim is dropped; ocaml gets the working one.
+
+***And the diagnostic is what saved the port.*** Had the link resolved
+the other way, ocaml would have built cleanly with
+`Unix.getprotobynumber` answering `Not_found` for every protocol, for
+ever, with nothing to see. **The loud case is the lucky one.** It was
+loud only because both definitions are *archive members* — libunix.a
+and libap.a — and `6l` reports a redefinition when it pulls both; a
+shim compiled into an **object on the link line** would simply have
+won, silently.
+
+**This is the stub-that-answers-nothing family seen from the PORT's
+side**, and the second member after f2c's own `malloc` (recorded under
+the `_apemain` rule): a package supplies a replacement for something
+the platform lacked, the platform acquires it, and nothing connects the
+two. *A port's own compat shims are worth re-reading whenever libap
+grows* — the opposite direction from the hand-answered `config.h`,
+where the port claims a capability the platform has not got.
+
+**No sweep, and the audit says why.** The class lives in port-supplied
+libc replacement directories, and there are five under `external/`:
+ocaml's (this one, plus the same stale duplicate inside the tarball
+directory that the sed audit found), `tk/compat` (no `.c` files),
+`quickts/compat` (one), and libressl's 36, which are **upstream's own
+portability layer, selected by `lib/libressl/mkfile`, in a port that
+links and runs**. A general "a vendored file defines a name libap also
+defines" sweep would be mostly `strlcpy`-shaped noise under
+`#ifndef HAVE_*` guards, which is the gate-nobody-reads shape; the
+bounded audit is written down here instead.
+
+**The archive-member rule has an escape here**: dropping a name from
+`$OFILES` leaves its member in `libunix.a` (`ar vu` replaces by NAME),
+which is the `mcontext.$O` trap — but `cmd/ocaml/mkfile`'s `clean`
+removes `*.a` in every `$DIRS` entry, so `mk clean` there is enough and
+this directory needs no `nuke`.
+
+### ocaml: the fault address was the whole diagnosis
+
+`ocamlrun` links and runs now, loads `boot/ocamlc` and dies:
+
+```
+ocamlrun 2423: suicide: sys: trap: fault read addr=0x100b77bc8 pc=0x21a76e
+```
+
+**The address names the bug with no debugger.** `caml/mlvalues.h:174`,
+the little-endian arm, is
+
+```c
+#define Tag_val(val) (((unsigned char *) (val)) [-sizeof(value)])
+```
+
+C defines `sizeof` in terms of `size_t`, 64 bits, so `-sizeof(value)` is
+`0xFFFFFFFFFFFFFFF8` and the subscript wraps to `val-8`, reading the tag
+byte out of the object's header. Every 64-bit platform ocaml runs on
+does that and upstream relies on it. **kencc gives `sizeof` a 32-bit
+type** (`cc/com.c:894`, TULONG, and this tree's `long` is 4 bytes), so
+the negation happens in 32 bits, the index is `0xFFFFFFF8`, and *that
+zero-extends* to a 64-bit pointer offset: `val + 4294967288`.
+
+```
+0xb77bd0 + 0xfffffff8 == 0x100b77bc8
+```
+
+to the digit — and `0xb77bd0` is 8-aligned and about 12MB in, a
+perfectly ordinary heap value, whose header byte at `0xb77bc8` is
+**exactly the low 32 bits of the fault address**. *That shape — the low
+32 bits of a bad address being the address that was wanted — is the
+signature of this family*, and is the thing to look for next time
+rather than the arithmetic.
+
+Fixed where the tree fixes this family, in the package:
+`[- (intnat) sizeof(value)]`, which makes the negation 64-bit, stays an
+l-value (ocaml assigns through `Tag_val`), and is identical under gcc.
+**The big-endian arm is `[-1]` and never had it**, which is why no
+upstream platform has ever hit this.
+
+#### Three things about it that outlive the bug
+
+**It is the third symptom of one root and the first to produce a wrong
+ADDRESS.** php's `zend_object_properties_size` was
+`sizeof(zval) * (count - 1)` with count 0, asking the allocator for 4GB;
+this one reads 4GB past a live object. The kencc deviation is recorded
+in 0.6's inventory and still not taken, because a 64-bit `sizeof` hands
+a variadic `%d` eight bytes — so the family will keep arriving one
+package at a time, which is the argument for an instrument.
+
+***`hostkencc` CANNOT see it, exactly as its own warning says.*** The
+host-built `6c` has a 64-bit `long`, so `sizeof` is 64 bits there and
+both spellings are correct — "UNSOUND for anything keyed on `long` being
+32 bits", biting in the one place it was written down for. The mirror
+reports `compiled 48, errors 0` before and after. *A harness that
+compiles the subject cleanly has said nothing about a width question.*
+
+**And the sweep was measured and declined.** The hazard is unary minus
+applied to `sizeof`, which is always wrong here and always silent; a
+tight grep for it (in a subscript, after `=`, or parenthesised) over
+every `.c`/`.h` under `sys/` finds **exactly one file in the tree**,
+this one. The 536 loose hits are all binary `a - sizeof(b)`, which is
+fine: subtracting 8 is 8 whatever width it is computed in. One
+occurrence is not a sweep's population, so the guard is a test instead —
+`sys/lib/tests/sizeofneg-test.c`, 0 on gcc, sections 1, 2 and 6 expected
+to FAIL on APExp today, with section 5 as the control that separates
+"negating `sizeof` is broken" from "`sizeof` in a subscript is broken"
+and section 3 asserting the workaround every caller here has to use.
+
+#### The run after the fix measured neither the fix nor the rule — two faults, both mine
+
+The VM came back with the SAME crash at a new address
+(`fault read addr=0x10065a3a8 pc=0x210d24`) and the test reported
+**only section 6 failing**, sections 1 and 2 passing. Read together
+those say "the mechanism is refuted and the fix did nothing". Both
+halves are instrument faults.
+
+**1. The test passed for the wrong reason, through the bug it was
+testing.** Sections 1 and 2 computed
+
+```c
+d = (long)(&p[-sizeof(value)] - p);
+```
+
+and **`long` is 32 bits here**. If kencc really forms `p + 4294967288`,
+the 64-bit pointer difference is 4294967288, which truncates to
+`0xFFFFFFF8` and reads back as `-8` — *the same number the correct
+address gives*. A pointer difference is the one thing that must not be
+used to measure this. The sections compare ADDRESSES as `unsigned long
+long` now, and **2b writes a byte and reads it back through the bare
+subscript**, which no arithmetic can disguise. 0 failures on gcc with
+`-Wall -Wextra`, no warnings.
+
+*This is the tree's own "a check that can pass for the wrong reason",
+written by someone who had put that warning in the file's own header
+one screen earlier.*
+
+**2. The build did not contain the change.** `mlvalues.h` is upstream's
+header, and `cmd/ocaml/mkfile` made `$BYTEOBJS` depend on
+`caml/version.h` and `caml/jumptbl.h` — **the two GENERATED headers and
+nothing else**. Editing `mlvalues.h`, which every byterun object
+includes, rebuilt nothing.
+
+***The tell was in the transcript and I read past it***: after a header
+change the run re-archived `byterun/debugger.6`, `byterun/misc.6` and
+`byterun/prims.6`, three objects out of forty, for unrelated reasons.
+The `HFILES` trap, and the first rule under *Before believing a
+result*. `CAMLHDRS` is taken from the directory with `ls` at parse time
+rather than transcribed, so it covers all 52 and cannot go stale.
+
+**So the diagnosis is neither confirmed nor refuted.** What corroborates
+it is that the new address fits the same arithmetic exactly —
+`0x10065a3a8 - 0xFFFFFFF8 = 0x65a3b0`, 8-aligned, an ordinary heap
+value — which is the signature again on a different binary and a
+different run. *Corroboration is not confirmation*, and the run that
+can settle it is a `mk clean` away.
+
+#### The mechanism is CONFIRMED, and the fix is now the open question
+
+The corrected test on the VM:
+
+```
+FAIL 1 &p[-sizeof(value)] vs p-8: got 0, want 1
+FAIL 2 negated into unsigned long, then indexed: got 0, want 1
+sizeofneg-test 5281: suicide: sys: trap: fault read addr=0x100407910
+```
+
+So `p[-sizeof(T)]` really does form `p + 4294967288` here —
+`0x100407910 - 0xFFFFFFF8` is the byte it meant to read — and the READ
+through it faults outright. **The diagnosis of ocaml's `Tag_val` is
+confirmed**, and the earlier `PASS 1 / PASS 2` was the pointer
+difference truncating through the same 32-bit `long`.
+
+***But the run cost its own most valuable section.*** Section 2b
+crashed, so 3, 4, 5 and 6 never ran — and **section 3 is the only thing
+that measures whether the WORKAROUND works**, i.e. whether
+`[- (intnat) sizeof(value)]` is a fix at all. This file's own header
+carries the rule that a case which can kill the process goes last, and
+2b's own comment stated the reason *while sitting in the wrong place*.
+It is section 7 now.
+
+#### Why the identical pc is the lead
+
+ocaml after `mk clean && mk install` answered
+`fault read addr=0x10065a3a8 pc=0x210d24` — **byte-identical to the run
+before the fix**, address and pc both. The objects were rebuilt (the
+transcript archives `fix_code.6`, `custom.6`, `compact.6`,
+`debugger.6`, `misc.6`, `prims.6` and relinks `ocamlrun`), the fix is
+in the file, and `CAMLHDRS` now forces the dependency.
+
+**A code change that reaches `Tag_val` should move the pc.** It did not,
+and the simplest reading is that *the generated code for `Tag_val` did
+not change* — which would mean the `(intnat)` cast does not widen the
+negation under kencc either, and the fix is no fix. The alternative is
+that the crash is a different site whose code is untouched, with
+`0x210d24` only 0x10d24 into the text, i.e. in one of the first archive
+members.
+
+**Section 3 separates them in one run.** *Prediction*: section 3 FAILS,
+and 4 and 4b with it, since all three use the cast form. *Refuted by*:
+section 3 passing — in which case the cast is a real fix, the ocaml
+crash is somewhere else, and `acid` on `boot/ocamlrun` with
+`src(0x210d24)` names it.
+
+#### Both ran, the prediction was refuted by its own condition, and acid named the second site
+
+The two measurements came back in one pass.
+
+```
+PASS 3 &p[-(long long)sizeof(value)] vs p-8 (1)
+PASS 4 assignable through the cast form (165)
+PASS 4b and it is the byte 8 before p (165)
+PASS 5 control: &p[sizeof(value)-1] vs p+7 (1)
+FAIL 6 -sizeof(value) is 0xFFFFFFF8: 32-bit negation, zero-extends
+sizeofneg-test 1920: suicide: sys: trap: fault read addr=0x100407910
+```
+
+**Section 3 PASSED**, which is the refutation condition written down
+above, so `[- (intnat) sizeof(value)]` *is* a real fix: the cast moves
+the negation into a signed 64-bit type and the subscript lands on
+`p-8`. Sections 4 and 4b say it is still an l-value and still the right
+byte. *And the reorder worked* — 3, 4, 4b, 5 and 6 all ran, and section
+7 crashed last by design, confirming the bare form a second time at
+`0x100407910`, whose low 32 bits are the byte it meant to read.
+
+So the identical pc was **not** the stale-build case and not a failed
+fix. `acid` then named the crash outright:
+
+```
+acid: src(0x210d24)
+.../byterun/interp.c:445
+ >445    pc = Code_val(accu);
+```
+
+`Code_val(val)` is `((code_t *)(val))[0]` — index 0, no negative offset
+— so the fault address **is `accu`**, and the pc never moving is
+exactly what a `Tag_val` fix should do to a line that does not use
+`Tag_val`. *The worry was answered by the same datum that named the
+site.*
+
+#### And the second site is the same root through a spelling the sweep could not match
+
+`interp.c:591`, `OFFSETCLOSURE`:
+
+```c
+accu = env + *pc++ * sizeof(value);
+```
+
+`opcode_t` is `int32_t` (`caml/mlvalues.h:202`) and `value` is `intnat`,
+64-bit. The operand is **negative** for a closure pointing back at an
+earlier infix block, and kencc's `sizeof` is 32-bit unsigned — so
+`int32 * (32-bit unsigned)` is computed in 32 bits, `-1 * 8` comes out
+`0xFFFFFFF8`, and that **zero-extends** into the 64-bit `value`:
+`env + 4294967288` where C gives `env - 8`.
+
+**The arithmetic lands on the fault from two directions.**
+`0x10065a3a8 - 0xFFFFFFF8` is `0x65a3b0`, 8-aligned, an ordinary heap
+value, so that is `env`; and the intended `env - 8` is `0x65a3a8`, which
+is **the fault address's own low 32 bits**. The signature again, on a
+third binary.
+
+***SO THE SWEEP THAT FOUND "EXACTLY ONE SITE" WAS RIGHT ABOUT ITS
+PATTERN AND WRONG ABOUT THE FAMILY.*** It grepped for unary minus on
+`sizeof`, found `Tag_val` alone in the whole tree, and a standing test
+was built instead of a sweep on that count. **This site has no minus
+sign anywhere near `sizeof`** — the negative arrives in a *variable*,
+through a multiply. *The family is "a negative value meets `sizeof` in
+an expression", not "`-sizeof`"*, and a pattern narrow enough to give a
+clean sweep is narrow enough to miss the next member.
+
+**The re-sweep on the wider shape is still one site, and that is now
+measured rather than assumed.** Every product of `sizeof` under
+`byterun` — 30-odd in `alloc.c`, `array.c`, `backtrace*.c`,
+`bigarray.c`, `compare.c`, `debugger.c`, `finalise.c`, `fix_code.c`,
+`floats.c`, `freelist.c`, `globroots.c`, `intern.c`, `ints.c` — has a
+count, a length, a dimension, a pointer difference or a shift width on
+the other side, every one non-negative. `interp.c:596` and `:604` take
+the literal `2`, so their 32-bit product is 16 either way.
+
+Fixed as `*pc++ * (intnat) sizeof(value)`, which is identical on a
+conforming compiler (gcc reaches `env-8` by unsigned wraparound
+instead). **`sizeofneg-test.c` sections 6b and 6c are the instrument**:
+6b asserts the rule with the VM's own `env` and prints `0x65a3a8`, and
+**6c is the one that decides whether the fix is a fix**, as section 3
+was for `Tag_val`. 0 failures on gcc with `-Wall -Wextra`; on APExp
+sections 1, 2, 6 and 6b are expected to fail.
+
+`hostkencc/ocaml-mirror.sh` still answers 48 of 48 — and **cannot see
+this either**, its `long` being 64 bits, which is the third time that
+stated limit has bitten in the place it was written for.

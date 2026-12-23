@@ -17,6 +17,7 @@
 #include "../metaprogramming/other_transformations/enable_if_bool_constant.h"
 #include "../utility/general/forward.h"
 #include "../utility/general/move.h"
+#include "../utility/pair/pair.h"
 #include "../utility/tuple/tuple.h"
 
 namespace std {
@@ -43,17 +44,17 @@ public:
    * @brief Value type (pair).
    *
    */
-  using value_type                 = ::std::tuple<key_type const, mapped_type>;
+  using value_type                 = ::std::pair<key_type const, mapped_type>;
   /**
    * @brief Type represented pair of references.
    *
    */
-  using t_non_const_ref_pair_type  = ::std::tuple<key_type &, mapped_type &>;
+  using t_non_const_ref_pair_type  = ::std::pair<key_type &, mapped_type &>;
   /**
    * @brief Type represented pair of rvalue references.
    *
    */
-  using t_non_const_rref_pair_type = ::std::tuple<key_type &&, mapped_type &&>;
+  using t_non_const_rref_pair_type = ::std::pair<key_type &&, mapped_type &&>;
 
 private:
   /**

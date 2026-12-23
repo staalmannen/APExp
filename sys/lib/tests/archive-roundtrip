@@ -387,6 +387,71 @@ if(~ $havexz yes){
 	}
 }
 
+# ---- section 5c: a tiny stream in hex, for a HOST cross-check -----
+#
+# ***SECTION 5b PASSED, AND THAT IS WHAT MAKES THIS THE NEXT
+# QUESTION.*** `xz -lvv' lists both locally made streams, so the
+# listing path is NOT broken in general -- while the same command on
+# `sample.txt.xz' answers `Compressed data is corrupt' for a file
+# whose four CRC32-protected structures all verify by hand and whose
+# index arithmetic lands on its length to the byte.
+#
+# So what is left is the one difference nobody had named: **t1.xz and
+# t0.xz were written by APExp's own `xz', and the sample was written
+# by GNU xz on Linux.** Every section of this script is SELF TO SELF
+# -- APExp writes, APExp reads -- so *nothing in this tree has ever
+# compared either side against a reference implementation*, which is
+# the `xz -l' gap one level up and exactly what this tree's
+# cross-check rule exists for. **A writer and a reader that share one
+# misunderstanding round-trip perfectly for ever.**
+#
+# The build host cannot fetch the sample (its proxy refuses that
+# domain) but it HAS GNU xz, so the question is asked in the
+# direction that travels: a stream small enough to transcribe. The
+# input is a FIXED string, so the host can compress the same bytes
+# and compare field by field rather than guess, and `sha1sum' makes
+# the transcription self-checking -- a mis-read byte changes the
+# hash, which is what makes a hand-copied dump usable at all.
+#
+# **Reported, not counted.** There is no assertion here; it is a
+# courier for bytes.
+#
+# ***THE HOST'S ANSWER FOR THE SAME 78 BYTES IS RECORDED HERE, SO THE
+# FIRST THING TO DO WITH THE OUTPUT IS COMPARE ONE LINE.***
+#
+#   GNU xz:  136 bytes, sha1 d9be97b4fd66b8ea7c482ee047b7781c1ff70348
+#
+# *If the VM prints that sha1, the writer is cleared outright* --
+# byte-identical to GNU xz for this input, no transcription needed and
+# no round trip to make. If it differs, the hex says WHERE, and the
+# first 24 bytes are the ones to read: GNU's stream header and block
+# header for this input are
+#
+#   fd 37 7a 58 5a 00 00 04 e6 d6 b4 46 02 00 21 01 16 00 00 00 74 2f e5 a3
+#
+# **which is byte-for-byte what `sample.txt.xz' begins with**, the two
+# diverging only where the LZMA2 payload starts. *So the sample is an
+# utterly ordinary stream*, which is the third independent thing
+# saying the file is not the problem.
+if(~ $havexz yes){
+	note 'section 5c: a tiny xz stream in hex (reported, not counted)'
+	echo -n 'APExp xz interop probe; a fixed input so the host can compress the same bytes.' >$tmp/tiny.txt
+	xz -c <$tmp/tiny.txt >$tmp/tiny.xz
+	tookay 'xz compress (tiny)' $"status
+	note '  input bytes:'
+	wc -c $tmp/tiny.txt
+	note '  stream bytes, sha1 and hex:'
+	wc -c $tmp/tiny.xz
+	sha1sum $tmp/tiny.xz
+	od -An -tx1 $tmp/tiny.xz
+	note '  and this tree reading its own tiny stream:'
+	xz -lvv $tmp/tiny.xz >/dev/null
+	tookay 'xz -lvv (tiny)' $"status
+	unxz -c <$tmp/tiny.xz >$tmp/tiny.out
+	tookay 'unxz (tiny)' $"status
+	cmpfiles 'tiny round trip' $tmp/tiny.txt $tmp/tiny.out
+}
+
 # ---- section 6: the tail of each lz4 stream -----------------------
 # **Reported and NOT counted**, and there is a REFERENCE for it: an
 # lz4 frame ends with the EndMark, four zero bytes, and then the

@@ -1829,3 +1829,231 @@ finding is fixed, so the tree cannot show it. `--control` re-reads the
 header, **refuses to run if `lstat` is not currently const** -- since
 then it could not distinguish anything -- and compares the pre-fix
 spelling against the oracle. It fires.
+
+## `lzmacrc-xcheck.{c,sh}` — the one whose control printed the VM's own bytes
+
+**From** the xz half of the archivers item: every correctly made `.xz`
+file answered `Compressed data is corrupt` while APExp's own
+round-tripped. The field had already been named by
+`archive-roundtrip` section 5c — a FIXED 78-byte input compressed on
+the VM, the bytes dumped, and the stream-header CRC32 came back
+`00 00 ff ff` where it must be `e6 d6 b4 46` — so what this instrument
+had to settle was the MECHANISM, and it did it on the build host in
+one command.
+
+**Why the host is sound here with no reservation.** A CRC is a pure
+function of its input. No ABI, no `long` width, no struct layout, no
+`sizeof` enters the answer, so the usual *sound for compile-time
+questions, void at run time* bargain (`hostkencc`, `edgbaked-xcheck`)
+does not apply: a wrong answer on the host is a wrong answer on the
+VM. This is the shape the main notes mean by "reach for a cross-check
+whenever the thing being tested is a pure function of its input", and
+it is the clearest case in the tree.
+
+**The subject is the real source, with nothing extracted.** The script
+compiles `liblzma/check/crc32_small.c`, `crc64_small.c`,
+`crc32_fast.c` and `crc64_fast.c` with gcc, and **derives
+`INCLUDES`/`DEFS` from `sys/src/ape/lib/lzma/mkfile` with sed**, with
+a gate if a variable comes back unexpanded — `php-mirror.sh`'s rule,
+since a harness carrying its own copy of a flag set measures the copy.
+
+	small (config as it was):  crc32=ffffffff  crc64=ffffffffffffffff
+	fast:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+	want:                      crc32=cbf43926  crc64=995dc9bbdf1939fa
+
+**There IS an oracle and it is not a second liblzma.** `"123456789"`
+is the published check vector for both algorithms, and the xz
+stream-header constant is a third datum nobody here chose. Python's
+`zlib.crc32` agrees with the first and third independently — which is
+how section 5's longer cases were sized, and ***two of the three
+values I wrote down by hand were wrong and the oracle refuted both
+before the file shipped***: the 64- and 63-byte `0x01` cases. *That is
+the "check a new test against gcc first" rule, one layer down: check
+the expected VALUES against something that already knows them.*
+
+**It gates on WHICH ARM the mkfile selects**, which is a different
+question from the arithmetic. Upstream's `check/Makefile.inc` is an
+either/or on `COND_SMALL`; this tree listed both, so `lzma_crc32` had
+**two definitions in one archive** and the first member won the link.
+Both listed is a FAIL in its own right, with no compiling at all.
+
+**Its control replays the pre-fix build** — `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR`
+forced back on over the `_small` sources, whose
+`__attribute__((__constructor__))` is commented out in this tree — and
+it reads the DIAGNOSTIC rather than the status, demanding sections 1a,
+3a and 3b by name (`cxxlib-host.sh --instantiate`'s lesson: a control
+that fires for the wrong reason is worse than one that does not fire).
+***It prints `(got 0xffff0000; the bytes an xz file would carry are
+00 00 ff ff)`*** — the VM's own four bytes, reproduced on the host.
+**An absence of failures says only that something changed; a control
+that reproduces the observed bytes identifies the bug.**
+
+**Section 3 adds no coverage and that is deliberate.** Section 2
+already fails for a zero table; section 3 names the SHAPE — a zero
+table makes the answer `~(~0 >> 8n)`, a function of the LENGTH alone,
+`0xFFFF0000` at two bytes and `0xFFFFFFFF` at four or more — so a
+future regression reports *the table was never initialised* instead of
+*CRC32 is wrong*. **Attribution, not detection.**
+
+**The recorded control value is 11 failures, every assertion in the
+file.** The prediction written down first was 7, on the reasoning that
+section 4b's two-piece CRC64 identity would hold trivially for a
+constant answer. It does not — the seed is folded in — and the number
+here is the measured one.
+
+## `hostkencc/ocaml-mirror.sh` — the one whose findings looked like its own limit
+
+**From** ocaml 4.06.1 having never completed a build, where every round
+cost a VM rebuild to learn about one compile error. byterun is the C
+runtime — 48 translation units over `caml/*.h`, the plan9 overlay's
+`m.h`/`s.h` and a short list of libc headers — so gcc can answer the
+compile-time questions here.
+
+**Cost**: it found four things and three of them were already found by
+hand that same round. The fourth is the one that matters, and it is
+`HAS_STDINT_H`: 48 of 48 files failing with `conflicting types for
+'int64_t'`, which is **character for character what this family of
+harness warns about as its own LP64/LLP64 limit**. Dismissing it would
+have been the obvious reading. `caml/config.h:75` typedefs the C99 types
+`#ifndef HAS_STDINT_H`, the overlay's `s.h` answers nine `HAS_*`
+questions and never that one, and APE has a conforming `<stdint.h>` — so
+ocaml defined `int64_t` itself. *The errors that look most like the
+instrument's limit are the ones to read before dismissing.* One line took
+it from 1 of 48 to 48 of 48.
+
+**Derived, not transcribed.** The `jumptbl.h` sed comes out of
+`cmd/ocaml/mkfile` by sed, so a change to that rule is a gate failure
+here, and `version.h` is computed from `VERSION` the way
+`make-version-header.rc` does — including the awk, which exists so a
+minor of `08` or `09` is not written into C as an invalid octal
+constant. It also asserts the three bogus `jumptbl.h` labels absent **by
+name**, because they are valid C and no compile can see them.
+
+**Its control is a staged `s.h` with the one `#define` removed**, since
+the fix is in a tracked file and `HEAD` cannot show the finding. It
+demands that every failure be on `conflicting types for 'int64_t'`
+specifically — a control that accepts any failure would fire for a typo
+in the staging.
+
+***And its first run reported `CONTROL DID NOT FIRE`, which was the
+instrument's own fault.*** `caml/config.h:23` is `#include "s.h"`, a
+PLAIN include, so it resolves against config.h's own directory and then
+the `-I` list; the staged copy had been put at `ctl/caml/s.h`, where
+nothing looks. **A control placed where the compiler does not search
+reports the finding as absent**, which is indistinguishable from the fix
+being unnecessary. 47 files now.
+
+**Sound for** whether a file compiles, for diagnostics, and for A/B of
+two builds of one source. **Void for** anything keyed on `long` being 4
+bytes, and void at run time — `m.h` answers the width questions for the
+target, so a host run says whether the sources are consistent with those
+answers, never whether the answers are right.
+
+**Deliberately excludes** `otherlibs/unix` and `otherlibs/str`: socket,
+termios, directory and signal glue written against APE's headers, so a
+gcc compile of them measures glibc.
+
+## `sizeofneg-test.c` — the one whose subject the host harness cannot see
+
+**From** ocaml's `boot/ocamlc` dying at `fault read addr=0x100b77bc8`.
+`caml/mlvalues.h:174` is `Tag_val(val)` = `p[-sizeof(value)]`, C's
+64-bit `0xFFFFFFFFFFFFFFF8` wrapping to `p-8`; kencc negates in 32 bits
+and zero-extends, giving `p + 4294967288`, and
+`0xb77bd0 + 0xfffffff8 == 0x100b77bc8` exactly.
+
+**Why a test rather than a note or a sweep.** It is the third symptom of
+one root (`sizeof` is 32 bits here) after php's 4GB `exit()` and the
+missing-prototype truncation, and the first that produces a wrong
+*address*; it is silent, with the fault landing far from the macro; and
+**the host harness is blind to it** — `hostkencc`'s `6c` has a 64-bit
+`long`, so `sizeof` is 64 bits there and both spellings are correct.
+`ocaml-mirror.sh` answers `compiled 48, errors 0` before and after the
+fix. *That is the "UNSOUND for anything keyed on `long` being 32 bits"
+limit biting in the exact place it was written down for, and it is why
+this has to run on the VM.*
+
+**The sweep was measured and declined.** A tight grep for unary minus on
+`sizeof` — in a subscript, after `=`, or parenthesised — over every
+`.c`/`.h` under `sys/` finds **one file in the tree**. The 536 loose
+hits are binary `a - sizeof(b)`, which is fine: subtracting 8 is 8 at
+any width. One occurrence is not a population, so the standing guard is
+this test.
+
+**Sections.** 1 is the bare upstream spelling and 2 negates into a
+variable first, which separates "the index expression is 32-bit" from
+"the subscript conversion is wrong" — two bugs that would both fail 1.
+3 is the workaround every caller here must use. **4 checks it is still
+an L-VALUE**, which is why the fix cannot be a helper function: ocaml
+assigns through `Tag_val`. **5 is the control** — the non-negated
+`p[sizeof(value)-1]`, which must pass, since if it failed the claim
+would be about `sizeof` in subscripts generally rather than about the
+negation. 6 states the arithmetic with no pointer in it, so the reader
+sees `0xFFFFFFF8` directly.
+
+**0 failures on gcc** with `-Wall -Wextra`; 1, 2 and 6 are expected to
+fail on APExp until the compiler deviation is taken, and 3, 4 and 5 must
+pass on both.
+
+### `sizeofneg-test.c`: its first version passed for the wrong reason
+
+Sections 1 and 2 read `(long)(&p[-sizeof(value)] - p)` and asserted
+`-8`. **`long` is 32 bits on this target**, so a genuinely wrong
+address `p + 4294967288` gives a 64-bit pointer difference of
+4294967288, which truncates to `0xFFFFFFF8` and reads back as `-8` —
+*the same number the correct address gives.* The test reported
+`PASS 1`, `PASS 2`, `FAIL 6` on the VM, which reads as "the subscript
+is fine and only the raw value is wrong", i.e. as a refutation of the
+ocaml diagnosis. It was the width bug measuring itself.
+
+**A pointer difference cannot measure a pointer bug on a target whose
+`long` is narrower than its pointers.** Addresses are compared as
+`unsigned long long` through a `size_t` cast now — 64 bits on both
+compilers, which is the one width this file may rely on — and a new
+section 2b writes a byte and READS IT BACK through the bare subscript,
+which no arithmetic can disguise and which faults outright if the
+address is 4GB out. Still 0 on gcc.
+
+*The file's own header already carried the warning about checks that
+pass for the wrong reason.*
+
+### `sizeofneg-test.c`, sections 6b and 6c — when the pattern was narrower than the family
+
+The file was built as a standing guard *instead of* a sweep, and the
+reason was a number: a tight grep for unary minus on `sizeof` answered
+**one occurrence in the whole tree**. One site is not a population, so a
+sweep would have had nothing to find and no positive control.
+
+That reasoning was sound and the pattern was too narrow. The next crash
+in the same port was the same root with **no minus sign anywhere near
+`sizeof`** — `interp.c:591`'s `accu = env + *pc++ * sizeof(value)`,
+where the negative arrives in a *variable* and meets `sizeof` through a
+multiply. No grep for `-sizeof` can match it.
+
+**The lesson is about the pattern, not the bug.** *The family is "a
+negative value meets `sizeof` in an expression"*, and a pattern narrow
+enough to give a clean sweep is narrow enough to miss the next member.
+The honest form of the earlier note would have been "one occurrence of
+*this spelling*", which is a weaker claim than the one that got written
+down.
+
+**What the re-sweep did and did not settle.** Asked on the wider shape —
+every product of `sizeof` under `byterun` — it is still one site, and
+now measured rather than assumed: 30-odd hits across `alloc.c`,
+`array.c`, `backtrace*.c`, `bigarray.c`, `compare.c`, `debugger.c`,
+`finalise.c`, `fix_code.c`, `floats.c`, `freelist.c`, `globroots.c`,
+`intern.c` and `ints.c`, every one with a count, a length, a dimension,
+a pointer difference or a shift width on the other side. `interp.c:596`
+and `:604` take the literal `2`, so their 32-bit product is 16 either
+way and positive. *So the conclusion survived and the route to it did
+not*, which is the shape to recognise rather than the one to be relieved
+by.
+
+**6c is the load-bearing half**, as section 3 is for the other
+spelling: it asserts the workaround (`k * (long long)sizeof(value)`),
+so a run that shows 6b failing and 6c passing says the fix applied to
+ocaml is a fix. 6b carries the VM's own `env` (`0x65a3b0`) and prints
+`0x65a3a8`, the fault address's low 32 bits, so the number in the
+output is the number in the crash.
+
+Neither section can go after 7, which dereferences and can kill the
+process; both are pure integer arithmetic, so they sit between 6 and 7.

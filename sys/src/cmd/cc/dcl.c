@@ -102,6 +102,7 @@ compoundlit(Type *t, Node *initnode)
 	Node *var, *init, *seq, *p, *q;
 	Decl *d;
 	int class;
+	long v;
 
 	/* Unique hidden name; leading '.' follows Plan 9 convention
 	 * (cf. mkvlasym "_vla%ld", fndecls "__func__"). */
@@ -138,7 +139,23 @@ compoundlit(Type *t, Node *initnode)
 	var->addable = 1;
 
 	/* Generate assignment tree from the already-parsed ilist. */
+	v = t->width;
 	init = doinit(s, t, 0L, initnode);
+
+	/*
+	 * (int[]){1, 2, 3}: the size is known only now, and adecl() above
+	 * reserved no bytes for it, so the next auto landed on top.  Reserve
+	 * them and move what doinit() made, as contig() does for a
+	 * declaration.
+	 */
+	if(class == CAUTO && init != Z && v == 0 && t->width != 0) {
+		v = s->offset;
+		autoffset = align(autoffset, t, Aaut3);
+		s->offset = -autoffset;
+		stkoff = maxround(stkoff, autoffset);
+		symadjust(s, init, v - s->offset);
+		var->xoffset = s->offset;
+	}
 
 	/*
 	 * ZERO THE GAPS.  MEASURED: without this, `initzero-test' under pcc

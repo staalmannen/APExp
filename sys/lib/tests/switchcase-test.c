@@ -81,6 +81,57 @@ which(int c)
 	}
 }
 
+/* labels 2^32 apart and close together, for section 4 */
+static int
+far(long long v)
+{
+	switch(v) {
+	case 1:			return 1;
+	case 0x100000000LL:	return 2;
+	case -1:		return 3;
+	}
+	return 0;
+}
+
+static int
+dense(long long v)
+{
+	switch(v) {
+	case 0x100000001LL:	return 1;
+	case 0x100000002LL:	return 2;
+	case 0x100000003LL:	return 3;
+	}
+	return 0;
+}
+
+/* six labels, so the compiler bisects them; v - label overflows */
+static int
+sparse(long long v)
+{
+	switch(v) {
+	case 1:				return 1;
+	case 0x100000001LL:		return 2;
+	case -0x7fffffffffffffffLL-1:	return 3;
+	case 0x7fffffffffffffffLL:	return 4;
+	case -0x100000000LL:		return 5;
+	case 0x300000000LL:		return 6;
+	}
+	return 0;
+}
+
+static int
+sparse32(int v)
+{
+	switch(v) {
+	case -0x7fffffff-1:	return 1;
+	case -5:		return 2;
+	case 100000:		return 3;
+	case 200000:		return 4;
+	case 0x7fffffff:	return 5;
+	}
+	return 0;
+}
+
 int
 main(void)
 {
@@ -157,6 +208,46 @@ main(void)
 		} else
 			printf("PASS 3a wide label truncates to 1 and is"
 			    " selected by 1\n");
+	}
+
+	/* Section 4: the switch itself is 64 bits wide.  7c and 9c took
+	 * their labels through nodconst(long), 32 bits, so case
+	 * 0x100000001LL was case 1; 7c also took labels 2^32 apart for
+	 * neighbours, and filled memory with a jump table for them. */
+	{
+		static const struct { long long v; int f, d, s; } w[] = {
+			{ 1, 1, 0, 1 },
+			{ -1, 3, 0, 0 },
+			{ 0, 0, 0, 0 },
+			{ 0x100000000LL, 2, 0, 0 },
+			{ 0x100000001LL, 0, 1, 2 },
+			{ 0x100000002LL, 0, 2, 0 },
+			{ 0x100000003LL, 0, 3, 0 },
+			{ 0x100000004LL, 0, 0, 0 },
+			{ 0x200000001LL, 0, 0, 0 },
+			{ 2, 0, 0, 0 },
+			{ -0x7fffffffffffffffLL-1, 0, 0, 3 },
+			{ 0x7fffffffffffffffLL, 0, 0, 4 },
+			{ -0x100000000LL, 0, 0, 5 },
+			{ 0x300000000LL, 0, 0, 6 },
+		};
+		int i;
+
+		for(i = 0; i < (int)(sizeof(w)/sizeof(w[0])); i++) {
+			int f = far(w[i].v), d = dense(w[i].v), s = sparse(w[i].v);
+
+			if(f != w[i].f || d != w[i].d || s != w[i].s) {
+				printf("FAIL 4 0x%llx: %d %d %d, want %d %d %d\n",
+				    w[i].v, f, d, s, w[i].f, w[i].d, w[i].s);
+				fail++;
+			}
+		}
+		if(sparse32(-0x7fffffff-1) != 1 || sparse32(100000) != 3 ||
+		   sparse32(0x7fffffff) != 5 || sparse32(0) != 0) {
+			printf("FAIL 4 int labels far apart\n");
+			fail++;
+		}
+		printf("section 4 done\n");
 	}
 
 	printf("%d failures\n", fail);

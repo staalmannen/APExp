@@ -1,0 +1,38 @@
+/* XPM */
+static char * comp_s_xpm[] = {
+/* width height ncolors cpp [x_hot y_hot] */
+"24 24 8 1 0 0",
+/* colors */
+" 	s none	m none	c none",
+".	s Gray8	m black	c #212121212121",
+"X	s Color2	m white	c white",
+"o	s Gray6	m black	c #636363636363",
+"O	s Color1	m black	c black",
+"+	s Color4	m white	c red",
+"@	s Color3	m black	c darkred",
+"#	s Gray2	m white	c #bdbdbdbdbdbd",
+/* pixels */
+"    ........            ",
+"    .XXXXX.X.           ",
+"    .XXXXX.XX.          ",
+"    .XXXXX.XXX.         ",
+"    .XXXXX.....         ",
+"    .XXXXXXooooO        ",
+"+   .XXXXXXXoooO   +    ",
+"@+  .XXXXXXXXXoO  +@    ",
+"@@+ .XXXXXXXXXoO +@@    ",
+"@@@+.XXXXXXXXXoO+@@@    ",
+"@@@@+XXXXXXXXXo+@@@@    ",
+"@@@@@+XXXXXXXX+@@@@@    ",
+"@@@@@@+#XXXXX+@@@@@@    ",
+"@@@@@O#XXXXXX#O@@@@@    ",
+"@@@@O#XXXXXXXXoO@@@@    ",
+"@@@O.XXXXXXXXXoOO@@@    ",
+"@@O .XXXXXXXXXoO O@@    ",
+"@O  .XXXXXXXXXoO  O@    ",
+"O   .XXXXXXXXXoO   O    ",
+"    .XXXXXXXXXoO        ",
+"    .XXXXXXXXXoO        ",
+"    .XXXXXXXXXoO        ",
+"    ..oooooooooO        ",
+"      OOOOOOOOOO        "};

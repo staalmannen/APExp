@@ -19,13 +19,15 @@ swit2(C1 *q, int nc, long def, Node *n, Node *tn)
 	int i;
 	Prog *sp;
 
+	/* a big label goes into tn and is compared there: n-label can overflow */
+
 	if(nc < 5) {
 		for(i=0; i<nc; i++) {
 			if(sval(q->val)) {
 				gopcode(OEQ, n, Z, nodconst(q->val));
 			} else {
-				gopcode(OSUB, nodconst(q->val), n, tn);
-				gopcode(OEQ, tn, Z, nodconst(0));
+				gmove(nodconst(q->val), tn);
+				gopcode(OEQ, n, Z, tn);
 			}
 			patch(p, q->label);
 			q++;
@@ -40,8 +42,8 @@ swit2(C1 *q, int nc, long def, Node *n, Node *tn)
 		gopcode(OGT, n, Z, nodconst(r->val));
 		sp = p;
 	} else {
-		gopcode(OSUB, nodconst(r->val), n, tn);
-		gopcode(OGT, tn, Z, nodconst(0));
+		gmove(nodconst(r->val), tn);
+		gopcode(OGT, n, Z, tn);
 		sp = p;
 	}
 	gbranch(OGOTO);

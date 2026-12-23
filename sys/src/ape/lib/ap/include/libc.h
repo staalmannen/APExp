@@ -239,8 +239,14 @@ static inline pthread_t __pthread_self(void)
 }
 
 /* pcc reports an unused parameter unless it is read in a condition, and a
-   cast such as (void)p does not count as a read.  USED is the native idiom. */
-#ifndef USED
+   cast such as (void)p does not count as a read.  USED is the native idiom.
+   Under kencc USED (and SET) are KEYWORDS taking any number of arguments
+   (cc/lex.c), so no macro is wanted there -- and a one-argument macro is
+   harmful: lib/auth compiles with -I../ap/include, so this header is its
+   <libc.h>, and lib9.h's ARGEND says USED(_argt,_argc,_args), which then
+   stopped newns.c with `Disagreement in number of macro arguments'.  The
+   macro is for gcc host builds of this header only. */
+#if !defined(USED) && defined(__GNUC__)
 #define USED(x)	if(x){}else{}
 #endif
 

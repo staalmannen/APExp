@@ -198,7 +198,6 @@ OFILES=\
 	fd-reopen.$O\
 	fd-safer.$O\
 	fd-safer-flag.$O\
-	fdatasync.$O\
 	fdutimensat.$O\
 	file-has-acl.$O\
 	file-set.$O\

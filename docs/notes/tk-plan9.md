@@ -8,6 +8,14 @@ clean exit). Also carries two rules found here that apply tree-wide: the
 Cross-references to "the section above" or "below" may now point into a
 sibling file under `docs/notes/`; `CLAUDE.md` has the index.
 
+> **The backend this file describes is RETIRED (2026-12).** Tk is now
+> built from its stock UNIX backend (`unix/`) over xshim, the same Xlib
+> Xaw and Motif use, and `sys/src/external/tk/plan9/` and `xlib/` are
+> deleted. `docs/notes/xshim.md`, "Tk on its stock UNIX backend", has
+> the switch and what it found in xshim. What below is about `plan9/`
+> is history; what is about Tk's suite, the test harnesses, `HFILES`
+> and syntax-checking on the host still applies.
+
 ---
 
 ### Tk on Plan 9: a Tkp* hook never owns the struct

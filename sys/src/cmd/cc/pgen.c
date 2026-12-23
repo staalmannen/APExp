@@ -338,12 +338,15 @@ loop:
 		} else
 			end = l->vconst;
 
-		for(i = l->vconst; i <= end; i++){
+		/* not i <= end: always true when end is the largest vlong */
+		for(i = l->vconst; ; i++){
 			casf();
 			cases->val = i;
 			cases->def = 0;
 			cases->label = pc;
 			cases->isv = typev[l->type->etype];
+			if(i == end)
+				break;
 		}
 		break;
 

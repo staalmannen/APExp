@@ -30,6 +30,17 @@
 
 #include "istream.h"
 #include "../string/basic_string.h"
+// ***AND `string.h' TOO, WHICH IS WHERE `std::string' IS.***  The line
+// above gives the TEMPLATE; the alias `string = basic_string<char,...>'
+// lives in `string/string.h', so `#include <sstream>' used to declare
+// `basic_string' and not the name every program writes.  The standard
+// says `<sstream>' includes `<string>', and re2c's `helpers.h' is the
+// ordinary case: `#include <sstream>' at the top and `std::string' in
+// a signature twelve lines down.  *A header that supplies the template
+// and not its name is the stub-that-says-nothing family one layer
+// along* -- it answers the include, and the diagnostic arrives in the
+// caller.
+#include "../string/string.h"
 #include "../iterator/back_insert_iterator.h"
 #include "../cstdlib.stdh"
 

@@ -789,8 +789,8 @@ mechanism and the drift check.  Three things about that are worth
 keeping here, and one of them is a correction.
 
   1. COMMITTED COPIES RATHER THAN AN INSTALL RULE, which is the tree's
-     own precedent and not a new arrangement: `sys/include/ape/X11' is
-     fifteen committed copies of `external/tk/xlib/X11', and `tcl.h',
+     own precedent and not a new arrangement: `sys/include/ape/X11'
+     began as fifteen copies of Tk's own `xlib/X11' (retired since), and `tcl.h',
      `tk.h' and `f2c.h' are the same shape.  `mount-include' BINDS the
      whole of `sys/include', so a committed header reaches the VM
      through git alone -- which matters, because git is the only

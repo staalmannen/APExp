@@ -16,34 +16,6 @@
 #
 # WHY -r EXISTS. IT IS NOW A FALLBACK, NOT A PREFERENCE.
 #
-# libap's select() does not POLL a descriptor -- it forks a copy
-# process that reads it CONTINUOUSLY, into a shared buffer, for as long
-# as the process lives (ap/plan9/_buf.c, _startbuf/_copyproc). bash is
-# interactive, so readline calls select() on fd 0, so this bash had a
-# process of its own permanently reading the window's /dev/cons.
-#
-# That is invisible while bash is the only thing in the window. It was
-# NOT invisible when bash ran a program that reads the console itself:
-# both were then blocked in a read on the same file, and the kernel
-# handed each keystroke to exactly ONE of them. Under `vts-bash' that
-# showed up as characters silently vanishing -- `echo $SHELL' reaching
-# the session as `hoLL' -- with vts and libap measured exact and the
-# bytes simply never arriving.
-#
-# rc does not use select(), so `-r' has no copy process and no thief.
-# $SHELL stays `bash' either way, so a vts session still runs bash;
-# only the LAUNCHING shell changes.
-#
-# **THE LIBAP BUG IS FIXED** -- terminals are read ON DEMAND now, one
-# outstanding read per request instead of one for ever (the
-# `ondemand'/`want'/`readwait' fields in Muxbuf; _bufmark() is the
-# version marker). CONFIRMED from a plain `apexp-sh': a whole session
-# typed clean with no -r anywhere.
-#
-# So -r is kept for one purpose, and it is a good one: if input ever
-# goes missing again, `-r works and plain apexp-sh does not' separates
-# the copy process from every other explanation in a single command.
-# A workaround that survives as a bisecting tool is worth the eight
 # lines.
 ip/ipconfig loopback /dev/null 127.1
 rfork en
@@ -73,6 +45,25 @@ bind -b rc/bin /bin
 bind -b rc/bin/ape /bin
 bind -b $cputype/bin/ape /bin
 
+# APExp's OWN fonts, served by a fontsrv PRIVATE TO THIS SESSION.
+#
+# The Noto faces in sys/lib/fonts are what xshim offers for helvetica,
+# times and courier at any size (sys/lib/fonts/fontsrv.map says which).
+# The mount lands in the namespace `rfork en' made above, so it replaces
+# /mnt/font for this session only: the rest of the system keeps its own
+# fontsrv, or none.  -s '' posts nothing in /srv, so it cannot collide
+# with a system /srv/font, leaves nothing behind, and the server goes
+# away with the session's last process.  The path is $cputype/bin's by
+# name because stock 9front's fontsrv has no -f.  XS_FONTSRV=off turns
+# xshim's use of it off without touching this.  -l 1 serves each face's
+# TRUE line height: fontsrv's default adds 35% leading for Plan 9's own
+# text, and X programs space their own lines, so with it every Noto
+# label, text line and scale came out 35% taller than the face is.
+if(test -d /mnt/font && test -x $cputype/bin/fontsrv && test -f sys/lib/fonts/fontsrv.map)
+	$cputype/bin/fontsrv -f `{pwd}^/sys/lib/fonts/fontsrv.map -l 1 -s '' -m /mnt/font
+if not
+	echo 'apexp-sh: no session fontsrv (needs /mnt/font, a built fontsrv and sys/lib/fonts/fontsrv.map)'
+
 # The shell for THIS window. $SHELL above is what vts execs inside a
 # session and is deliberately left as bash.
 if(~ $1 -v v vts){
@@ -97,4 +88,5 @@ if(~ $1 -r r rc){
 	echo 'apexp-sh: $SHELL is still bash, so vts-bash still runs bash.'
 	exec rc -i
 }
-exec bash -l
+
+COLUMNS=32767 exec bash -l

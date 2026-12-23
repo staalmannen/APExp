@@ -7,25 +7,16 @@ LIB=$APEXPROOT/$objtype/lib/ape/libtk.a
 TKSRC=$APEXPROOT/sys/src/external/tk
 TCLSRC=$APEXPROOT/sys/src/external/tcl
 
-XLIB_OBJS=\
-	xcolors.$O\
-	xdraw.$O\
-	xgc.$O\
-	ximage.$O\
-	xutil.$O\
-
-PLAN9_OBJS=\
-	tkPlan9Init.$O\
-	tkPlan9Event.$O\
-	tkPlan9Draw.$O\
-	tkPlan9Font.$O\
-	tkPlan9Color.$O\
-	tkPlan9Wm.$O\
-	tkPlan9Stubs.$O\
-
-# DrawImpl uses Plan 9 native headers (draw.h, mouse.h, keyboard.h)
-# It does NOT use APE/Xlib headers.
-DRAWIMPL_OBJ=tkPlan9DrawImpl.$O
+# Tk's stock UNIX backend, over xshim's Xlib (sys/src/ape/lib/xshim).
+#
+# The object list is upstream's own, from unix/Makefile.in: GENERIC_OBJS,
+# WIDG_OBJS, CANV_OBJS, IMAGE_OBJS, TEXT_OBJS, STUB_OBJS, TTK_OBJS and
+# X11_OBJS with FONT_OBJS=tkUnixFont (the core-font arm: no Xft).  It used
+# to be a Plan 9 backend of its own -- plan9/ and xlib/, a second window
+# table, event ring and mouse reader beside xshim's, and 102 X functions
+# defined twice -- which is retired; Xaw, Motif and Tk now share one Xlib.
+# tkPointer.c and tkImgUtil.c are not here because upstream builds them
+# only for Windows and the Mac.
 
 GENERIC_OBJS=\
 	tk3d.$O\
@@ -34,7 +25,46 @@ GENERIC_OBJS=\
 	tkBind.$O\
 	tkBitmap.$O\
 	tkBusy.$O\
+	tkClipboard.$O\
+	tkCmds.$O\
+	tkColor.$O\
+	tkConfig.$O\
+	tkConsole.$O\
+	tkCursor.$O\
+	tkError.$O\
+	tkEvent.$O\
+	tkFocus.$O\
+	tkFont.$O\
+	tkGet.$O\
+	tkGC.$O\
+	tkGeometry.$O\
+	tkGrab.$O\
+	tkGrid.$O\
+	tkMain.$O\
+	tkObj.$O\
+	tkOldConfig.$O\
+	tkOption.$O\
+	tkPack.$O\
+	tkPkgConfig.$O\
+	tkPlace.$O\
+	tkSelect.$O\
+	tkStyle.$O\
+	tkUndo.$O\
+	tkUtil.$O\
+	tkVisual.$O\
+	tkWindow.$O\
 	tkButton.$O\
+	tkEntry.$O\
+	tkFrame.$O\
+	tkListbox.$O\
+	tkMenu.$O\
+	tkMenubutton.$O\
+	tkMenuDraw.$O\
+	tkMessage.$O\
+	tkPanedWindow.$O\
+	tkScale.$O\
+	tkScrollbar.$O\
+	tkCanvas.$O\
 	tkCanvArc.$O\
 	tkCanvBmap.$O\
 	tkCanvImg.$O\
@@ -44,54 +74,17 @@ GENERIC_OBJS=\
 	tkCanvText.$O\
 	tkCanvUtil.$O\
 	tkCanvWind.$O\
-	tkCanvas.$O\
-	tkClipboard.$O\
-	tkCmds.$O\
-	tkColor.$O\
-	tkConfig.$O\
-	tkConsole.$O\
-	tkCursor.$O\
-	tkEntry.$O\
-	tkError.$O\
-	tkEvent.$O\
-	tkFocus.$O\
-	tkFont.$O\
-	tkFrame.$O\
-	tkGC.$O\
-	tkGeometry.$O\
-	tkGet.$O\
-	tkGrab.$O\
-	tkGrid.$O\
-	tkIcu.$O\
+	tkRectOval.$O\
+	tkTrig.$O\
 	tkImage.$O\
 	tkImgBmap.$O\
 	tkImgGIF.$O\
-	tkImgListFormat.$O\
 	tkImgPNG.$O\
 	tkImgPPM.$O\
-	tkImgPhInstance.$O\
 	tkImgPhoto.$O\
+	tkImgPhInstance.$O\
+	tkImgListFormat.$O\
 	tkImgSVGnano.$O\
-	tkImgUtil.$O\
-	tkListbox.$O\
-	tkMain.$O\
-	tkMenu.$O\
-	tkMenuDraw.$O\
-	tkMenubutton.$O\
-	tkMessage.$O\
-	tkObj.$O\
-	tkOldConfig.$O\
-	tkOption.$O\
-	tkPack.$O\
-	tkPanedWindow.$O\
-	tkPkgConfig.$O\
-	tkPlace.$O\
-	tkRectOval.$O\
-	tkScale.$O\
-	tkScrollbar.$O\
-	tkSelect.$O\
-	tkStubInit.$O\
-	tkStyle.$O\
 	tkText.$O\
 	tkTextBTree.$O\
 	tkTextDisp.$O\
@@ -100,12 +93,8 @@ GENERIC_OBJS=\
 	tkTextMark.$O\
 	tkTextTag.$O\
 	tkTextWind.$O\
-	tkTrig.$O\
-	tkUndo.$O\
-	tkPointer.$O\
-	tkUtil.$O\
-	tkVisual.$O\
-	tkWindow.$O\
+	tkStubInit.$O\
+	tkIcu.$O\
 
 TTK_OBJS=\
 	ttkBlink.$O\
@@ -126,46 +115,63 @@ TTK_OBJS=\
 	ttkPanedwindow.$O\
 	ttkProgress.$O\
 	ttkScale.$O\
-	ttkScroll.$O\
 	ttkScrollbar.$O\
+	ttkScroll.$O\
 	ttkSeparator.$O\
 	ttkSquare.$O\
 	ttkState.$O\
-	ttkStubInit.$O\
 	ttkTagSet.$O\
 	ttkTheme.$O\
 	ttkTrace.$O\
 	ttkTrack.$O\
 	ttkTreeview.$O\
 	ttkWidget.$O\
+	ttkStubInit.$O\
 
 UNIX_OBJS=\
+	tkUnix.$O\
 	tkUnix3d.$O\
 	tkUnixButton.$O\
+	tkUnixColor.$O\
 	tkUnixConfig.$O\
 	tkUnixCursor.$O\
 	tkUnixDraw.$O\
+	tkUnixEmbed.$O\
+	tkUnixEvent.$O\
 	tkUnixFocus.$O\
+	tkUnixFont.$O\
+	tkUnixInit.$O\
+	tkUnixKey.$O\
 	tkUnixMenu.$O\
 	tkUnixMenubu.$O\
 	tkUnixScale.$O\
 	tkUnixScrlbr.$O\
+	tkUnixSelect.$O\
+	tkUnixSend.$O\
+	tkUnixSysNotify.$O\
+	tkUnixSysTray.$O\
+	tkUnixWm.$O\
+	tkUnixXId.$O\
+	tkUnixPrint.$O\
 
-# Plan9 objects come first so our implementations win over xlib/ stubs
-# (e.g. our XCreateWindow beats xgc.c's stub that returns 0).
-# UNIX_OBJS come after TTK_OBJS; duplicate symbols (TkpScanWindowId,
-# TkpChangeFocus, TkpCmapStressed) are silently skipped — plan9/ wins.
 OFILES=\
-	$PLAN9_OBJS\
-	$DRAWIMPL_OBJ\
 	$GENERIC_OBJS\
 	$TTK_OBJS\
 	$UNIX_OBJS\
-	$XLIB_OBJS\
 
 CC=pcc
 
-# Flags for generic/ and plan9/ files (APE headers + Tk includes)
+# PLAN9 is deliberately NOT defined.  Every #ifdef PLAN9 in generic/ and
+# unix/ was the old backend's: it switched off tkUnixDraw/Focus/Menu code
+# that plan9/ replaced, and put PLAN9 in tkWindow.c's "no X server" lists
+# beside Windows and the Mac.  xshim behaves as an X server does -- it
+# destroys a subtree with its parent and sends its own crossing events -- so
+# the stock X arms are the right ones now.
+#
+# The HAVE_ names are the answers upstream's configure gives, and
+# HAVE_SYS_SELECT_H is the one that matters: without it tkUnixPort.h does not
+# include <sys/select.h>, which is where APE declares select().
+#
 # -DWCHAR=char is load-bearing, not a workaround: do not remove it.
 # Tcl defines WCHAR only for Windows and Cygwin -- tclUnixPort.h's
 # "typedef unsigned short WCHAR" sits inside #ifdef __CYGWIN__ -- yet
@@ -185,65 +191,36 @@ CFLAGS=\
 	-I.\
 	-I$TKSRC/generic\
 	-I$TKSRC/generic/ttk\
-	-I$TKSRC/xlib\
+	-I$TKSRC/unix\
 	-I$TKSRC/bitmaps\
-	-I$TKSRC/plan9\
 	-I$TCLSRC/generic\
-	-I$TCLSRC/plan9\
-	-I$APEXPROOT/sys/include/ape\
-	-I$APEXPROOT/$objtype/include/ape\
-	-DHAVE_TCL_CONFIG_H\
-	-DHAVE_TK_CONFIG_H\
-	-DPLAN9\
+	-I$TCLSRC/unix\
+	-I$APEXPROOT/sys/include/ape/X11\
+	-D_POSIX_SOURCE\
+	-D_BSD_EXTENSION\
+	-D_C99_SNPRINTF_EXTENSION\
+	-DHAVE_SYS_SELECT_H=1\
+	-DHAVE_SYS_TIME_H=1\
+	-DTIME_WITH_SYS_TIME=1\
+	-DHAVE_UNISTD_H=1\
+	-DHAVE_LIMITS_H=1\
 	-DMODULE_SCOPE=extern\
 	-DWCHAR=char\
-	-DTK_PLATFORM="plan9"\
 	-DSTATIC_BUILD\
-
-CC=pcc
-
-# DrawImpl uses APE's Plan 9 extension headers (draw.h, mouse.h, u.h)
-# It must NOT include Xlib.h; add -DPLAN9_SOURCE to enable draw.h.
-DRAWIMPL_CFLAGS=\
-	-c\
-	-I$TKSRC/plan9\
-	-I$APEXPROOT/sys/include/ape\
-	-I$APEXPROOT/$objtype/include/ape\
-	-D_PLAN9_SOURCE\
 
 # mklib makes every object depend on HFILES, so a header that is NOT
 # listed here changes nothing: mk rebuilds only the .c files that
 # themselves changed, and everything else keeps the layout it was
-# compiled against.
-#
-# THIS COST A WHOLE RUN. Two int fields were added to P9DisplayState in
-# tkPlan9Int.h -- the struct behind the single global gP9 that all seven
-# files in plan9/ share -- and only tkPlan9Init.c was rebuilt, because
-# only its .c had changed. The other six went on reading evqueue,
-# focuswin and lastmouse at the old offsets of the same object. Key
-# events stopped arriving (bind.test 3 failures -> 116) and the suite
-# died in cmds.test, none of which mentions a header.
-#
-# So the port's own headers belong here. They are the ones that change;
-# the vendored generic/ and xlib/ headers do not, and listing several
-# hundred of them would make every build walk the tree.
+# compiled against.  (Under the old backend that cost a whole run: a
+# struct shared by seven files grew and one was rebuilt.)  The vendored
+# headers do not change; the ones here are this port's own.  xshim's
+# public X11 headers are not listed, because a change to a shared X
+# structure is an ABI change and wants `mk distclean` anyway.
 HFILES=\
 	tkConfig.h\
-	$TKSRC/plan9/tkPlan9Int.h\
-	$TKSRC/plan9/tkPlan9Port.h\
-	$TKSRC/plan9/tkPlan9Default.h\
-	$TKSRC/plan9/tkP9Draw.h\
+	tkUuid.h\
 
 <$APEXPROOT/sys/src/cmd/mklib
-
-$DRAWIMPL_OBJ: $TKSRC/plan9/tkPlan9DrawImpl.c
-	$CC $DRAWIMPL_CFLAGS $TKSRC/plan9/tkPlan9DrawImpl.c
-
-%.$O: $TKSRC/plan9/%.c
-	$CC $CFLAGS $TKSRC/plan9/$stem.c
-
-%.$O: $TKSRC/xlib/%.c
-	$CC $CFLAGS $TKSRC/xlib/$stem.c
 
 tkImgPhInstance.$O: $TKSRC/generic/tkImgPhInstance.c
 	$CC $CFLAGS -N $TKSRC/generic/tkImgPhInstance.c

@@ -191,7 +191,11 @@ void generate_versions(ctx_t& ctx) {
             tagver_t old_ver = history(tag) ? old_vers[t] : TAGVER_ZERO;
             newver_t key{t, old_ver, orig_thist};
             tagver_t next_free_ver = maxver + 1;
-            tagver_t ver = newvers.insert(std::make_pair(key, next_free_ver)).first->second;
+            // APExp: this library's `insert' returns `expected<pair<iterator,bool>>'
+    // (it is exception-free by construction), so the pair is behind
+    // `.value()', which throws `bad_expected_access' on allocation
+    // failure -- the same posture its own containers' constructors take.
+            tagver_t ver = newvers.insert(std::make_pair(key, next_free_ver)).value().first->second;
             if (ver == next_free_ver) ++maxver;
 
             if (!fixed(tag) && (history(tag) || last(thistory, look_thist, t) == TAGVER_ZERO)) {

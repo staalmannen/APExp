@@ -22,7 +22,12 @@ int
 recvfrom(int fd, void *a, int n, int flags,
 	void *from, int *fromlen)
 {
-	if(getsockname(fd, from, fromlen) < 0)
-		return -1;
+	/*
+	 * A socket here has one peer, so that is who sent it.  This used to
+	 * be getsockname(), which is ourselves.
+	 */
+	if(from != NULL && fromlen != NULL)
+		if(getpeername(fd, from, fromlen) < 0)
+			return -1;
 	return recv(fd, a, n, flags);
 }

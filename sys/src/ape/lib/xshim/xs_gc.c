@@ -120,6 +120,18 @@ XCreateGC(Display *display, Drawable d, unsigned long mask, XGCValues *values)
 	return gc;
 }
 
+/* the GC is an XGCValues (plus dashes); the clip mask cannot be read back,
+ * as with a server */
+Status
+XGetGCValues(Display *d, GC gc, unsigned long mask, XGCValues *values)
+{
+	USED(d);
+	if(mask & GCClipMask)
+		return 0;
+	*values = *gc;
+	return 1;
+}
+
 int
 XChangeGC(Display *d, GC gc, unsigned long mask, XGCValues *values)
 {
@@ -154,6 +166,42 @@ XChangeGC(Display *d, GC gc, unsigned long mask, XGCValues *values)
 		(&(gc->dashes))[1] = 0;
 	}
 	return Success;
+}
+
+/*
+ * Copy the members named in mask from src to dst.  The clip mask is a handle
+ * to a record (xs_clip.c), so it is copied as its CONTENTS -- a region is
+ * duplicated by XSetRegion, a pixmap named again -- and the two GCs never
+ * share one record, which XFreeGC of either would otherwise free under the
+ * other.  The dash list is copied with its offset.
+ */
+int	XSetRegion(Display*, GC, Region);	/* below */
+
+int
+XCopyGC(Display *d, GC src, unsigned long mask, GC dst)
+{
+	xs_clip *c;
+
+	if(src == nil || dst == nil)
+		return 0;
+	XChangeGC(d, dst, mask & ~(GCClipMask|GCDashList), src);
+	if(mask & GCClipMask){
+		c = xs_clip_get(src->clip_mask);
+		if(c == nil || (c->type == XS_CLIP_PIXMAP && c->value.pixmap == None))
+			XSetClipMask(d, dst, None);
+		else if(c->type == XS_CLIP_REGION)
+			XSetRegion(d, dst, c->value.region);
+		else
+			XSetClipMask(d, dst, c->value.pixmap);
+	}
+	if(mask & GCDashList){
+		/* XSetDashes writes the list from &gc->dashes on, into the room
+		 * after the record, so that whole span is what is copied */
+		dst->dash_offset = src->dash_offset;
+		memmove(&dst->dashes, &src->dashes,
+			(char*)((XGCValuesWithDash*)src + 1) - &src->dashes);
+	}
+	return 1;
 }
 
 int
@@ -336,4 +384,44 @@ XSetClipRectangles(Display *d, GC gc, int clip_x_origin, int clip_y_origin,
 		rectangles++;
 	}
 	return 1;
+}
+
+/*
+ * The GC members drawing here does not consult yet: the plane mask (every
+ * drawable is TrueColor or a bitmap, written whole), the subwindow mode (a
+ * window's drawing is clipped to its own visible rectangle, which is
+ * ClipByChildren's answer for the parent's area), graphics exposures (XCopyArea
+ * makes none, see xs_pixmap.c).  The tile and stipple ARE consulted, by
+ * xs_gcsrc in draw.c.  Each is stored, so XGetGCValues reads back what was set.
+ */
+int
+XSetPlaneMask(Display *d, GC gc, unsigned long plane_mask)
+{
+	USED(d);
+	gc->plane_mask = plane_mask;
+	return Success;
+}
+
+int
+XSetSubwindowMode(Display *d, GC gc, int mode)
+{
+	USED(d);
+	gc->subwindow_mode = mode;
+	return Success;
+}
+
+int
+XSetGraphicsExposures(Display *d, GC gc, Bool exposures)
+{
+	USED(d);
+	gc->graphics_exposures = exposures;
+	return Success;
+}
+
+int
+XSetTile(Display *d, GC gc, Pixmap tile)
+{
+	USED(d);
+	gc->tile = tile;
+	return Success;
 }

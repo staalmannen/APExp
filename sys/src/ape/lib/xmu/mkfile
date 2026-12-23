@@ -1,0 +1,77 @@
+# libXmu 1.1.3 on libXt and libxshim.  Upstream sources are in
+# sys/src/external/xmu; the headers are installed in sys/include/ape/X11/Xmu.
+#
+# Not in the default build yet: build it by hand after libxshim.a and libXt.a,
+#	cd sys/src/ape/lib/xmu
+#	mk install
+
+APEXPROOT=../../../../../
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+XMUSRC=$APEXPROOT/sys/src/external/xmu
+X11SRC=$APEXPROOT/sys/src/external/x11
+
+LIB=$APEXPROOT/$objtype/lib/ape/libXmu.a
+
+# libXmu_la_SOURCES in upstream's src/Makefile.am (libXmuu's included)
+OFILES=\
+	ClientWin.$O\
+	CursorName.$O\
+	DefErrMsg.$O\
+	GetHost.$O\
+	Lower.$O\
+	AllCmap.$O\
+	Atoms.$O\
+	Clip.$O\
+	CloseHook.$O\
+	CmapAlloc.$O\
+	CrCmap.$O\
+	CrPixFBit.$O\
+	CvtCache.$O\
+	CvtStdSel.$O\
+	DelCmap.$O\
+	DisplayQue.$O\
+	Distinct.$O\
+	DrawLogo.$O\
+	DrRndRect.$O\
+	EditresCom.$O\
+	ExtAgent.$O\
+	FToCback.$O\
+	GrayPixmap.$O\
+	Initer.$O\
+	LocBitmap.$O\
+	Lookup.$O\
+	LookupCmap.$O\
+	RdBitF.$O\
+	ScrOfWin.$O\
+	ShapeWidg.$O\
+	StdCmap.$O\
+	StrToBS.$O\
+	StrToBmap.$O\
+	StrToCurs.$O\
+	StrToGrav.$O\
+	StrToJust.$O\
+	StrToLong.$O\
+	StrToOrnt.$O\
+	StrToShap.$O\
+	StrToWidg.$O\
+	UpdMapHint.$O\
+	VisCmap.$O\
+	WidgetNode.$O\
+	Xct.$O\
+
+HFILES=\
+	config.h\
+
+<$APEXPROOT/sys/src/cmd/mksyslib
+
+# Xlibint.h is libX11's, kept with the import rather than installed; three of
+# Xmu's sources include it, as xshim's own imported files do.  Upstream's own
+# headers come first: the installed CloseHook.h drops its Xlibint.h, which
+# CloseHook.c needs for XESetCloseDisplay
+CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DHAVE_CONFIG_H -I. -I$XMUSRC/include -I$X11SRC/include -I$APEXPROOT/sys/include/ape/X11/Xmu
+
+# the sources are in the import, so the source directory is named here
+%.$O: $XMUSRC/src/%.c
+	$CC $CFLAGS -o $stem.$O $prereq

@@ -175,7 +175,11 @@ void Adfa::reorder() {
         s->linked = true;
         for (uint32_t i = 0; i < s->go.span_count; ++i) {
             State* q = s->go.span[i].to;
-            if (q && done.insert(q).second) {
+            // APExp: this library's `insert' returns `expected<pair<iterator,bool>>'
+    // (it is exception-free by construction), so the pair is behind
+    // `.value()', which throws `bad_expected_access' on allocation
+    // failure -- the same posture its own containers' constructors take.
+            if (q && done.insert(q).value().second) {
                 todo.push(q);
             }
         }

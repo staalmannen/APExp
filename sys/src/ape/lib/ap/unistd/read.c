@@ -179,7 +179,9 @@ pread(int d, void *buf, size_t nbytes, off_t offset)
 	 */
 	if(noblock && _isregular(d))
 		noblock = 0;
-	if(noblock || isbuf){
+	/* pread() names its offset, and what the copy process read ahead is
+	 * not from there; the kernel is asked, as it would be for a file */
+	if((noblock || isbuf) && offset < 0){
 		if(f->flags&FD_BUFFEREDX) {
 			errno = EIO;
 			return -1;

@@ -260,7 +260,7 @@ CFLAGS= -c -C
 # EDG's LANGUAGE-SUPPORT HEADERS ARE COMMITTED COPIES IN
 # `sys/include/ape/c++' AND THIS RULE DOES NOT STAGE THEM, which is the
 # tree's own precedent rather than a new arrangement: `sys/include/ape/X11'
-# is fifteen committed copies of `external/tk/xlib/X11', and `tcl.h',
+# began as fifteen copies of Tk's own `xlib/X11' (retired since), and `tcl.h',
 # `tk.h' and `f2c.h' are the same shape.  `mount-include' BINDS the whole
 # of `sys/include', so a committed header is reachable on the VM through
 # git alone -- which matters, because git is the only channel to it and

@@ -1,0 +1,102 @@
+APEXPROOT=../../../../..
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+RE2CSRC=$APEXPROOT/sys/src/external/c++/re2c
+
+TARG=re2c
+BIN=$APEXPROOT/$objtype/bin/ape
+
+#
+# re2c 4.6 -- C++, built through `eccp' (cpfe + libedg.a +
+# sys/include/ape/c++).  The SECOND real C++ application here, after
+# unrar.
+#
+# It REPLACES `sys/src/ape/cmd/re2c', which builds the last C release
+# from `sys/src/external/re2c'.  That directory and its entry in
+# `sys/src/ape/cmd/mkfile' go when this one works on the VM.
+#
+# ---- NOTHING TO GENERATE, WHICH IS WHAT MAKES IT BUILDABLE ---------
+#
+# re2c's own lexers are written in re2c and its parsers in bison, so a
+# from-scratch build needs both -- and it needs a re2c to build re2c.
+# Upstream solves that with `bootstrap/', a tracked copy of every
+# generated file, and its `Makefile.am' COPIES those over `src/' when
+# the tools are absent.  Seven of the 67 translation units below come
+# from there: `ver_to_vernum', `parse_opts', `lexer', `parser',
+# `conf_lexer', `conf_parser' and `help_re2c'.
+#
+# *Checked rather than assumed*, the same three questions php's survey
+# asked: no bison, no re2c, and no bootstrap re2c.
+#
+# ---- `config.h' IS HAND-ANSWERED AND LIVES HERE --------------------
+#
+# Beside this mkfile, never in the vendored source -- the arrangement
+# php and clisp have.  `config.h.in' asks 26 questions and `src/' reads
+# eight of them; the file says which and why.  **`RE2C_STDLIB_DIR' is
+# NOT one of them**: it is a `-D' in upstream's `AM_CXXFLAGS', not a
+# config name, so it is below.
+#
+# ---- THE OBJECT LIST IS DERIVED, NOT TRANSCRIBED -------------------
+#
+# ***`OFILES' BELOW WAS GENERATED*** from upstream's own
+# `Makefile.am' by `sys/lib/tests/hostkencc/amsrc.py', which expands
+# `re2c_SOURCES' and `nodist_re2c_SOURCES' recursively and drops the
+# headers.  For automake the authority is not a link rule -- automake
+# WRITES the link rule -- so there is no `re2c: $(OBJECTS)' line to
+# read, and a hand-copied list would be the `OBJECTS='/`UNRAR_OBJ'
+# trap by another route.
+#
+# `cxxapp-host.sh' derives the same list independently and GATES on
+# the two agreeing, which is the `gd-xcheck.sh' shape: *two readings
+# of one list that disagree mean one of them is wrong, and neither
+# says which.*
+#
+# To regenerate after a version bump:
+#	cd $APEXPROOT
+#	python3 -I sys/lib/tests/hostkencc/amsrc.py \
+#		sys/src/external/c++/re2c/Makefile.am re2c
+#
+# ---- FLAGS ---------------------------------------------------------
+#
+# `-DRE2C_STDLIB_DIR' is upstream's, from `AM_CXXFLAGS'.  One site
+# reads it (`src/parse/input.cc:49', `path = RE2C_STDLIB_DIR + name'),
+# and it is a run-time path prefix for `--import' of re2c's own
+# `.stdlib' files.
+#
+# NO `-DRE2C_DEBUG'.  It sits inside automake's `if DEBUG' arm, off in
+# a normal build, and it switches on the bodies of the eight
+# `src/debug/dump_*.cc' files -- which are in `OFILES' either way and
+# compile to nothing without it, the arrangement libwebp's 55 SIMD
+# files have.
+#
+# NO `-DRE2C_LANG' or `-DRE2C_PROG'.  ***THOSE BELONG TO THE OTHER
+# ELEVEN PROGRAMS***: `Makefile.am' builds `re2d', `re2go', `re2hs'
+# and nine more from these same sources, each with
+# `-DRE2C_LANG=Lang::GO -DRE2C_PROG=\"re2go\"' in its OWN
+# `<prog>_CXXFLAGS'.  `re2c' takes the defaults in
+# `src/options/opt.h:50'.  A first version of `cxxapp-host.sh''s
+# define scrape took every `-D' in the file and handed `re2c' an EMPTY
+# `RE2C_LANG', which expands to nothing inside
+# `opts.parse(argv, input, RE2C_LANG)' -- *that harness's own fault
+# number four, arriving through a different build system.*
+#
+# `-fexceptions', as unrar has it: `expected::value()' throws
+# `bad_expected_access' and `std::unordered_set''s and `valarray''s
+# initialiser constructors throw `bad_alloc', which is this library's
+# own way for a constructor to report.  **EDG's setjmp EH runs on this
+# machine**, measured by `sys/lib/tests/cxx-ehchain'.  RTTI stays off.
+#
+# ---- WHY NOT `mkone' ----------------------------------------------
+#
+# unrar's reason, unchanged: `mkone' links with `$LD', and the link
+# here is `eccp''s -- cpfe's C output has to be compiled first and
+# `libedg.a' has to come last.  The objects also live in
+# SUBDIRECTORIES mirroring `src/', which is why there is a `dirs'
+# target: mk will not create them and `eccp -c -o src/dfa/tcmd.$O'
+# needs `src/dfa' to exist.
+#
+
+CXX=eccp
+CXXFLAGS=-c -fexceptions -I$RE2CSRC -I$RE2CSRC/bootstrap -I. -DRE2C_STDLIB_DIR='"/sys/lib/re2c/stdlib/"'
+

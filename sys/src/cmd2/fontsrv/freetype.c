@@ -74,8 +74,16 @@ load(XFont *f)
 		return;
 	}
 	f->unit = face->units_per_EM;
-	f->height = (int)((face->ascender - face->descender) * 1.35);
-	f->originy = face->descender * 1.35; // bbox.yMin (or descender)  is negative, because the baseline is y-coord 0
+	/*
+	 * The .font file's height and ascent carry LEADING, 1.35 unless
+	 * -l says otherwise: the subfonts are drawn at the face's true
+	 * ascender/descender (mksubfont), and libdraw spaces lines by the
+	 * .font height.  1.35 suits Plan 9's own text; an X client spaces
+	 * its own lines and wants the font's real metrics, which is why
+	 * apexp-sh starts its session fontsrv with -l 1.
+	 */
+	f->height = (int)((face->ascender - face->descender) * leading);
+	f->originy = face->descender * leading; // bbox.yMin (or descender)  is negative, because the baseline is y-coord 0
 
 	for(charcode=FT_Get_First_Char(face, &glyph_index); glyph_index != 0;
 		charcode=FT_Get_Next_Char(face, charcode, &glyph_index)) {

@@ -18,7 +18,7 @@
 //
 // **It returns `expected` and `tuple`, which is the LIBRARY's shape, read
 // out of `set/set.h` rather than chosen**: that file's own `insert` is
-// `::std::expected<::std::tuple<iterator, bool>, ::std::std_error>`,
+// `::std::expected<::std::pair<iterator, bool>, ::std::std_error>`,
 // because this library is exception-free and **has no `std::pair` at
 // all**.  So this file matches `set` exactly rather than matching the
 // standard, for the reason `containers/deque.h` gives in full.
@@ -40,6 +40,7 @@
 #ifndef APEXP_STD_CONTAINERS_UNORDERED_SET_H
 #define APEXP_STD_CONTAINERS_UNORDERED_SET_H
 
+#include "../utility/pair/pair.h"
 #include "../common/size_t.h"
 #include "../common/ptrdiff_t.h"
 #include "../error/portable_stl_error.h"
@@ -51,7 +52,14 @@
 #include "../iterator/forward_iterator_tag.h"
 #include "../tuple.stdh"
 #include "../cstdlib.stdh"
+#include "../initializer_list.stdh"
 #include "../new.stdh"
+
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#  include "../language_support/exception/throw_on_true.h"
+#else
+#  include "../language_support/no_exception/throw_on_true.h"
+#endif
 
 namespace std {
 
@@ -150,6 +158,37 @@ public:
 
   unordered_set() noexcept
       : m_buckets{nullptr}, m_nbuckets{0U}, m_size{0U}, m_hash{}, m_eq{} {
+  }
+
+  /**
+   * @brief Constructs the set from a braced list.
+   *
+   * ***THIS IS A GAP AND NOT A DEVIATION, AND THE DIFFERENCE WAS READ
+   * OFF THE OTHER CONTAINERS RATHER THAN CHOSEN.***  `unordered_set'
+   * was written in the `make_*'/`clone()' style because a constructor
+   * that allocates cannot report failure -- and `vector',
+   * `basic_string', `set' and `map' in this same library all have an
+   * `initializer_list' constructor anyway, every one of them resolving
+   * that tension with `throw_on_true<bad_alloc>'.  *So the convention
+   * already admits this constructor; `unordered_set' was simply
+   * missing it*, and re2c's `src/options/opt.h' asks for it about
+   * eighty times through two macro tables.
+   *
+   * The idiom is `set''s, copied whole: insert the range, then throw
+   * if the insert failed.  **EDG's setjmp EH runs on this machine**,
+   * measured by `cxx-ehchain', which is what makes `throw_on_true' a
+   * real report rather than a `terminate'.
+   *
+   * *`deque' has the same gap and nothing has asked for it*, so it is
+   * recorded rather than filled -- see `docs/notes/cxx-library.md'.
+   *
+   * @param init_list The elements.
+   */
+  unordered_set(::std::initializer_list<value_type> init_list) : unordered_set() {
+    for (auto const &elem : init_list) {
+      auto res = this->insert(elem);
+      ::std::throw_on_true<::std::bad_alloc>(!res);
+    }
   }
 
   unordered_set(unordered_set &&other) noexcept
@@ -251,12 +290,12 @@ public:
 
   // `tuple<iterator, bool>' and not `pair', because this library has no
   // `pair' and `set::insert' already answers a tuple.
-  ::std::expected<::std::tuple<const_iterator, bool>, ::std::std_error> insert(
+  ::std::expected<::std::pair<const_iterator, bool>, ::std::std_error> insert(
       t_key const &in_k) {
     const_iterator const found{this->find(in_k)};
     if (found != this->end()) {
-      return ::std::expected<::std::tuple<const_iterator, bool>, ::std::std_error>{
-          ::std::tuple<const_iterator, bool>{found, false}};
+      return ::std::expected<::std::pair<const_iterator, bool>, ::std::std_error>{
+          ::std::pair<const_iterator, bool>{found, false}};
     }
     if (!this->reserve_one()) {
       return ::std::unexpected<::std::std_error>{::std::std_error::allocate_error};
@@ -273,8 +312,8 @@ public:
     ::new (static_cast<void *>(&n->m_value)) t_key(in_k);
     m_buckets[b] = n;
     ++m_size;
-    return ::std::expected<::std::tuple<const_iterator, bool>, ::std::std_error>{
-        ::std::tuple<const_iterator, bool>{
+    return ::std::expected<::std::pair<const_iterator, bool>, ::std::std_error>{
+        ::std::pair<const_iterator, bool>{
             const_iterator{m_buckets, m_nbuckets, b, n}, true}};
   }
 

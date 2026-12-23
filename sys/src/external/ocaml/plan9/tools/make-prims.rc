@@ -2,7 +2,14 @@
 echo '#define CAML_INTERNALS'
 echo '#include "caml/mlvalues.h"'
 echo '#include "caml/prims.h"'
-sed 's/.*/extern value &();/' primitives
+# ***`$1', NOT `primitives'.***  The other two `sed' calls below read
+# `$1' and this one read a literal `primitives' in the CURRENT
+# directory -- and `cmd/ocaml/mkfile' runs this from its own directory
+# with `byterun/primitives' as the argument, so the file is not there.
+# The externs were then simply ABSENT from `prims.c', and every name in
+# `caml_builtin_cprim[]' below is an undeclared identifier used as a
+# value: a C error far from the line that caused it.
+sed 's/.*/extern value &();/' $1
 echo 'c_primitive caml_builtin_cprim[] = {'
 sed 's/.*/	&,/' $1
 echo '	 0 };'

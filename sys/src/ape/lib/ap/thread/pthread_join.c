@@ -10,6 +10,7 @@
 // Waitmsg from lib.h --> ../plan9/sys9.h
 
 extern int	_AWAIT(char*, int);
+extern void	_waitsave(Waitmsg*);
 
 static Waitmsg*
 _wait(void)
@@ -76,9 +77,12 @@ pthread_join(pthread_t t, void **ret)
 
 	while((msg=_wait()) != NULL){
 		pid = msg->pid;
-		free(msg);
-		if(pid == t)
+		if(pid == t){
+			free(msg);
 			break;
+		}
+		/* somebody else's: a waitpid() may still ask for it */
+		_waitsave(msg);
 	}
 	lock(&priv->l);
 	if(priv->exited){

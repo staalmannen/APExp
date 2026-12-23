@@ -1,0 +1,19 @@
+#!/bin/rc
+# qjs-node -- run a CommonJS program on QuickJS with qpm's Node layer.
+#
+#	qjs-node app.js args...
+#	qjs-node -e 'console.log(require("lodash").chunk([1,2,3], 2))'
+#	qjs-node --builtins		list the built-in modules it knows
+#
+# require(), process, Buffer, console, timers, and path, fs, util,
+# events, assert, os, tty, child_process (*Sync), crypto, zlib
+# (decompression), url (file URLs).  Not node: no stream, http, net or
+# ES-module packages, and it is deliberately not called `node', so that
+# a build asking `node --version' is not told there is a real one.
+rfork e
+if(~ $#QPMROOT 0) QPMROOT=/sys/lib/qpm
+if(! test -f $QPMROOT/bin/node-qjs.js){
+	echo 'qjs-node: no qpm in '^$QPMROOT^' -- run inside apexp-sh, or set QPMROOT' >[1=2]
+	exit noqpm
+}
+exec qjs --std -m $QPMROOT/bin/node-qjs.js $*

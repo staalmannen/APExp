@@ -2,11 +2,88 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdarg.h>
+#include <stdlib.h>	/* getenv */
+#include <string.h>
 #include "sys9.h"
 
 /*
- * BUG: advisory locking not implemented
+ * ADVISORY RECORD LOCKS ARE ACCEPTED AND NOT ENFORCED.
+ *
+ * Plan 9 has no byte-range locks and no way to build them: 9P has no
+ * lock message, and the one exclusion the kernel offers (DMEXCL, the
+ * `l' mode bit) is a different contract -- it refuses a second OPEN,
+ * it is set on the FILE rather than taken by a process, and it would
+ * turn a caller's advisory lock into a mandatory one on everybody.
+ *
+ * F_GETLK/F_SETLK/F_SETLKW used to answer EINVAL, which is the
+ * stub-answers-FAILURE family again: a caller cannot tell "this
+ * platform has no locks" from "somebody holds the lock", and the
+ * ordinary caller retries and then gives up.  NetHack's lock_file()
+ * did exactly that on `perm' -- ten retries, then "Some other process
+ * has an unnatural grip" -- on a file nobody held, and no chmod could
+ * help because the call never looked at the file.
+ *
+ * So the default is the answer that lets ordinary code run: SETLK and
+ * SETLKW succeed, and GETLK reports F_UNLCK, "nothing would conflict".
+ * WHAT THAT COSTS, recorded rather than hidden: two processes that rely
+ * on the lock for mutual exclusion get none.  For the usual caller --
+ * one program guarding its own files against a second copy of itself
+ * on a single-user machine -- that is the same outcome as a free lock.
+ * `$APEXP_FCNTLLOCK=strict' restores the refusal, the `$APEXP_STATVFS'
+ * idiom (`stat/statvfs.c').
+ *
+ * The argument is a POINTER for these three commands.  It used to be
+ * fetched as `int' along with everyone else's, which on amd64 keeps the
+ * low 32 bits of a 64-bit address; harmless only while nothing read it.
  */
+static int lockstrict = -1;
+
+static int
+fcntllock_strict(void)
+{
+	char *s;
+
+	if(lockstrict < 0){
+		s = getenv("APEXP_FCNTLLOCK");
+		lockstrict = s != 0 && strcmp(s, "strict") == 0;
+	}
+	return lockstrict;
+}
+
+static int
+fcntllock(Fdinfo *fi, int cmd, struct flock *fl)
+{
+	if(fcntllock_strict())
+		return EINVAL;
+	if(fl == 0)
+		return EFAULT;
+	switch(fl->l_type){
+	case F_RDLCK:
+	case F_WRLCK:
+	case F_UNLCK:
+		break;
+	default:
+		return EINVAL;
+	}
+	switch(fl->l_whence){
+	case SEEK_SET:
+	case SEEK_CUR:
+	case SEEK_END:
+		break;
+	default:
+		return EINVAL;
+	}
+	/* POSIX: a lock needs the matching access mode, or EBADF. */
+	if(cmd != F_GETLK){
+		if(fl->l_type == F_RDLCK && (fi->oflags&O_ACCMODE) == O_WRONLY)
+			return EBADF;
+		if(fl->l_type == F_WRLCK && (fi->oflags&O_ACCMODE) == O_RDONLY)
+			return EBADF;
+	}
+	if(cmd == F_GETLK)
+		fl->l_type = F_UNLCK;	/* nothing would block it */
+	return 0;
+}
 
 #define OFL (O_ACCMODE|O_NONBLOCK|O_APPEND)
 
@@ -15,13 +92,19 @@ fcntl(int fd, int cmd, ...)
 {
 	int arg, i, ans, err;
 	Fdinfo *fi, *fans;
+	struct flock *fl;
 	va_list va;
 	unsigned long oflags;
 
 	err = 0;
 	ans = 0;
+	arg = 0;
+	fl = 0;
 	va_start(va, cmd);
-	arg = va_arg(va, int);
+	if(cmd == F_GETLK || cmd == F_SETLK || cmd == F_SETLKW)
+		fl = va_arg(va, struct flock *);
+	else
+		arg = va_arg(va, int);
 	va_end(va);
 	fi = &_fdinfo[fd];
 	if(fd<0 || fd>=OPEN_MAX || !(fi->flags&FD_ISOPEN))
@@ -180,7 +263,7 @@ fcntl(int fd, int cmd, ...)
 		case F_GETLK:
 		case F_SETLK:
 		case F_SETLKW:
-			err = EINVAL;
+			err = fcntllock(fi, cmd, fl);
 			break;
 		}
 	if(err){
@@ -200,6 +283,17 @@ fcntl(int fd, int cmd, ...)
  */
 int
 _dupmark(void)
+{
+	return 1;
+}
+
+/*
+ * Version marker for `fcntllock-test.c': a libap whose F_SETLK still
+ * answers EINVAL does not define this, so the test will not link
+ * against it.
+ */
+int
+_fcntllockmark(void)
 {
 	return 1;
 }

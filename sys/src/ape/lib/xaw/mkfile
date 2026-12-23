@@ -1,0 +1,73 @@
+# libXaw 1.0.16 (Xaw7) on libXmu, libXt and libxshim.  Upstream sources are in
+# sys/src/external/xaw; the headers are installed in sys/include/ape/X11/Xaw.
+#
+# Not in the default build yet: build it by hand after libxshim.a, libXt.a and
+# libXmu.a,
+#	cd sys/src/ape/lib/xaw
+#	mk install
+
+APEXPROOT=../../../../../
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+XAWSRC=$APEXPROOT/sys/src/external/xaw
+
+LIB=$APEXPROOT/$objtype/lib/ape/libXaw.a
+
+# libXaw7_la_SOURCES in upstream's src/Makefile.am: COMMON_SOURCES and Tip.c
+OFILES=\
+	Actions.$O\
+	AllWidgets.$O\
+	AsciiSink.$O\
+	AsciiSrc.$O\
+	AsciiText.$O\
+	Box.$O\
+	Command.$O\
+	Converters.$O\
+	Dialog.$O\
+	DisplayList.$O\
+	Form.$O\
+	Grip.$O\
+	Label.$O\
+	List.$O\
+	MenuButton.$O\
+	MultiSink.$O\
+	MultiSrc.$O\
+	OS.$O\
+	Paned.$O\
+	Panner.$O\
+	Pixmap.$O\
+	Porthole.$O\
+	Repeater.$O\
+	Scrollbar.$O\
+	Simple.$O\
+	SimpleMenu.$O\
+	Sme.$O\
+	SmeBSB.$O\
+	SmeLine.$O\
+	StripChart.$O\
+	Text.$O\
+	TextAction.$O\
+	TextPop.$O\
+	TextSink.$O\
+	TextSrc.$O\
+	TextTr.$O\
+	Tip.$O\
+	Toggle.$O\
+	Tree.$O\
+	Vendor.$O\
+	Viewport.$O\
+	XawI18n.$O\
+	XawIm.$O\
+	XawInit.$O\
+
+HFILES=\
+	config.h\
+
+<$APEXPROOT/sys/src/cmd/mksyslib
+
+CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DHAVE_CONFIG_H -I.
+
+# the sources are in the import, so the source directory is named here
+%.$O: $XAWSRC/src/%.c
+	$CC $CFLAGS -o $stem.$O $prereq

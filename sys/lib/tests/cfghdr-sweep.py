@@ -85,6 +85,13 @@ if not os.path.isdir(os.path.join(ROOT, 'sys', 'src', 'ape')):
 PAIRS = [
     ('sys/src/external/php/main/php_config.h.in',
      'sys/src/ape/cmd/php/cfg/main/php_config.h'),
+    # re2c 4.6.  Its template is small -- 26 `#undef' and not one
+    # `#define' -- so this pair has nothing to find today; it is here
+    # because a VERSION BUMP is exactly when verbatim text appears,
+    # and a pair that is only added after it bites has already cost
+    # the round it exists to save.
+    ('sys/src/external/c++/re2c/config.h.in',
+     'sys/src/ape/c++/re2c/config.h'),
 ]
 
 DEFINE = re.compile(r'^\s*#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)')
