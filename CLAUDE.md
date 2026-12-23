@@ -282,6 +282,12 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`inline-test`** (`static inline` EXPANSION, David Arroyo's series
+plus the four bugs php found in it -- an inlined local outside the
+frame, the caller's scope left open, `p += f()` and a call in a struct
+initialiser; **it cannot tell whether anything was inlined**, a stock
+compiler passes it, so read `6c -S inline-test.c | grep CALL` beside
+it; `docs/notes/kencc.md` has the rest).
 **`promote-test`** (the integer promotions are VALUE-preserving:
 `cc/sub.c`'s `tab` kept unsignedness, so `int >= unsigned char` compared
 unsigned and Lua 5.5's `freereg(fs, -1)` wrapped a register count --

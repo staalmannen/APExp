@@ -3624,3 +3624,101 @@ code that relied on the old rule -- Plan 9 code that wrote
 `if(c >= x)` with an `int c < 0` and a `uchar x` and meant the unsigned
 answer. ANSI has said otherwise since 1989, and gcc and every C library
 this tree vendors assume ANSI.
+
+## Inline expansion: David Arroyo's series, and the four bugs php found in it
+
+**`static inline` functions are EXPANDED now, on eight of the ten
+backends; `1c` and `2c` compile every inline as an ordinary call.** The mechanism is David
+Arroyo's three-patch series (`!!WIP!! 6c: inline function support`,
+`6c: move inline to garb, emit inlines for recursion`, `cc: do not
+expand backup copy of inline functions`), posted to the 9front list in
+November 2026 and imported here as his commits with four context
+conflicts fixed by hand. `cc/inl.c` records an inline function's body
+at its definition (`markinl`), and `iexpand` walks every OTHER
+function's body and hangs a substituted copy of the callee off each
+call node (`n->iblock`); `pgen.c`'s `igen` then emits that block, with
+each `return v` turned into `nn = v; goto end`. **The out-of-line copy
+is always emitted too**, so recursion, an address taken, and a backend
+that does not handle `iblock` all still work, as calls.
+
+***As posted it compiled small cases correctly and broke 299 of
+php's 581 translation units.*** Four bugs, all found by
+`hostkencc/php-mirror.sh --compile` and each reduced to a few lines:
+
+1. **`replaydcl` left blocks open.** When the callee's declaration
+   list ran out inside a nested block, the blocks it had opened were
+   never closed, so the CALLER's scope stack stayed one level deep
+   for the rest of the file -- and a `struct X {...}` written later at
+   file scope made a new tag instead of completing the existing
+   `typedef struct X X`. php's message was `incomplete structure`, 640
+   of them, far from any inline. *Fixed by pairing every `markdcl`
+   with its `revertdcl`.* 299 -> 7.
+2. **An inlined local was relocated the wrong way.** `relocate`
+   shifted it by `old - new`, so `int t[4]` inside an inline landed
+   at POSITIVE offsets off `SP` -- outside the frame, a silent write
+   over the caller's caller. No compile error at all; found by
+   reading `6c -S`. Also, one name declared in two sibling blocks of
+   the callee was shifted twice, so each relocated local gets its own
+   symbol now. `inline-test` case 3 has canaries around it.
+3. **`return v` was assigned to a destination of the wrong type.**
+   `p += f()` hands `cgen` a register typed like `p`, and `tcom` folds
+   `(uintptr_t)f()` into the call node's own type. A real call only
+   MOVES bits from the return register, so that never mattered; an
+   inlined `nn = v` is a typed assignment and refused it. `igen` now
+   writes `nn = (nn's type)(declared return type)v` -- the conversion
+   the `return` itself performs, then the one the destination wants.
+4. **A call inside a struct initialiser was type-checked twice.**
+   `isstruct` runs `tcom` over an initialiser while the declaration
+   is being PARSED, long before `iexpand` sees the function, and the
+   arguments copied out of such a call went through `tcom` again with
+   the expansion -- which is not idempotent: a lowered `f->prev` loses
+   its member. Arguments copied from a tree already under an
+   `ODOTDOT` are wrapped in one, which `tcom` takes as done.
+
+**And one design change, which is the half worth remembering**:
+patch 2 made `inline` a type QUALIFIER (`GINLINE` in `garb`), so it
+attached to the declaration's BASE type -- `char` in
+`inline char *f()`, which was therefore never inlined -- and
+`inline const` was a combination `simpleg` did not know, so it
+answered `GXXX` and **dropped the const** with it. It also leaked into
+user-visible types (`INLINE UVLONG` in a diagnostic). `inline` is not
+a property of a type but of a function DEFINITION, so it now travels
+beside the type: `types` sets `$$.inl`, `ctlist` copies it to
+`lastinline`, and the function-definition rule copies that to
+`thisfninl`. `GINLINE` and `isinline()` are gone.
+
+**Variadic and old-style functions are never expanded**: the extra
+arguments have nowhere to go and `va_start` has no frame to walk.
+They stay calls, through the emitted copy -- `inline-test` case 16
+was written for this and caught that the check had not been built.
+
+**Measured**: php 581 of 581 and clisp 31 of 31 under the host `6c`;
+`agree.c` byte-identical on all ten backends but `7c`, which runs out
+of memory on the host before and after alike; `--probe` gives the
+recorded answer (`kc` and `vc` at `:242`, upstream's); and
+`inline-test.c` 0 failures on gcc at `-O0` and `-O2` and compiles on
+`6c`, `8c` and `7c`. ***NOT measured: a single run of inlined code on
+Plan 9.*** Everything above is the compiler accepting its input and
+`-S` reading right. `inline-test` on the VM is the first thing that
+says whether the generated code works, and php -- every
+`zend_always_inline` is now expanded -- the second.
+
+**Expression-level calls on the other backends**: `5c 7c 8c 9c kc qc
+vc` carry 6c's `iblock` branch in `cgen` and `sugen` (and `qc`'s
+`cgen64`). Where a 64-bit value lives in a REGISTER PAIR -- `5c`, `8c`,
+`qc` -- the body is expanded into a stack temporary and the pair loaded
+from it, exactly as each backend's own call path does (`5c` frees the
+pair around it, `8c` uses `loadpair`, `qc` a `gmove`). A header-free
+file of int, pointer, struct, `uvlong` and `double` returns has no
+reference to any inline helper left on those seven plus 6c. **`kc` and
+`vc` refuse its `uvlong` case**, `unknown op in lcgen: ADD` -- and so
+does a plain `uvlong w(uvlong x) { return x*3 + 1; }` with no inline
+anywhere: the same upstream 64-bit gap `regpair-probe` case 3 records.
+**`1c` and `2c` are left out on purpose**: they have their own `gen()`
+in `sgen.c` and never include `cc/pgen.c`, so they do not expand even
+a statement; the out-of-line copy is the call there. Their `cgen`
+works in register NUMBERS with a `result` argument rather than a
+destination node, so porting `igen` is a different job, not a copy. GNU extended inline
+`asm` is a separate feature and nothing here starts on it: `as`
+translates whole `.s` files, while extended asm needs the compiler to
+bind C operands to registers inside a function.

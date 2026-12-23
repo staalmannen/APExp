@@ -1648,6 +1648,7 @@ Init	qcnamesinit[] =
 	CGCONSTNT,	0,	"CONSTNT",
 	CGVOLATILE,	0,	"VOLATILE",
 	CGNORET,	0,	"NORET",
+	CGINLINE,	0,	"INLINE",
 	-1,		0,	0,
 };
 char*	cnames[NCTYPES];

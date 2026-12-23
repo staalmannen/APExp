@@ -12,6 +12,7 @@ static Type *auto_deduct_type(Node*, Node*);
 	{
 		Type*	t;
 		uchar	c;
+		uchar	inl;
 	} tycl;
 	struct
 	{
@@ -107,6 +108,7 @@ xdecl:
 		lastdcl = T;
 		firstarg = S;
 		thisfnnode = dodecl(xdecl, lastclass, lasttype, $2);
+		thisfninl = lastinline;
 		if(lastdcl == T || lastdcl->etype != TFUNC) {
 			diag($2, "not a function");
 			lastdcl = types[TFUNC];
@@ -115,6 +117,9 @@ xdecl:
 		markdcl();
 		firstdcl = dclstack;
 		argmark($2, 0);
+
+		if(thisfninl)
+			markinl($2, Z);
 	}
 	pdecl
 	{
@@ -126,11 +131,23 @@ xdecl:
 		Node *n;
 
 		fndecls(1);
+
+		if(!thisfninl)
+			iexpand($6);
+
 		n = revertdcl();
 		if(n)
 			$6 = new(OLIST, n, $6);
+
+		if(thisfninl)
+			markinl($2, $6);
+
 		if(!debug['a'] && !debug['Z'])
 			codgen($6, $2);
+
+		thisfnnode = Z;
+		thisfn = T;
+		thisfninl = 0;
 	}
 
 xdlist:
@@ -1178,6 +1195,7 @@ zctlist:
 	{
 		lastclass = CXXX;
 		lasttype = types[TINT];
+		lastinline = 0;
 	}
 |	ctlist
 
@@ -1186,17 +1204,20 @@ types:
 	{
 		$$.t = $1;
 		$$.c = CXXX;
+		$$.inl = 0;
 	}
 |	tname
 	{
 		$$.t = simplet($1);
 		$$.c = CXXX;
+		$$.inl = 0;
 	}
 |	gcnlist
 	{
 		$$.t = simplet($1);
 		$$.c = simplec($1);
 		$$.t = garbt($$.t, $1);
+		$$.inl = ($1.class & BINLINE) != 0;
 	}
 |	complex gctnlist
 	{
@@ -1205,72 +1226,85 @@ types:
 		$$.t = garbt($$.t, $2);
 		if($2.type)
 			diag(Z, "duplicate types given: %T and %Q", $1, $2);
+		$$.inl = ($2.class & BINLINE) != 0;
 	}
 |	tname gctnlist
 	{
 		$$.t = simplet(typebitor($1, $2));
 		$$.c = simplec($2);
 		$$.t = garbt($$.t, $2);
+		$$.inl = ($2.class & BINLINE) != 0;
 	}
 |	tname LCOMPLEXD
 	{
 		/* e.g. double _Complex after "double" reduced to tname */
 		$$.t = types[TCDOUBLE];
 		$$.c = CXXX;
+		$$.inl = 0;
 	}
 |	tname LCOMPLEXF
 	{
 		$$.t = types[TCFLOAT];
 		$$.c = CXXX;
+		$$.inl = 0;
 	}
 |	tname gctnlist LCOMPLEXD
 	{
 		/* e.g. long double _Complex: tname=long, gctnlist=double, LCOMPLEXD */
 		$$.t = types[TCDOUBLE];
 		$$.c = simplec($2);
+		$$.inl = ($2.class & BINLINE) != 0;
 	}
 |	tname gctnlist LCOMPLEXF
 	{
 		$$.t = types[TCFLOAT];
 		$$.c = simplec($2);
+		$$.inl = ($2.class & BINLINE) != 0;
 	}
 |	gcnlist complex zgnlist
 	{
 		$$.t = $2;
 		$$.c = simplec($1);
 		$$.t = garbt($$.t, typebitor($1, $3));
+		$$.inl = ($1.class & BINLINE) != 0;
 	}
 |	gcnlist tname
 	{
 		$$.t = simplet($2);
 		$$.c = simplec($1);
 		$$.t = garbt($$.t, $1);
+		$$.inl = ($1.class & BINLINE) != 0;
 	}
 |	gcnlist tname gctnlist
 	{
 		$$.t = simplet(typebitor($2, $3));
 		$$.c = simplec(typebitor($1, $3));
 		$$.t = garbt($$.t, typebitor($1, $3));
+		$$.inl = (($1.class|$3.class) & BINLINE) != 0;
 	}
 |	gcnlist tname gctnlist LCOMPLEXD
 	{
 		$$.t = types[TCDOUBLE];
 		$$.c = simplec(typebitor($1, $3));
+		$$.inl = (($1.class|$3.class) & BINLINE) != 0;
 	}
 |	gcnlist tname gctnlist LCOMPLEXF
 	{
 		$$.t = types[TCFLOAT];
 		$$.c = simplec(typebitor($1, $3));
+		$$.inl = (($1.class|$3.class) & BINLINE) != 0;
 	}
 |	gcnlist tname LCOMPLEXD
 	{
 		$$.t = types[TCDOUBLE];
 		$$.c = simplec($1);
+		$$.inl = ($1.class & BINLINE) != 0;
 	}
 |	gcnlist tname LCOMPLEXF
 	{
 		$$.t = types[TCFLOAT];
 		$$.c = simplec($1);
+		$$.inl = ($1.class & BINLINE) != 0;
 	}
 
 tlist:
@@ -1286,6 +1320,7 @@ ctlist:
 	{
 		lasttype = $1.t;
 		lastclass = $1.c;
+		lastinline = $1.inl;
 	}
 
 complex:
@@ -1553,13 +1588,13 @@ cname:	/* class words */
 |	LTYPEDEF { $$ = (Spec){0, BTYPEDEF}; }
 |	LTYPESTR { $$ = (Spec){0, BTYPESTR}; }
 |	LREGISTER { $$ = (Spec){0, BREGISTER}; }
-|	LINLINE { $$ = (Spec){0, 0}; }
 
 gname:	/* garbage words */
 	LCONSTNT { $$ = (Spec){0, BCONSTNT}; }
 |	LVOLATILE { $$ = (Spec){0, BVOLATILE}; }
 |	LRESTRICT { $$ = (Spec){0, 0}; }
 |	LNORET { $$ = (Spec){0, BNORET}; }
+|	LINLINE { $$ = (Spec){0, BINLINE}; }
 |	LALIGNAS '(' cexpr ')'
 	{
 		/* _Alignas(constant-expression) */
