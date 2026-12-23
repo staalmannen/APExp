@@ -22,7 +22,6 @@
 #include "priv.h"
 
 extern int	_muxsid;
-extern void	_killmuxsid(void);
 
 /*
  * replace the fd with a pipe and start a process to
@@ -32,7 +31,7 @@ static int
 listenproc(Rock *r, int fd)
 {
 	char listen[Ctlsize], name[Ctlsize], *net, *p;
-	int cfd, nfd, dfd, pfd[2], i, pid;
+	int cfd, nfd, dfd, pfd[2], i, pid, sid;
 	struct stat d;
 	Rock *nr;
 	void *v;
@@ -67,25 +66,32 @@ listenproc(Rock *r, int fd)
 	r->dev = d.st_dev;
 
 	/* start listening process */
-	switch(pid = fork()){
+	/*
+	 * Not fork(): it is no child that wait() should know of, nor one to
+	 * run the pthread_atfork() functions for.
+	 */
+	_helpers();
+	sid = _muxsid;
+	switch(pid = _RFORK(RFENVG|RFFDG|RFPROC|RFNOWAIT)){
 	case -1:
 		close(pfd[1]);
 		close(nfd);
 		return -1;
 	case 0:
-		if(_muxsid == -1) {
+		_detachbuf();
+		_sessleader = 0;
+		if(sid == -1) {
 			_RFORK(RFNOTEG);
-			_muxsid = getpgrp();
+			sid = getpgrp();
 		} else
-			setpgid(getpid(), _muxsid);
-		while(_RENDEZVOUS(r, (void*)_muxsid) == (void*)~0)
+			setpgid(getpid(), sid);
+		while(_RENDEZVOUS(r, (void*)sid) == (void*)~0)
 			;
 		break;
 	default:
 		while((v = _RENDEZVOUS(r, 0)) == (void*)~0)
 			;
 		_muxsid = (int)v;
-		atexit(_killmuxsid);
 		/*
 		 * REMEMBER WHO IS LISTENING, so that close() can end it.
 		 * The socket descriptor is a pipe from here on and the
@@ -192,32 +198,8 @@ listenproc(Rock *r, int fd)
 		close(dfd);
 
 	/*
-	 * _exit, NOT exit -- A FORKED CHILD MUST NOT RUN THE PARENT'S
-	 * atexit HANDLERS, and this one used to.
-	 *
-	 * It got away with it only because it never reached this line:
-	 * before the close(fd) above, the read never returned and the
-	 * process never left the loop. Making it exit correctly is what
-	 * exposed the second half of the bug.
-	 *
-	 * The handlers it inherits are _buf.c's. _killmuxsid is guarded --
-	 * `_mainpid == getpid()` -- and so does nothing here. **
-	 * _killtimerproc is NOT**, and it is `kill(timerpid, SIGKILL)` on
-	 * a pid inherited straight from the parent, so this process was
-	 * killing the parent's TIMER. After that `timerpid` is still > 0,
-	 * so _resettimer() only ever signals a corpse and no timeout ever
-	 * fires again: every blocking select() that needs the timer to
-	 * wake it waits for ever.
-	 *
-	 * Measured: tcl-fileevent-test.tcl section 7c stopped reporting
-	 * TIMEOUT and began to FREEZE the moment the listener started
-	 * exiting, with `at: waitfor` the last line printed and the
-	 * handler never reached -- a `vwait` with a 3000ms `after` on it
-	 * that never came back, which can only mean the event loop was
-	 * never re-entered.
-	 *
-	 * _copyproc two hundred lines away in _buf.c has always said
-	 * _exit(0), for exactly this reason.
+	 * _exit, NOT exit: a forked child must not run the parent's
+	 * atexit() functions.
 	 */
 	_exit(0);
 	return 0;

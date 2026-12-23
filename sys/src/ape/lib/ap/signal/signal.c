@@ -100,7 +100,7 @@ _notehandler(void *v, char *msg)
 	Ureg *u = v;
 	int i;
 	void (*f)(int);
-	extern void _doatexits(void);
+	extern void (*_killhelpers)(void);
 	extern void _notetramp(int, void(*)(int, char*, Ureg*), Ureg*, char*);
 
 	if(_finishing)
@@ -126,7 +126,13 @@ _notehandler(void *v, char *msg)
 			return 0;
 		}
 	}
-	_doatexits();
+	/*
+	 * Not the atexit() functions: a signal does not run them, and they
+	 * could need a lock that we interrupted ourselves holding, such as
+	 * malloc's.
+	 */
+	if(_killhelpers)
+		(*_killhelpers)();
 	_NOTED(1);	/* NDFLT */
 	return 0;
 }

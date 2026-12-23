@@ -96,9 +96,10 @@ struct in_addr {
 #define	IN_EXPERIMENTAL(i)	(((long)(i) & 0xe0000000) == 0xe0000000)
 #define	IN_BADCLASS(i)		(((long)(i) & 0xf0000000) == 0xf0000000)
 
-#define	INADDR_ANY		(unsigned long)0x00000000
-#define	INADDR_BROADCAST	(unsigned long)0xffffffff	/* must be masked */
-#define INADDR_NONE		(unsigned long)0xffffffff	/* -1 return */
+#define	INADDR_ANY		((unsigned long)0x00000000)
+#define	INADDR_BROADCAST	((unsigned long)0xffffffff)	/* must be masked */
+#define	INADDR_LOOPBACK		((unsigned long)0x7f000001)
+#define INADDR_NONE		((unsigned long)0xffffffff)	/* -1 return */
 
 #define	IN_LOOPBACKNET		127			/* official! */
 

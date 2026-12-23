@@ -26,12 +26,12 @@ typedef struct Muxseg {
 
 static Muxseg *mux = 0;			/* shared memory segment */
 
-/* _muxsid and _killmuxsid are known in libbsd's listen.c */
+/* _muxsid is known in listen.c */
 int _muxsid = -1;			/* group id of copy processes */
-static int _mainpid = -1;
+static int _mainpid = -1;		/* the process they belong to */
 static int timerpid = -1;		/* pid of a timer process */
 
-void _killmuxsid(void);
+extern void (*_killhelpers)(void);
 static void _copyproc(int, Muxbuf*);
 static void _timerproc(void);
 static void _resettimer(void);
@@ -152,7 +152,6 @@ _startbuf(int fd)
 		}
 		mux = m;
 		/* segattach has returned zeroed memory */
-		atexit(_killmuxsid);
 	}
 
 	if(fd < 0)
@@ -240,8 +239,7 @@ Found:
 	b->readwait = 0;
 	b->ondemand = (f->flags & FD_ISTTY) != 0;
 	b->fd = fd;
-	if(_mainpid == -1)
-		_mainpid = getpid();
+	_helpers();
 	if((pid = _RFORK(RFFDG|RFPROC|RFNOWAIT)) == 0){
 		/* copy process ... */
 		if(_muxsid == -1) {
@@ -302,7 +300,6 @@ void
 _closebuf(int fd)
 {
 	Muxbuf *b;
-	int i;
 
 	b = _fdinfo[fd].buf;
 	if(b == 0 || mux == 0)
@@ -310,8 +307,7 @@ _closebuf(int fd)
 	lock(&mux->lock);
 	if(b->fd == fd){
 		b->fd = -1;
-		for(i=0; i<10 && kill(b->copypid, SIGKILL)==0; i++)
-			_SLEEP(1);
+		_killwait(b->copypid);
 	}
 	unlock(&mux->lock);
 }
@@ -811,29 +807,33 @@ alarmed(int)
 /* a little over an hour */
 #define LONGWAIT 4000001
 
+/*
+ * End the timer, the copy processes and the listeners, if they are ours: a
+ * child of fork() inherits the numbers.
+ */
 static void
-_killtimerproc(void)
+killhelpers(void)
 {
-	/*
-	 * ONLY THE PROCESS THAT FORKED THE TIMER MAY KILL IT, which is
-	 * the guard _killmuxsid beside this has always had and this one
-	 * did not. Both are atexit handlers, so both are inherited by
-	 * every fork; the asymmetry meant any forked child that left
-	 * through exit() rather than _exit() took the parent's timer with
-	 * it, and `timerpid` stayed > 0 afterwards so _resettimer() went
-	 * on signalling a corpse -- no timeout ever firing again, and
-	 * every blocking select() that needed one waiting for ever.
-	 *
-	 * ap/network/listen.c's listener process is where that was
-	 * measured, and it says _exit(0) now, which is the real fix. This
-	 * closes the class rather than the instance: the next child to
-	 * leave through exit() should not be able to do it again.
-	 */
-	if(timerpid > 0 && (_mainpid == getpid() || _mainpid == -1)){
-		_apdbg("timer: _killtimerproc is ending it", "pid", timerpid,
+	if(_mainpid != getpid())
+		return;
+	_mainpid = -1;
+	if(timerpid > 0){
+		_apdbg("timer: killhelpers is ending it", "pid", timerpid,
 			"by", getpid());
-		kill(timerpid, SIGKILL);
+		if(kill(timerpid, SIGKILL) < 0)
+			_killwait(timerpid);	/* no room for the note? */
 	}
+	if(_muxsid != -1)
+		kill(-_muxsid, SIGTERM);
+}
+
+/* this process is going to have some */
+void
+_helpers(void)
+{
+	if(_mainpid == -1)
+		_mainpid = getpid();
+	_killhelpers = killhelpers;
 }
 
 static void
@@ -869,19 +869,9 @@ _timerproc(void)
 	}
 	/* parent process continues */
 	if(timerpid > 0){
-		atexit(_killtimerproc);
+		_helpers();
 		while(_RENDEZVOUS(&timerpid, 0) == (void*)~0)
 			;
-		/*
-		 * WHO MAKES A TIMER AND WHO ENDS ONE. _resettimer() has now
-		 * been seen restarting a dead timer TWICE in one run of
-		 * socket.test, so something is killing them and nothing
-		 * records what. These two lines and the one in
-		 * _killtimerproc are the whole instrument: if the kill comes
-		 * from that handler, the next debug run names the process
-		 * that ran it; if it does not, the killer is somewhere else
-		 * and that is worth knowing too.
-		 */
 		_apdbg("timer: forked", "pid", timerpid, "by", getpid());
 	}
 }
@@ -889,42 +879,25 @@ _timerproc(void)
 /*
  * WAKE THE TIMER -- AND NOTICE IF THERE IS NO LONGER ONE.
  *
- * This was `kill(timerpid, SIGALRM);' and nothing else, and the comment
- * on _killtimerproc above already described what that costs: once
- * `timerpid' names a process that no longer exists, every reset signals
- * a corpse, no timeout ever fires again, and every blocking select()
- * that needs one waits for ever.
- *
- * MEASURED, not deduced. Tcl's socket_inet-2.11 froze with acid showing
- * the interpreter at _buf.c:544 -- select's own rendezvous -- and the
- * frame's arguments showing `timeout' non-null and `t' 200ms. So a
- * timer HAD been armed. `ps' then showed seven tcltest processes and
- * not one in `Sleep', which is where a live timer process sits. The
- * timer was gone and this function was signalling nothing.
- *
- * What killed it is still unknown, and that is exactly why this is
- * written as a repair rather than as a guard against a particular
- * cause: the failure is total (nothing times out, ever, in that
- * process) and the recovery is cheap and local. A second timer would
- * be leaked if kill() ever failed on a LIVE process, which is bounded
- * and far better than the alternative.
+ * A timer was seen to be gone in Tcl's socket_inet-2.11, and nothing
+ * timed out from then on.  What killed it was a listener: when one died
+ * of the note that close() sent it, it ran the parent's atexit()
+ * functions, and in a child nothing kept those from killing all of the
+ * parent's helpers.  See killhelpers().
  */
 static void
 _resettimer(void)
 {
-	if(kill(timerpid, SIGALRM) >= 0)
+	/*
+	 * It is gone only if signal 0 fails too.  Otherwise its notes are
+	 * as many as it can hold, any of which will wake it.
+	 */
+	if(kill(timerpid, SIGALRM) >= 0 || kill(timerpid, 0) >= 0)
 		return;
 	_apdbg("resettimer: the timer process is gone, restarting",
 		"was", timerpid, 0, 0);
 	timerpid = -1;
 	_timerproc();
-}
-
-void
-_killmuxsid(void)
-{
-	if(_muxsid != -1 && (_mainpid == getpid() || _mainpid == -1))
-		kill(-_muxsid,SIGTERM);
 }
 
 /* call this on fork(), because reading a BUFFERED fd won't work in child */
@@ -934,6 +907,9 @@ _detachbuf(void)
 	int i;
 	Fdinfo *f;
 
+	_muxsid = -1;
+	_mainpid = -1;
+	timerpid = -1;
 	if(mux == 0)
 		return;
 	_SEGDETACH(mux);
@@ -944,9 +920,6 @@ _detachbuf(void)
 				/* mark 'poisoned' */
 	}
 	mux = 0;
-	_muxsid = -1;
-	_mainpid = -1;
-	timerpid = -1;
 }
 
 static int

@@ -8,6 +8,14 @@
 int _finishing = 0;
 int _sessleader = 0;
 
+/*
+ * Ends the processes that select() and listen() started, once there are
+ * any; see plan9/_buf.c.  The last thing a process does, whether it
+ * exits or is killed, so it is no atexit() function: those are not run
+ * for _exit() or a signal.
+ */
+void (*_killhelpers)(void);
+
 static char exitstatus[ERRMAX];
 
 _Noreturn void
@@ -31,6 +39,8 @@ _finish(int status, char *term)
 		strncpy(exitstatus, term, ERRMAX);
 		exitstatus[ERRMAX-1] = '\0';
 	}
+	if(_killhelpers)
+		(*_killhelpers)();
 	if(_sessleader)
 		kill(0, SIGTERM);
 	_EXITS(exitstatus);

@@ -16,12 +16,14 @@ getpgrp(void)
 
 	pid = getpid();
 	sprintf(fname, "/proc/%d/noteid", pid);
-	f = open(fname, 0);
-	n = read(f, pgrpbuf, sizeof pgrpbuf);
+	f = _OPEN(fname, 0);	/* raw: used from the note handler */
+	n = _READ(f, pgrpbuf, sizeof pgrpbuf - 1);
 	if(n < 0)
 		_syserrno();
-	else
+	else{
+		pgrpbuf[n] = '\0';
 		n = atoi(pgrpbuf);
-	close(f);
+	}
+	_CLOSE(f);
 	return n;
 }
