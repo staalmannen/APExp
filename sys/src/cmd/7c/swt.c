@@ -15,19 +15,20 @@ swit2(C1 *q, int nc, long def, Node *n, Node *tn)
 {
 	C1 *r;
 	int i;
-	long v;
+	vlong v;
 	Prog *sp;
 
 	if(nc >= 3) {
-		i = (q+nc-1)->val - (q+0)->val;
-		if(i > 0 && i < nc*2)
+		/* vlong: labels 2^32 apart are not neighbours */
+		v = (q+nc-1)->val - (q+0)->val;
+		if(v > 0 && v < nc*2)
 			goto direct;
 	}
 	if(nc < 5) {
 		for(i=0; i<nc; i++) {
 			if(debug['K'])
 				print("case = %.8llux\n", q->val);
-			gopcode(OEQ, nodconst(q->val), n, Z);
+			gopcode(OEQ, nodgconst(q->val, n->type), n, Z);
 			patch(p, q->label);
 			q++;
 		}
@@ -40,9 +41,9 @@ swit2(C1 *q, int nc, long def, Node *n, Node *tn)
 	r = q+i;
 	if(debug['K'])
 		print("case > %.8llux\n", r->val);
-	gopcode(OGT, nodconst(r->val), n, Z);
+	gopcode(OGT, nodgconst(r->val, n->type), n, Z);
 	sp = p;
-	gopcode(OEQ, nodconst(r->val), n, Z);	/* just gen the B.EQ */
+	gopcode(OEQ, nodgconst(r->val, n->type), n, Z);	/* just gen the B.EQ */
 	patch(p, r->label);
 	swit2(q, i, def, n, tn);
 
@@ -55,8 +56,8 @@ swit2(C1 *q, int nc, long def, Node *n, Node *tn)
 direct:
 	v = q->val;
 	if(v != 0)
-		gopcode(OSUB, nodconst(v), Z, n);
-	gopcode(OHI, nodconst((q+nc-1)->val - v), n, Z);
+		gopcode(OSUB, nodgconst(v, n->type), Z, n);
+	gopcode(OHI, nodgconst((q+nc-1)->val - v, n->type), n, Z);
 	patch(p, def);
 	gopcode(OCASE, n, Z, tn);
 	for(i=0; i<nc; i++) {

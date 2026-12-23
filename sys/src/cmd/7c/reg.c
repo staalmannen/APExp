@@ -552,6 +552,46 @@ addmove(Reg *r, int bn, int rn, int f)
 		print("%P\t.a%P\n", p, p1);
 }
 
+/*
+ * Accesses to one object at different offsets are different variables
+ * here, and may still overlap: a program that writes x and reads part of
+ * it through a cast pointer.  The store then has no reader and regopt
+ * excises it.  Mark both as addressed, which stops that.  The long story
+ * is at the same function in 6c/reg.c; the test is punoffset-asm.sh.
+ */
+static int
+varwidth(int et)
+{
+	if(et <= TXXX || et >= NTYPE || ewidth[et] <= 0)
+		return -1;	/* unknown: overlaps everything */
+	return ewidth[et];
+}
+
+static void
+varalias(int i, Bits bit)
+{
+	Var *v, *vi;
+	int j, w, wj, z;
+	Bits bitj;
+
+	vi = &var[i];
+	if(vi->sym == S)
+		return;
+	w = varwidth(vi->etype);
+	for(j=0; j<nvar; j++) {
+		v = &var[j];
+		if(j == i || v->sym != vi->sym || v->name != vi->name)
+			continue;
+		wj = varwidth(v->etype);
+		if(w >= 0 && wj >= 0)
+		if(vi->offset + w <= v->offset || v->offset + wj <= vi->offset)
+			continue;
+		bitj = blsh(j);
+		for(z=0; z<BITS; z++)
+			addrs.b[z] |= bit.b[z] | bitj.b[z];
+	}
+}
+
 Bits
 mkvar(Adr *a, int docon)
 {
@@ -616,6 +656,7 @@ out:
 	if(v->etype != et || !(typechlpfd[et] || typev[et]))	/* funny punning */
 		for(z=0; z<BITS; z++)
 			addrs.b[z] |= bit.b[z];
+	varalias(i, bit);
 	if(t == D_CONST) {
 		if(s == S) {
 			for(z=0; z<BITS; z++)

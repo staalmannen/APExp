@@ -844,6 +844,7 @@ void	tmerge(Type*, Sym*);
 void	walkparam(Node*, int);
 void	xdecl(int, Type*, Sym*);
 Node*	contig(Sym*, Node*, long);
+void	symadjust(Sym*, Node*, long);
 
 /*
  * com.c

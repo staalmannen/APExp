@@ -937,6 +937,42 @@ constprop(int as, Adr *c1, Adr *v1, Reg *r)
 	}
 }
 
+/* bytes written by a store of this kind, 16 (the most) when not known */
+static int
+storewidth(int as)
+{
+	switch(as) {
+	case AMOVB:
+	case AMOVBU:
+		return 1;
+	case AMOVH:
+	case AMOVHU:
+		return 2;
+	case AMOVW:
+	case AMOVWU:
+	case AFMOVS:
+		return 4;
+	case AMOV:
+	case AFMOVD:
+		return 8;
+	}
+	return 16;
+}
+
+/*
+ * Does p, a store to a named variable, write any byte of v (stored with
+ * as)?  Comparing the addresses is not enough: a store through a cast
+ * pointer to the upper half of v has another offset.
+ */
+static int
+storeover(Prog *p, int as, Adr *v)
+{
+	if(p->to.name != v->name || p->to.sym != v->sym)
+		return 0;
+	return p->to.offset < v->offset + storewidth(as)
+		&& v->offset < p->to.offset + storewidth(p->as);
+}
+
 /*
  * Registerize loads from local variables:
  *
@@ -973,7 +1009,7 @@ storeprop(int as, Adr *a, Adr *v, Reg *r)
 			return;
 
 		if(p->to.type == D_OREG || p->to.type == D_XPRE || p->to.type == D_XPOST)
-			if(p->to.name <= D_NONE || copyas(&p->to, v))
+			if(p->to.name <= D_NONE || storeover(p, as, v))
 				return;
 
 		if(r->s2)

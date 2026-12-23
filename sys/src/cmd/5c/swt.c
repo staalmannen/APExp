@@ -15,12 +15,13 @@ swit2(C1 *q, int nc, long def, Node *n, Node *tn)
 {
 	C1 *r;
 	int i;
-	long v;
+	vlong v;
 	Prog *sp;
 
 	if(nc >= 3) {
-		i = (q+nc-1)->val - (q+0)->val;
-		if(i > 0 && i < nc*2)
+		/* vlong: labels 2^32 apart are not neighbours */
+		v = (q+nc-1)->val - (q+0)->val;
+		if(v > 0 && v < nc*2)
 			goto direct;
 	}
 	if(nc < 5) {
