@@ -82,11 +82,13 @@ FILE *freopen(const char *name, const char *mode, FILE *f){
 	 * rest of the flags also clears any error and end-of-file left
 	 * over from the old file, which 7.19.5.4 requires.
 	 */
-	f->flags = (f->flags & F_PERM) | f2->flags;
+	f->flags = (f->flags & (F_PERM|F_SVB)) | f2->flags;
 	f->read = f2->read;
 	f->write = f2->write;
 	f->seek = f2->seek;
 	f->close = f2->close;
+	if(f->buf_size != 0)
+		f->lbf = f2->lbf;
 
 	/* Nothing buffered for the old file carries over. */
 	f->rpos = f->rend = 0;

@@ -311,7 +311,8 @@ paid once and not on every import.
 **Added with 0.7, all 0 on APExp and gcc**: `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
-`pthread-join-test`, `fork-thread-test`; on the host `strtodhex-xcheck.c`,
+`pthread-join-test`, `fork-thread-test`, `pthread-exit-test`,
+`helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
 **libap** — `locale-test`, `sigset-test`, `posix-spawn-test`,
@@ -1320,54 +1321,11 @@ silent:
   make enabling it cheap.
 
 **Ports built and running**, each with what is NOT measured:
-- **go** — ***SIX OF SEVEN RUNGS, INCLUDING THE CORRECTNESS ONE.***
-  `sys/lib/tests/go-ladder` reports: `go version go1.4.3 plan9/amd64`;
-  GOROOT/GOOS/GOARCH/CGO_ENABLED all as `-DGOROOT_FINAL` baked them;
-  **`go build` and the binary RUNS**; `go run` runs; and
-  **`go test sort strings` is `ok` for both** — upstream's own
-  assertions against this compiler and runtime, which is the first
-  thing in this port that is a capability rather than a stage.
-  *Rungs 4 and 5 are separate deliberately and both passed, so this is
-  not `miniperl`'s gap.*
-  **The one failure is `go list std`**, and it is specific rather
-  than general: the GC reports `invalid heap pointer`, and the span
-  it names is `0x8d0c000-0x0-0x8d10000` with the object INSIDE it —
-  `start<<PageShift` and `(start+npages)<<PageShift` are both right
-  and **`s->limit` is 0**, which alone fails `mgc0.c:379`. `limit` is
-  written in only two places (`malloc.c:391`, `mcentral.c:204`), and
-  since `start<<PageShift` printed correctly either would have given
-  a non-zero value. The stack is `scanstack` → `gentraceback` →
-  `scanframe`, i.e. the bad word was found **scanning a goroutine's
-  frame**, under `os.(*File).readdir` (`os/dir_plan9.go:15`) —
-  go's own Plan 9 directory path, walking the whole of `$GOROOT/src`.
-  ***THAT `go test` PASSES REFUTES "the collector is broken"***: those
-  test binaries allocate and collect freely. So this is one path, not
-  the runtime.
-  ***`GOGC=off go list std` PRINTS 156, THE RIGHT NUMBER***, so the
-  heap data is fine and it is purely the collector on that path.
-  ***AND THE OBVIOUS READING OF THAT MESSAGE IS WRONG***: `state=2`
-  is `MSpanFree` (`malloc.h:404`), and a free span having `limit` 0
-  is simply what a free span looks like — *the field that looked
-  broken was the one field behaving*. What it actually says is that a
-  word in a goroutine FRAME was scanned as a pointer and points into
-  FREED memory; go1.4 scans stacks PRECISELY, so a non-pointer is
-  scanned only if that frame's STACK MAP claims the slot is one.
-  ***AND THE READDIR PATH IS INNOCENT***, measured:
-  `sys/lib/tests/go-readdir-probe.go` walks `$GOROOT/src` with
-  `runtime.GC()` every 200 entries and completes — 297 dirs, 2759
-  files — **both with the GC on and with `GOGC=off`**. So the frame
-  that is scanned wrongly is elsewhere in `go list std`
-  (`go/build`, the package graph, `matchPackages`), and
-  `os/dir_plan9.go` being at the bottom of the traceback was where
-  the GC happened to fire, not what caused it. *The obvious
-  candidate was refuted by the cheapest instrument available.*
-  **Whose bug it is is NOT established**: go1.4's plan9/amd64 port was
-  new and thinly exercised in that release, so upstream is a live
-  candidate beside `6g`/`6l`, which this tree's `pcc` builds and which
-  this release found four silent miscompiles in. **Out of the default build**; four earlier
-  stops were all this tree's own mkfile (the `bool` keyword, a missing
-  `-c`, Makefile backslashes in a `-D`, `-DPLAN9` doing two unrelated
-  jobs) and are long past.
+- **go** — all of `go-ladder`, `go test sort strings` included. `go list
+  std` used to die in the garbage collector: `esc.c` read its own
+  hexadecimal tags with `atoi`, which on 9front is decimal only
+  (`docs/notes/ports.md`, with the way to build a reference toolchain with
+  gcc and compare).
 - **EDG** — `cpfe` builds, runs, and translates: `c++ -v -K /tmp/t.cpp`
   takes a toy through cpfe and through `cc -c` with no complaint, which
   is the first end-to-end measurement the driver has had. **It then
@@ -4092,6 +4050,11 @@ the index, so that nothing here is a surprise.
   still asks**: every size 0b uses is now under the threshold, so it
   answers 64/64/64 and can only confirm that `mmap` spends no slot.
 - `/dev/snarf` is the clipboard and has no concept of ownership.
+- **A fault is recognised by the text of its note** (`signal/signal.c`), and
+  a kernel with other texts turns SIGSEGV into "exit 1". 9front's `atoi` is
+  decimal only; Plan 9's read `0x` too, and old Plan 9 sources rely on it.
+- **A process has room for five notes**; a `kill()` that fails does not say
+  that the process has gone. Use `_killwait()`.
 - Plan 9 has no loopback unless `ip/ipconfig loopback /dev/null 127.1`
   has been run -- and that belongs in the machine's startup, not in
   `apexp-sh`.
@@ -4297,12 +4260,3 @@ already assumed a 64-bit `dev_t` and becomes correct untouched, and
 perl's hand-maintained `config.h` already declared `ST_INO_SIZE 8` —
 the first hand-maintained capability file in this tree that was right
 while the library was not.
-
-**Open hazards recorded but not measured**: the lost wakeup in
-`select()`'s rendezvous (a copy process reaching EOF before the parent
-sets `selwait`). *(The `_closebuf` "kills ten times without waiting"
-entry was withdrawn: the loop IS the wait -- it ends when `kill` fails
--- and misreading it is what left `_sock_killlisten` without one.)* *(The third -- a closed `socket -server`
-leaving its `listenproc` for ever -- was measured and fixed; see
-`docs/notes/tcl-suite.md`. It had sat here unmeasured while it silently
-decided the result of two tests.)*

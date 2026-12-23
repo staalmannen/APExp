@@ -4,6 +4,8 @@
 /* APExp: stdin/stdout/stderr are defined in stdin.c, stdout.c, stderr.c
  * These are just extern declarations, not definitions */
 
+void __stdio_unread(FILE *);
+
 static void close_file(FILE *f)
 {
 	int locked;
@@ -17,6 +19,7 @@ static void close_file(FILE *f)
 	locked = FFINALLOCK(f);
 	if (f->wpos && f->wbase && f->wpos > f->wbase && f->write)
 		f->write(f, 0, 0);
+	__stdio_unread(f);
 	if (locked)
 		__unlockfile(f);
 }
@@ -27,6 +30,7 @@ void __stdio_exit(void)
 	FILE **head;
 
 	/* Flush the static streams first (not in OFL list) */
+	close_file(stdin);
 	close_file(stdout);
 	close_file(stderr);
 

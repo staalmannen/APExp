@@ -37,23 +37,19 @@ static off_t mseek(FILE *f, off_t off, int whence)
 	return c->pos = base+off;
 }
 
+/* the caller has the buffer: getc and fread fill it from here */
 static size_t mread(FILE *f, unsigned char *buf, size_t len)
 {
 	struct cookie *c = f->cookie;
-	size_t rem = c->len - c->pos;
-	if (c->pos > c->len) rem = 0;
-	if (len > rem) {
-		len = rem;
+	size_t rem = c->pos < c->len ? c->len - c->pos : 0;
+
+	if (len > rem) len = rem;
+	if (len == 0) {
 		f->flags |= F_EOF;
+		return 0;
 	}
 	memcpy(buf, c->buf+c->pos, len);
 	c->pos += len;
-	rem -= len;
-	if (rem > f->buf_size) rem = f->buf_size;
-	f->rpos = f->buf;
-	f->rend = f->buf + rem;
-	memcpy(f->rpos, c->buf+c->pos, rem);
-	c->pos += rem;
 	return len;
 }
 

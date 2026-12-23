@@ -220,6 +220,25 @@ vfprintf(FILE *f, const char *s, va_list args)
 {
 	int tfl, flags, width, precision;
 
+	if(f->buf_size == 0){
+		/* unbuffered (stderr): one write, not one for each byte */
+		unsigned char b[512], *buf;
+		int n;
+
+		buf = f->buf;
+		f->buf = b;
+		f->buf_size = sizeof b;
+		f->wpos = f->wbase = f->wend = 0;
+		n = vfprintf(f, s, args);
+		if(f->wpos > f->wbase)
+			f->write(f, 0, 0);
+		if(ferror(f))
+			n = -1;
+		f->buf = buf;
+		f->buf_size = 0;
+		f->wpos = f->wbase = f->wend = 0;
+		return n;
+	}
 	nprint = 0;
 	while(*s){
 		if(*s != '%'){

@@ -10,7 +10,7 @@ int fputs(const char *s, FILE *f)
 	_FLOCK(f);
 
 	len = strlen(s);
-	if (f->write(f, (const unsigned char *)s, len) != len) {
+	if (__fwritex((const unsigned char *)s, len, f) != len) {
 		_FUNLOCK(f);
 		return EOF;
 	}
