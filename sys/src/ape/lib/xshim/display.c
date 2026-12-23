@@ -116,8 +116,9 @@ xs_traceflag(char *name, int *cache)
 
 	if(*cache < 0){
 		e = getenv(name);
+		/* APE's getenv returns a pointer into environ, not a copy, so
+		 * it is NOT freed here (xs_prop.c and xs_xdisplay.c agree) */
 		*cache = e != nil && *e != 0 && strcmp(e, "0") != 0;
-		free(e);
 	}
 	return *cache;
 }
