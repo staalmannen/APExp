@@ -133,6 +133,7 @@ _startbuf(int fd)
 	Muxbuf *b;
 	void *v;
 	Muxseg *m;
+	sigset_t all, mask;
 
 	if(mux == 0){
 		if(_RFORK(RFREND) == -1){
@@ -240,6 +241,12 @@ Found:
 	b->ondemand = (f->flags & FD_ISTTY) != 0;
 	b->fd = fd;
 	_helpers();
+	/*
+	 * Killed from here on, we would leave a process that is in no group
+	 * yet, waiting for us or for the lock.
+	 */
+	sigfillset(&all);
+	sigprocmask(SIG_BLOCK, &all, &mask);
 	if((pid = _RFORK(RFFDG|RFPROC|RFNOWAIT)) == 0){
 		_ishelper();
 		/* copy process ... */
@@ -272,6 +279,7 @@ Found:
 		_syserrno();
 		b->fd = -1;
 		unlock(&mux->lock);
+		sigprocmask(SIG_SETMASK, &mask, 0);
 		if(_apdbgon())
 			_apdbg("_startbuf: fork of copy process failed",
 				"fd", fd, "errno", errno);
@@ -287,6 +295,7 @@ Found:
 	while((v = _RENDEZVOUS(&b->copypid, 0)) == (void*)~0)
 		;
 	_muxsid = (uintptr_t)v;
+	sigprocmask(SIG_SETMASK, &mask, 0);
 
 	/* leave fd open in parent so system doesn't reuse it */
 	return 0;
@@ -841,7 +850,10 @@ static void
 _timerproc(void)
 {
 	int i;
+	sigset_t all, mask;
 
+	sigfillset(&all);
+	sigprocmask(SIG_BLOCK, &all, &mask);	/* see _startbuf */
 	if((timerpid = _RFORK(RFFDG|RFPROC|RFNOWAIT)) == 0){
 		_ishelper();
 		/* timer process */
@@ -876,6 +888,7 @@ _timerproc(void)
 			;
 		_apdbg("timer: forked", "pid", timerpid, "by", getpid());
 	}
+	sigprocmask(SIG_SETMASK, &mask, 0);
 }
 
 /*

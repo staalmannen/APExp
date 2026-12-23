@@ -312,7 +312,7 @@ paid once and not on every import.
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
 `pthread-join-test`, `fork-thread-test`, `pthread-exit-test`,
-`helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`; on the host `strtodhex-xcheck.c`,
+`helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
 **libap** — `locale-test`, `sigset-test`, `posix-spawn-test`,

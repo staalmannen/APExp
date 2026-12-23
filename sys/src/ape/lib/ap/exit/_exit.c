@@ -32,6 +32,7 @@ _ishelper(void)
 {
 	_killhelpers = 0;
 	_endthreads = 0;
+	_sigforked(0);
 }
 
 /* we are going to die of this note */

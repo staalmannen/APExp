@@ -5,7 +5,8 @@
 #include <string.h>
 #include <setjmp.h>
 
-extern sigset_t	_psigblocked;
+extern int	_sighold(int, int);
+extern void	_sigrun(int, char*, Ureg*);
 
 static struct {
 	char	*msg;	/* just check prefix */
@@ -108,6 +109,7 @@ void
 	if(sig == SIGKILL)
 		return oldf;	/* can't catch or ignore SIGKILL */
 	_sighdlr[sig] = func;
+	memset(&_sigact[sig], 0, sizeof _sigact[sig]);
 	return oldf;
 }
 
@@ -145,6 +147,14 @@ _notehandler(void *v, char *msg)
 	for(i = 0; i < NSIGTAB; i++){
 		if(strncmp(msg, sigtab[i].msg, strlen(sigtab[i].msg)) == 0){
 			f = _sighdlr[sigtab[i].num];
+			/* the kernel's own: it would only happen again */
+			if(strncmp(msg, "sys: trap: ", 11) == 0 && strstr(msg, " pc=") != 0){
+				if(f == SIG_IGN || _sighold(sigtab[i].num, 0))
+					break;
+			}else if(_sighold(sigtab[i].num, 1)){
+				_NOTED(0);	/* NCONT */
+				return 0;
+			}
 			if(f == SIG_DFL || f == SIG_ERR)
 			switch(sigtab[i].num){
 			case SIGCHLD:
@@ -155,19 +165,13 @@ _notehandler(void *v, char *msg)
 			}
 			if(f == SIG_DFL || f == SIG_ERR)
 				break;
-			/* ignored, a fault would only happen again */
-			if(f == SIG_IGN && strncmp(msg, "sys: trap: ", 11) == 0)
-				break;
 			if(f != SIG_IGN){
 				/*
-				 * THE CAST IS THE EXTENSION. `_notetramp'
-				 * hands the handler (sig, msg, Ureg*); a
-				 * handler declared `void f(int)' simply
-				 * ignores the two it did not ask for, which
-				 * is what every caller in this tree does.
+				 * _sigrun() calls the handler, with (sig, msg,
+				 * Ureg*); one declared `void f(int)' ignores
+				 * the two it did not ask for.
 				 */
-				_notetramp(sigtab[i].num,
-					(void(*)(int, char*, Ureg*))f, u, msg);
+				_notetramp(sigtab[i].num, _sigrun, u, msg);
 				/* _notetramp doesn't return */
 			}
 			_NOTED(0);	/* NCONT */

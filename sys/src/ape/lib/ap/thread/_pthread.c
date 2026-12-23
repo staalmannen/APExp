@@ -123,6 +123,23 @@ endthreads(int forked)
 		kill(mainthread, SIGTERM);
 }
 
+/* no lock either: the note handler asks */
+static Thread*
+threadself(void)
+{
+	Thread *p, *ep;
+	pthread_t self;
+
+	self = getpid();
+	if(self == mainthread)
+		return NULL;
+	ep = privileges+nelem(privileges);
+	for(p = privileges; p < ep; p++)
+		if(p->pid == self && p->inuse && p->created)
+			return p;
+	return NULL;
+}
+
 /* the process is going to have threads */
 void
 _threadsinit(void)
@@ -130,5 +147,6 @@ _threadsinit(void)
 	if(_endthreads == 0 && !_finishing){
 		mainthread = getpid();
 		_endthreads = endthreads;
+		_threadself = threadself;
 	}
 }

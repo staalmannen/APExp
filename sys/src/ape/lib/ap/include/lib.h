@@ -24,6 +24,7 @@ struct Thread {
 	int		created;	/* by pthread_create, so not the main thread */
 	int		detached;	/* nobody will join it */
 	int		done;		/* semaphore: 1 when it has exited */
+	char		sigpend[NSIG];	/* blocked, and has come */
 };
 typedef struct Thread Thread;
 
@@ -158,7 +159,7 @@ typedef struct Fdinfo{
 extern int _isregular(int);
 extern int _selregular(int);
 
-#define MAXSIG SIGPROF
+#define MAXSIG (NSIG-1)
 
 extern Fdinfo	_fdinfo[];
 
@@ -166,6 +167,18 @@ extern void	_threadsinit(void);
 extern int	_finishing;
 extern void	(*_endthreads)(int);
 extern void	_ishelper(void);
+extern Thread	*(*_threadself)(void);	/* signal/sigprocmask.c */
+extern void	_sigforked(sigset_t);
+extern sigset_t	*_sigstate(char**);
+extern void	_sigdeliver(void);
+extern void	_sigcall(int, char*, Ureg*);
+#define BIT(s)	((sigset_t)2<<(s))	/* as in signal/sigset.c */
+struct _sigact {
+	int		set;		/* by sigaction() */
+	int		flags;
+	sigset_t	mask;
+};
+extern struct _sigact	_sigact[];
 extern void	_noteexit(char*);
 extern int	_sessleader;
 extern void	(*_sighdlr[])(int);

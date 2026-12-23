@@ -58,8 +58,6 @@ notecont(void)
 #define JMPBUFPC 1
 #define JMPBUFSP 0
 
-extern sigset_t	_psigblocked;
-
 /*
  * sigjmp_buf layout — must match sigsetjmp in setjmp.s:
  *   [0]  set       — savemask flag (low 32 bits; upper 32 undefined)
@@ -84,11 +82,15 @@ siglongjmp(sigjmp_buf j, int ret)
 {
 	struct Ureg *u;
 	sigjmp_buf_amd64 *jb;
+	sigset_t m;
 
 	jb = (sigjmp_buf_amd64*)j;
 
 	if(jb->set & 0xFFFFFFFF)
-		_psigblocked = jb->blocked;
+	{
+		m = jb->blocked;
+		sigprocmask(SIG_SETMASK, &m, NULL);	/* and what it held back */
+	}
 
 	/*
 	 * If we are jumping "out" of one or more signal handlers,

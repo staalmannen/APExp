@@ -80,6 +80,7 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 		return EAGAIN;
 	priv->created = 1;
 	_threadsinit();
+	sigprocmask(SIG_BLOCK, NULL, &priv->sigset);
 	priv->detached = attr != NULL && *attr == PTHREAD_CREATE_DETACHED;
 	tag = (void *)priv;
 	pid = _RFORK(RFFDG|RFPROC|RFMEM|RFNOWAIT);

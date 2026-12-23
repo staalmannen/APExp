@@ -32,6 +32,7 @@ listenproc(Rock *r, int fd)
 {
 	char listen[Ctlsize], name[Ctlsize], *net, *p;
 	int cfd, nfd, dfd, pfd[2], i, pid, sid;
+	sigset_t all, mask;
 	struct stat d;
 	Rock *nr;
 	void *v;
@@ -72,8 +73,11 @@ listenproc(Rock *r, int fd)
 	 */
 	_helpers();
 	sid = _muxsid;
+	sigfillset(&all);
+	sigprocmask(SIG_BLOCK, &all, &mask);	/* as in _startbuf */
 	switch(pid = _RFORK(RFENVG|RFFDG|RFPROC|RFNOWAIT)){
 	case -1:
+		sigprocmask(SIG_SETMASK, &mask, NULL);
 		close(pfd[1]);
 		close(nfd);
 		return -1;
@@ -101,6 +105,7 @@ listenproc(Rock *r, int fd)
 		 * the program -- see _sock_listenpid.c.
 		 */
 		_sock_setlisten(fd, pid);
+		sigprocmask(SIG_SETMASK, &mask, NULL);
 		close(pfd[1]);
 		close(nfd);
 		return 0;

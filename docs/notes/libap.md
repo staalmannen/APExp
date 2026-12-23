@@ -4783,3 +4783,25 @@ Found beside it: `fread` on an unbuffered stream said end of file, and
 `ungetc` failed there; `ungetc` wrote before a buffer given to `setvbuf`;
 `fmemopen` streams longer than `BUFSIZ` lost their beginning, and `ftell`
 was -1 on them; `puts` returned an error if *stdin* had one. `getcbuf-test`.
+
+## Signals can be blocked
+
+`sigprocmask` stored a number that nobody read, `sigpending` said none,
+`sigsuspend` was EINVAL, `pthread_sigmask` ignored `how`, `sigwait` took its
+bits from another place than `sigaddset`, and `sigaction(s, NULL, &o)` said
+`SIG_DFL` whatever there was. All of it reported success. It came up because
+libap needed it itself: a process killed between the `rfork` of a helper and
+the rendezvous left the helper waiting for ever, spinning if it held the lock.
+
+`signal/sigprocmask.c` has it now. Plan 9 cannot hold a note back, so
+`_notehandler` puts a blocked one aside, and it is delivered when it is
+unblocked: `_sigdeliver` calls the handler directly, with no note. A thread has
+its own mask (`_sigstate`). `sa_mask`, `SA_RESETHAND` and `SA_NODEFER` work,
+and a handler installed with `sigaction` does not interrupt itself. One
+installed with `signal` still can, as before.
+
+What cannot be had: a blocked signal still interrupts a system call, and a
+fault that is blocked ends the process, as on Linux. **Nobody sends SIGCHLD.**
+A program in `sigsuspend` with children gets one every 100 ms, so that a
+handler that calls `waitpid(WNOHANG)` sees what there is; without it such a
+program, which used to spin, would now sleep for ever.
