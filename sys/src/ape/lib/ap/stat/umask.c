@@ -49,9 +49,9 @@
  * can grant a bit the server would have withheld.
  *
  * ------------------------------------------------------------------
- * TWO LIMITS, BOTH DELIBERATE AND BOTH RECORDED RATHER THAN HIDDEN.
+ * ONE LIMIT, DELIBERATE.
  *
- * 1. **The initial mask is 0, not 022.** POSIX leaves the initial value
+ * **The initial mask is 0, not 022.** POSIX leaves the initial value
  *    to the implementation, and 0 is what every program in this tree
  *    has been built and tested against. Starting at 022 would quietly
  *    change the permissions of every file every APE program creates,
@@ -59,27 +59,20 @@
  *    default change.* So by default **nothing differs**: only a program
  *    that calls `umask()' itself sees any change at all.
  *
- * 2. **It does NOT survive `exec'.** POSIX says the mask is inherited
- *    across both fork and exec. Fork is fine -- Plan 9's fork copies
- *    the address space, so the static comes along. Exec replaces the
- *    image and loses it. Carrying it over would mean another
- *    `/env/' variable beside `_fdinfo' and `_sighdlr', which is the
- *    established idiom here and is a separate, larger change: it adds
- *    state to every exec in the tree. *Recorded as a known gap, not
- *    guessed at and not quietly skipped* -- `umask-test.c' section 4
- *    measures it rather than asserting it, so the next person reads a
- *    number instead of this paragraph.
+ * It is inherited over exec, as POSIX has it: execve() leaves it in
+ * /env/_umask, which _envsetup() reads.  The variable is there, and not
+ * here, so that not every program has an umask() in it.
  */
 
-static mode_t theumask;		/* 0 at start; see limit 1 above */
+extern int _umaskval;		/* plan9/_envsetup.c; 0 at start */
 
 mode_t
 umask(mode_t m)
 {
 	mode_t old;
 
-	old = theumask;
-	theumask = m & 0777;
+	old = _umaskval;
+	_umaskval = m & 0777;
 	return old;
 }
 
@@ -92,7 +85,7 @@ umask(mode_t m)
 mode_t
 _umaskbits(void)
 {
-	return theumask;
+	return _umaskval;
 }
 
 /*
@@ -105,5 +98,5 @@ _umaskbits(void)
 int
 _umaskmark(void)
 {
-	return 1;
+	return 2;
 }

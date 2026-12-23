@@ -6,6 +6,7 @@
 #include "sys9.h"
 
 extern char **environ;
+extern int _umaskval;
 
 /*
  * Which libap is actually linked in.
@@ -171,6 +172,14 @@ execve(const char *name, const char *argv[], const char *envp[])
 		}
 		if(ss > buf)
 			_WRITE(f, buf, ss-buf);
+		_CLOSE(f);
+	}
+	/* and the umask, unless it is the 0 every program starts with */
+	if(_umaskval != 0 && (f = _CREATE("/env/_umask", OWRITE|OCEXEC, 0666)) >= 0){
+		buf[0] = '0' + (_umaskval>>6 & 7);
+		buf[1] = '0' + (_umaskval>>3 & 7);
+		buf[2] = '0' + (_umaskval & 7);
+		_WRITE(f, buf, 3);
 		_CLOSE(f);
 	}
 	if(envp){
