@@ -4352,3 +4352,90 @@ and 4 and 4b with it, since all three use the cast form. *Refuted by*:
 section 3 passing — in which case the cast is a real fix, the ocaml
 crash is somewhere else, and `acid` on `boot/ocamlrun` with
 `src(0x210d24)` names it.
+
+#### Both ran, the prediction was refuted by its own condition, and acid named the second site
+
+The two measurements came back in one pass.
+
+```
+PASS 3 &p[-(long long)sizeof(value)] vs p-8 (1)
+PASS 4 assignable through the cast form (165)
+PASS 4b and it is the byte 8 before p (165)
+PASS 5 control: &p[sizeof(value)-1] vs p+7 (1)
+FAIL 6 -sizeof(value) is 0xFFFFFFF8: 32-bit negation, zero-extends
+sizeofneg-test 1920: suicide: sys: trap: fault read addr=0x100407910
+```
+
+**Section 3 PASSED**, which is the refutation condition written down
+above, so `[- (intnat) sizeof(value)]` *is* a real fix: the cast moves
+the negation into a signed 64-bit type and the subscript lands on
+`p-8`. Sections 4 and 4b say it is still an l-value and still the right
+byte. *And the reorder worked* — 3, 4, 4b, 5 and 6 all ran, and section
+7 crashed last by design, confirming the bare form a second time at
+`0x100407910`, whose low 32 bits are the byte it meant to read.
+
+So the identical pc was **not** the stale-build case and not a failed
+fix. `acid` then named the crash outright:
+
+```
+acid: src(0x210d24)
+.../byterun/interp.c:445
+ >445    pc = Code_val(accu);
+```
+
+`Code_val(val)` is `((code_t *)(val))[0]` — index 0, no negative offset
+— so the fault address **is `accu`**, and the pc never moving is
+exactly what a `Tag_val` fix should do to a line that does not use
+`Tag_val`. *The worry was answered by the same datum that named the
+site.*
+
+#### And the second site is the same root through a spelling the sweep could not match
+
+`interp.c:591`, `OFFSETCLOSURE`:
+
+```c
+accu = env + *pc++ * sizeof(value);
+```
+
+`opcode_t` is `int32_t` (`caml/mlvalues.h:202`) and `value` is `intnat`,
+64-bit. The operand is **negative** for a closure pointing back at an
+earlier infix block, and kencc's `sizeof` is 32-bit unsigned — so
+`int32 * (32-bit unsigned)` is computed in 32 bits, `-1 * 8` comes out
+`0xFFFFFFF8`, and that **zero-extends** into the 64-bit `value`:
+`env + 4294967288` where C gives `env - 8`.
+
+**The arithmetic lands on the fault from two directions.**
+`0x10065a3a8 - 0xFFFFFFF8` is `0x65a3b0`, 8-aligned, an ordinary heap
+value, so that is `env`; and the intended `env - 8` is `0x65a3a8`, which
+is **the fault address's own low 32 bits**. The signature again, on a
+third binary.
+
+***SO THE SWEEP THAT FOUND "EXACTLY ONE SITE" WAS RIGHT ABOUT ITS
+PATTERN AND WRONG ABOUT THE FAMILY.*** It grepped for unary minus on
+`sizeof`, found `Tag_val` alone in the whole tree, and a standing test
+was built instead of a sweep on that count. **This site has no minus
+sign anywhere near `sizeof`** — the negative arrives in a *variable*,
+through a multiply. *The family is "a negative value meets `sizeof` in
+an expression", not "`-sizeof`"*, and a pattern narrow enough to give a
+clean sweep is narrow enough to miss the next member.
+
+**The re-sweep on the wider shape is still one site, and that is now
+measured rather than assumed.** Every product of `sizeof` under
+`byterun` — 30-odd in `alloc.c`, `array.c`, `backtrace*.c`,
+`bigarray.c`, `compare.c`, `debugger.c`, `finalise.c`, `fix_code.c`,
+`floats.c`, `freelist.c`, `globroots.c`, `intern.c`, `ints.c` — has a
+count, a length, a dimension, a pointer difference or a shift width on
+the other side, every one non-negative. `interp.c:596` and `:604` take
+the literal `2`, so their 32-bit product is 16 either way.
+
+Fixed as `*pc++ * (intnat) sizeof(value)`, which is identical on a
+conforming compiler (gcc reaches `env-8` by unsigned wraparound
+instead). **`sizeofneg-test.c` sections 6b and 6c are the instrument**:
+6b asserts the rule with the VM's own `env` and prints `0x65a3a8`, and
+**6c is the one that decides whether the fix is a fix**, as section 3
+was for `Tag_val`. 0 failures on gcc with `-Wall -Wextra`; on APExp
+sections 1, 2, 6 and 6b are expected to fail.
+
+`hostkencc/ocaml-mirror.sh` still answers 48 of 48 — and **cannot see
+this either**, its `long` being 64 bits, which is the third time that
+stated limit has bitten in the place it was written for.

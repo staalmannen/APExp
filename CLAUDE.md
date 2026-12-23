@@ -237,9 +237,18 @@ read FAULTS at `addr=0x100407910`, whose low 32 bits are the byte it
 meant to read. **But it was numbered 2b and so killed sections 3-6**,
 and *section 3 is the only one that measures whether the WORKAROUND
 works* -- this file's own can-hang rule, violated in a comment that
-stated the reason. It is section 7 now, and section 3 is the
-discriminator for whether `[- (intnat) sizeof(value)]` is a fix at
-all), `initzero-test` (a compound literal must
+stated the reason. It is section 7 now.
+***AND SECTION 3 ANSWERED: THE PREDICTION WAS REFUTED BY ITS OWN
+STATED CONDITION AND THE CAST IS A REAL FIX.*** 3, 4, 4b and 5 PASS,
+6 FAILS, and 7 faults last by design -- so `[- (intnat) sizeof(value)]`
+does widen the negation, and the identical `pc` across the ocaml
+rebuild was neither a stale build nor a failed fix but a line that
+does not use `Tag_val`: `acid: src(0x210d24)` named `interp.c:445`,
+`pc = Code_val(accu)`, whose macro is `[0]`. **Sections 6b and 6c are
+the SECOND SPELLING** -- `int32 * sizeof`, the shape a grep for unary
+minus cannot match -- and 6c is that spelling's discriminator as 3 was
+for `Tag_val`. *Expected on APExp: 1, 2, 6 and 6b fail; 3, 4, 4b, 5
+and 6c must pass on both compilers.*), `initzero-test` (a compound literal must
 zero the members its list omits — muon's crash), `longconst-test` (an
 `L` is a floor on a constant's type, not a ceiling), `switchcase-test`
 (a wide case LABEL is truncated, not discarded), `structalign-test`
@@ -3136,9 +3145,27 @@ Wis., or Cha. is your   LITERAL `primitives` rather than `$1`, so every `extern 
   **The big-endian arm is `[-1]` and never had it**, which is why no
   upstream platform has. *No debugger was needed and none would have
   been better*: the low 32 bits of the bad address were the address.
+  ***AND THE NEXT ONE IS THE SAME ROOT THROUGH A SPELLING NO GREP FOR
+  `-sizeof` CAN MATCH.*** With `Tag_val` fixed it faults at
+  `addr=0x10065a3a8 pc=0x210d24`, and **`acid: src(0x210d24)` names
+  `interp.c:445`, `pc = Code_val(accu)`** -- whose macro is `[0]`, so
+  the fault address IS `accu` and the pc not moving across the rebuild
+  is exactly what a `Tag_val` fix does to a line that never used it.
+  *The worry about a stale build was answered by the datum that named
+  the site.* The bad value comes from `interp.c:591`, `OFFSETCLOSURE`:
+  `accu = env + *pc++ * sizeof(value)`, where `opcode_t` is `int32_t`
+  and the operand is NEGATIVE for a closure pointing back at an earlier
+  infix block -- so the product is 32-bit, `-1 * 8` is `0xFFFFFFF8`,
+  and it zero-extends. **The arithmetic lands on the fault twice**:
+  `0x10065a3a8 - 0xFFFFFFF8` is `0x65a3b0`, 8-aligned, which is `env`,
+  and the intended `env-8` is `0x65a3a8`, the fault's own low 32 bits.
+  Fixed as `(intnat) sizeof(value)`; `sizeofneg-test`'s 6b/6c are the
+  instrument and the re-sweep on the wider shape is **still one site,
+  measured**. *Not in the default build and no VM stage has completed*,
+  so everything else here is a compile-time result.
   **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
-  at all, since it needs the runtime. *Not in the default build and no
-  VM stage has completed*, so everything here is a compile-time result.
+  at all, since it needs the runtime -- and the mirror cannot see either
+  `sizeof` bug, its `long` being 64 bits.
   **On upgrading**: the Plan 9 overlay (`plan9/byterun/caml/s.h`, the
   three `m.h`, the mkfiles) exists for 4.06.1 and nothing else, and 5.x
   is a different (multicore) runtime — *finish the baseline before
@@ -3954,11 +3981,26 @@ the index, so that nothing here is a surprise.
   macro and `boot/ocamlc` faulted at `addr=0x100b77bc8`, **whose LOW 32
   BITS are exactly the byte it meant to read** -- *that shape is the
   family's signature and is what to recognise, not the arithmetic.*
-  Fixed in the package (`[- (intnat) sizeof(value)]`); **one occurrence
-  in the whole tree**, measured, so `sizeofneg-test.c` is the guard
-  rather than a sweep -- and ***`hostkencc` cannot see any of it***,
-  its `long` being 64 bits, which is that harness's own stated limit
-  biting where it was written down.
+  Fixed in the package (`[- (intnat) sizeof(value)]`), and ***`hostkencc`
+  cannot see any of it***, its `long` being 64 bits, which is that
+  harness's own stated limit biting where it was written down.
+  ***AND THE FOURTH SYMPTOM PROVED THE FAMILY IS WIDER THAN THE
+  PATTERN: `-sizeof` IS ONLY ONE SPELLING.*** A grep for unary minus on
+  `sizeof` answered **one occurrence in the whole tree**, so
+  `sizeofneg-test.c` was made the guard instead of a sweep -- and the
+  NEXT ocaml crash was the same root with no minus sign anywhere near
+  `sizeof`: `interp.c:591`'s `accu = env + *pc++ * sizeof(value)`,
+  where `opcode_t` is `int32_t` and the operand is NEGATIVE for a
+  closure pointing back at an earlier infix block. `int32 * (32-bit
+  unsigned)` multiplies in 32 bits, so `-1 * 8` is `0xFFFFFFF8` and
+  zero-extends. *The family is "a negative value meets `sizeof` in an
+  expression", and a pattern narrow enough to give a clean sweep is
+  narrow enough to miss the next member.* **The re-sweep on the wider
+  shape is still one site and is measured**: every other product of
+  `sizeof` under `byterun` has a count, length, dimension, pointer
+  difference or shift width on the other side. Sections **6b and 6c**
+  are that spelling and its workaround; the signature held a third
+  time, `0x10065a3a8` low 32 bits being `env-8` to the digit.
   The conformant fix is one line and is NOT
   taken, because a 64-bit `sizeof` hands a variadic `%d` eight bytes;
   `docs/notes/kencc.md` has the measurement, the trade and the control
