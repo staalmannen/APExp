@@ -1256,6 +1256,45 @@ bcgen(Node *n, int cond)
 		boolgen(n, cond, Z);
 }
 
+/*
+ * After the jump of a floating point comparison.  An operand which is a NaN
+ * sets the flags of both "below" and "equal", so the jump may go the
+ * wrong way then: make it jump, or not.
+ */
+static void
+unordered(int jump)
+{
+	Prog *p1, *p2;
+	int a, na;
+
+	a = p->as;
+	switch(a) {
+	default:
+		diag(Z, "bad in unordered %A", a);
+		return;
+	case AJEQ:	na = AJNE; break;
+	case AJCS:	na = AJCC; break;
+	case AJLS:	na = AJHI; break;
+	case AJNE:	na = AJEQ; break;
+	case AJCC:	na = AJCS; break;
+	case AJHI:	na = AJLS; break;
+	}
+	if(jump == (a == AJEQ || a == AJCS || a == AJLS))
+		return;
+	p->as = AJPS;
+	p1 = p;
+	if(!jump) {
+		gins(a, Z, Z);
+		patch(p1, pc);
+		return;
+	}
+	gins(na, Z, Z);
+	p2 = p;
+	patch(p1, pc);
+	gbranch(OGOTO);
+	patch(p2, pc);
+}
+
 void
 boolgen(Node *n, int cond, Node *nn)
 {
@@ -1290,6 +1329,7 @@ boolgen(Node *n, int cond, Node *nn)
 				gins(AFLDZ, Z, Z);
 				fgopcode(o, n, &fregnode0, 0, 1);
 			}
+			unordered(!cond);	/* a NaN is not 0 */
 			goto com;
 		}
 		/* bad, 13 is address of external that becomes constant */
@@ -1417,6 +1457,7 @@ boolgen(Node *n, int cond, Node *nn)
 				} else
 					fgopcode(o, l, &fregnode0, 0, 1);
 			}
+			unordered(n->op == ONE? !cond: cond);
 			goto com;
 		}
 		if(l->op == OCONST) {

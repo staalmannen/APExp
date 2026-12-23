@@ -1331,6 +1331,47 @@ bcgen(Node *n, int cond)
 		boolgen(n, cond, Z);
 }
 
+/*
+ * A comparison of floating point, and one jump, taken if l o r is
+ * not true (cond) or if it is.  UCOMISD says "below" and "equal" both
+ * when an operand is a NaN, for which l o r is false, except !=: so > and
+ * >= are done as < and <= the other way round, whose flags are clear
+ * then, and == and != have to look at the parity flag.
+ */
+static void
+fboolgen(int o, int cond, Type *t, Node *l, Node *r)
+{
+	Prog *p1, *p2;
+
+	switch(o) {
+	case OGT:
+		gopcode(cond? OLS: OHI, t, r, l);
+		return;
+	case OGE:
+		gopcode(cond? OLO: OHS, t, r, l);
+		return;
+	case OLT:
+		gopcode(cond? OLS: OHI, t, l, r);
+		return;
+	case OLE:
+		gopcode(cond? OLO: OHS, t, l, r);
+		return;
+	}
+	/* gopcode() makes the jump too; turn it into the one on parity */
+	gopcode(OEQ, t, l, r);
+	p->as = AJPS;
+	p1 = p;
+	gins(AJEQ, Z, Z);
+	if((o == OEQ) != (cond != 0)) {		/* jump if equal */
+		patch(p1, pc);
+		return;
+	}
+	p2 = p;
+	patch(p1, pc);
+	gbranch(OGOTO);				/* jump unless equal */
+	patch(p2, pc);
+}
+
 void
 boolgen(Node *n, int cond, Node *nn)
 {
@@ -1357,7 +1398,7 @@ boolgen(Node *n, int cond, Node *nn)
 			if(typefd[n->type->etype]) {
 				regalloc(&nod1, n, Z);
 				gmove(nodfconst(0.0), &nod1);	/* TO DO: FREGZERO */
-				gopcode(o, n->type, n, &nod1);
+				fboolgen(ONE, cond, n->type, n, &nod1);
 				regfree(&nod1);
 			} else
 				gopcode(o, n->type, n, nodconst(0));
@@ -1368,7 +1409,7 @@ boolgen(Node *n, int cond, Node *nn)
 		if(typefd[n->type->etype]) {
 			regalloc(&nod1, n, Z);
 			gmove(nodfconst(0.0), &nod1);	/* TO DO: FREGZERO */
-			gopcode(o, n->type, &nod, &nod1);
+			fboolgen(ONE, cond, n->type, &nod, &nod1);
 			regfree(&nod1);
 		} else
 			gopcode(o, n->type, &nod, nodconst(0));
@@ -1476,12 +1517,28 @@ boolgen(Node *n, int cond, Node *nn)
 				gopcode(o, l->type, r, l);
 			goto com;
 		}
-		if(typefd[l->type->etype])
-			o = invrel[relindex(logrel[relindex(o)])];
+		if(typefd[l->type->etype]) {
+			if(l->complex >= r->complex) {
+				regalloc(&nod, l, nn);
+				cgen(l, &nod);
+				regalloc(&nod1, r, Z);
+				cgen(r, &nod1);
+				fboolgen(n->op, cond, l->type, &nod, &nod1);
+			} else {
+				regalloc(&nod, r, nn);
+				cgen(r, &nod);
+				regalloc(&nod1, l, Z);
+				cgen(l, &nod1);
+				fboolgen(n->op, cond, l->type, &nod1, &nod);
+			}
+			regfree(&nod1);
+			regfree(&nod);
+			goto com;
+		}
 		if(l->complex >= r->complex) {
 			regalloc(&nod, l, nn);
 			cgen(l, &nod);
-			if(r->addable < INDEXED || hardconst(r) || typefd[l->type->etype]) {
+			if(r->addable < INDEXED || hardconst(r)) {
 				regalloc(&nod1, r, Z);
 				cgen(r, &nod1);
 				gopcode(o, l->type, &nod, &nod1);
