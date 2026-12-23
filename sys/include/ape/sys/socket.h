@@ -190,17 +190,44 @@ struct sockproto {
  * Message header for recvmsg and sendmsg calls.
  */
 struct msghdr {
-	char	*msg_name;		/* optional address */
+	void	*msg_name;		/* optional address */
 	int	msg_namelen;		/* size of address */
 	struct	iovec *msg_iov;		/* scatter/gather array */
 	int	msg_iovlen;		/* # elements in msg_iov */
-	char	*msg_accrights;		/* access rights sent/received */
-	int	msg_accrightslen;
+	void	*msg_control;		/* ancillary data; Plan 9 has none */
+	int	msg_controllen;
+	int	msg_flags;		/* set by recvmsg */
 };
+#define	msg_accrights	msg_control	/* the 4.3BSD names */
+#define	msg_accrightslen	msg_controllen
+
+/*
+ * Ancillary data.  sendmsg refuses it (EOPNOTSUPP) and recvmsg never has
+ * any, but programs that look for it need the shapes to compile.
+ */
+struct cmsghdr {
+	int	cmsg_len;		/* header included */
+	int	cmsg_level;
+	int	cmsg_type;
+};
+#define	SCM_RIGHTS	1
+#define	CMSG_ALIGN(n)	(((n) + 7) & ~7)
+#define	CMSG_SPACE(n)	(CMSG_ALIGN(sizeof(struct cmsghdr)) + CMSG_ALIGN(n))
+#define	CMSG_LEN(n)	(CMSG_ALIGN(sizeof(struct cmsghdr)) + (n))
+#define	CMSG_DATA(c)	((unsigned char*)(c) + CMSG_ALIGN(sizeof(struct cmsghdr)))
+#define	CMSG_FIRSTHDR(m) \
+	((m)->msg_controllen >= (int)sizeof(struct cmsghdr) ? \
+	(struct cmsghdr*)(m)->msg_control : (struct cmsghdr*)0)
+#define	CMSG_NXTHDR(m, c) \
+	((char*)(c) + CMSG_ALIGN((c)->cmsg_len) + CMSG_ALIGN(sizeof(struct cmsghdr)) > \
+	(char*)(m)->msg_control + (m)->msg_controllen ? (struct cmsghdr*)0 : \
+	(struct cmsghdr*)((char*)(c) + CMSG_ALIGN((c)->cmsg_len)))
 
 #define	MSG_OOB		0x1		/* process out-of-band data */
 #define	MSG_PEEK	0x2		/* peek at incoming message */
 #define	MSG_DONTROUTE	0x4		/* send without using routing tables */
+#define	MSG_TRUNC	0x20		/* recvmsg: the datagram was longer */
+#define	MSG_CTRUNC	0x8		/* recvmsg: ancillary data was lost */
 #define MSG_NOSIGNAL 0x4000
 
 #define	MSG_MAXIOVLEN	16
@@ -224,7 +251,7 @@ extern int setsockopt(int, int, int, void *, int);
 extern int listen(int, int);
 extern int recv(int, void *, int, int);
 extern int recvfrom(int, void *, int, int, void *, int *);
-extern int recvmsg(int, struct msghdr *, int);
+extern ssize_t recvmsg(int, struct msghdr *, int);
 extern int send(int, void *, int, int);
 extern int sendto(int, void *, int, int, void *, int);
 extern ssize_t sendmsg(int, const struct msghdr *, int);

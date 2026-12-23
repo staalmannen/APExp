@@ -800,6 +800,26 @@ ieeedtod(Ieee *ieee, double native)
 		return;
 	}
 	fr = frexp(native, &exp);
+	if(exp < -1021) {
+		/*
+		 * Below 2^-1022 there is no exponent left to write: the
+		 * value is a count of 2^-1074s, in the plain 52 bits.
+		 * exp+1022 used to go into the word all the same, negative,
+		 * so 1e-308 in a program came out as a NaN.
+		 */
+		f = ldexp(1.0, 537);
+		fr = native * f * f;
+		f = 65536L;
+		f *= f;
+		fr = modf(fr/f, &ho);
+		ieee->h = ho;
+		f = 65536L;
+		fr = modf(fr*f, &ho);
+		ieee->l = ho;
+		ieee->l <<= 16;
+		ieee->l |= (long)(fr*f);
+		return;
+	}
 	f = 2097152L;		/* shouldnt use fp constants here */
 	fr = modf(fr*f, &ho);
 	ieee->h = ho;

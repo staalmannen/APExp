@@ -1351,38 +1351,42 @@ find2(long l, int c)
 long
 ieeedtof(Ieee *e)
 {
-	int exp;
-	long v;
+	unsigned long v, rest;
+	long s, exp;
 
 	/*
-	 * Zero, and anything the old test called zero.  Testing h == 0
-	 * alone missed -0.0, whose h is 0x80000000: it went on to
-	 * compute an exponent of -1022 and reported "double fp to
-	 * single fp overflow".
+	 * To the nearest float, a tie to the even one, and to a subnormal
+	 * where that is the nearest.  Subnormals used to be reported as
+	 * overflow, ties went up, and 2^128 to 2^129 became a NaN.
 	 *
-	 * Mask the sign and nothing else.  Adding "&& l == 0" here is
-	 * wrong and was a regression: a double with h == 0 and l != 0
-	 * is a subnormal, far below the least float, and this has
-	 * always flushed it to zero rather than diagnosed it.
+	 * v is the mantissa with its leading 1, rest the 29 bits that do
+	 * not fit.  sys/lib/tests/fpconst-xcheck.sh runs this beside gcc.
 	 */
-	if((e->h & ~0x80000000L) == 0)
-		return e->h & 0x80000000L;
-	exp = (e->h>>20) & ((1L<<11)-1L);
-	exp -= (1L<<10) - 2L;
-	v = (e->h & 0xfffffL) << 3;
-	v |= (e->l >> 29) & 0x7L;
-	if((e->l >> 28) & 1) {
-		v++;
-		if(v & 0x800000L) {
-			v = (v & 0x7fffffL) >> 1;
-			exp++;
-		}
+	s = e->h & 0x80000000L;
+	exp = (e->h>>20) & 0x7ffL;
+	v = 0x800000L | ((e->h & 0xfffffL) << 3) | ((e->l >> 29) & 0x7L);
+	rest = e->l & 0x1fffffffL;
+	if(exp == 0x7ff) {	/* infinity and NaN stay what they are */
+		if(v == 0x800000L && rest == 0)
+			return s | 0x7f800000L;
+		return s | 0x7fc00000L;
 	}
-	if(exp <= -126 || exp >= 130)
+	exp += 127 - 1023;
+	if(exp < -24)
+		return s;	/* -0.0 too */
+	while(exp < 1) {
+		rest = (rest>>1) | (rest&1) | ((v&1)<<28);
+		v >>= 1;
+		exp++;
+	}
+	if(rest > 0x10000000L || (rest == 0x10000000L && (v&1)))
+		v++;
+	/* the leading 1 of v, if it has one, adds the last of exp */
+	if(exp > 254 || (v += (exp-1) << 23) >= 0x7f800000L) {
 		diag("double fp to single fp overflow");
-	v |= ((exp + 126) & 0xffL) << 23;
-	v |= e->h & 0x80000000L;
-	return v;
+		return s | 0x7f800000L;
+	}
+	return s | v;
 }
 
 double

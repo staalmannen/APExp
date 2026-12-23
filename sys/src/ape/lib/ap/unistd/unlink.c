@@ -26,6 +26,17 @@ unlink(const char *path)
 		_syserrno();
 		return -1;
 	}
+	/*
+	 * Plan 9's remove() takes an empty directory as well as a file, so
+	 * this used to DELETE one.  POSIX: unlink() of a directory is
+	 * EPERM (EISDIR on Linux), and programs that try unlink() first
+	 * and rmdir() on that error rely on it.
+	 */
+	if(db1->qid.type & QTDIR){
+		free(db1);
+		errno = EISDIR;
+		return -1;
+	}
 	n = -1;
 	fd = -1;
 	for(i=0, f = _fdinfo;i < OPEN_MAX; i++, f++) {

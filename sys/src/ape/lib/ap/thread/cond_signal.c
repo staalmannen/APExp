@@ -1,10 +1,10 @@
 #include <pthread.h>
+#include "lib.h"
+
+extern int	_condwake(pthread_cond_t*, int);
 
 int
 pthread_cond_signal(pthread_cond_t *cond)
 {
-	qlock(cond->r.l);
-	rwakeup(&cond->r);
-	qunlock(cond->r.l);
-	return 0;
+	return _condwake(cond, 0);
 }

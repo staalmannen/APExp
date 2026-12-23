@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include "sys9.h"
 #include "dir.h"
+#include <dirent.h>
 
 /*
  * status not yet collected for processes that have exited
@@ -37,8 +38,9 @@ lookpid(int pid)
 	return 0;
 }
 
-static void
-addpid(Waitmsg *msg)
+/* keep a message for a later wait; pthread_join finds these as well */
+void
+_waitsave(Waitmsg *msg)
 {
 	Waited *w;
 
@@ -51,6 +53,77 @@ addpid(Waitmsg *msg)
 	w->msg = msg;
 	w->next = wd;
 	wd = w;
+}
+
+/*
+ * Forked and not yet waited for, as far as this image knows.  Only a
+ * hint: a thread's children count here too, and a process that was
+ * exec'd does not know of children it had before.
+ */
+int	_nkids;
+
+/* what /proc/n/wait holds: 1 a message, 0 none, -1 cannot tell */
+static int
+pending(void)
+{
+	char pname[50];
+	Dir *d;
+	int r;
+
+	snprintf(pname, sizeof(pname), "/proc/%d/wait", getpid());
+	d = _dirstat(pname);
+	if(d == nil)
+		return -1;
+	r = d->length != 0;
+	free(d);
+	return r;
+}
+
+/* is the process with this /proc entry our child?  -1: it is gone */
+static int
+ischild(const char *pid)
+{
+	char b[50];
+	int fd, n;
+
+	snprintf(b, sizeof b, "/proc/%s/ppid", pid);
+	fd = _OPEN(b, 0);
+	if(fd < 0)
+		return -1;
+	n = _READ(fd, b, sizeof b-1);
+	_CLOSE(fd);
+	if(n <= 0)
+		return -1;
+	b[n] = 0;
+	return atoi(b) == getpid();
+}
+
+/*
+ * Can wait4(wpid) still get something, now or later?  await() knows,
+ * but it says so only by blocking or not.
+ */
+static int
+haskids(pid_t wpid)
+{
+	char pid[20];
+	DIR *dp;
+	struct dirent *e;
+	int r;
+
+	if(wpid > 0){
+		snprintf(pid, sizeof pid, "%d", wpid);
+		return ischild(pid) == 1;
+	}
+	if(_nkids > 0)
+		return 1;
+	if((dp = opendir("/proc")) == NULL)
+		return 1;
+	r = 0;
+	while(r == 0 && (e = readdir(dp)) != NULL)
+		if(e->d_name[0] >= '0' && e->d_name[0] <= '9')
+			r = ischild(e->d_name) == 1;
+	closedir(dp);
+	return r;
 }
 
 static int
@@ -114,30 +187,39 @@ wait3(int *status, int options, struct rusage *res)
 pid_t
 wait4(pid_t wpid, int *status, int options, struct rusage *res)
 {
-	char pname[50];
-	Dir *d;
 	Waitmsg *w;
 
 	w = lookpid(wpid);
 	if(w == nil){
-		if(options & WNOHANG){
-			snprintf(pname, sizeof(pname), "/proc/%d/wait", getpid());
-			d = _dirstat(pname);
-			if(d != nil && d->length == 0){
-				free(d);
-				return 0;
-			}
-			free(d);
-		}
 		for(;;){
+			/*
+			 * WNOHANG must look before EVERY _WAIT, not only
+			 * the first: the message that is there may be
+			 * another child's, and then this one would block.
+			 * And a pid that is not our child is ECHILD, which
+			 * await() would only say once we have no children
+			 * at all.  pending() again after haskids(): a
+			 * child leaves its message before it disappears.
+			 */
+			if((options & WNOHANG) || wpid > 0)
+			if(pending() == 0){
+				if(!haskids(wpid) && pending() == 0){
+					errno = ECHILD;
+					return -1;
+				}
+				if(options & WNOHANG)
+					return 0;
+			}
 			w = _WAIT();
 			if(w == nil){
 				_syserrno();
 				return -1;
 			}
+			if(_nkids > 0)
+				_nkids--;
 			if(wpid <= 0 || w->pid == wpid)
 				break;
-			addpid(w);
+			_waitsave(w);
 		}
 	}
 	if(res != nil)

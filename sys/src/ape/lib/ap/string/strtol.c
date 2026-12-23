@@ -6,7 +6,7 @@ long
 strtol(const char *nptr, char **endptr, int base)
 {
 	const char *p, *zero;
-	long n, nn;
+	unsigned long n, cutoff;
 	int c, ovfl, v, neg, ndig;
 
 	p = nptr;
@@ -62,8 +62,10 @@ strtol(const char *nptr, char **endptr, int base)
 		goto Return;
 
 	/*
-	 * Non-empty sequence of digits
+	 * Non-empty sequence of digits.  Unsigned, against a limit that
+	 * depends on the sign, as in strtoll.c: LONG_MIN used to be ERANGE.
 	 */
+	cutoff = neg ? (unsigned long)LONG_MAX + 1 : (unsigned long)LONG_MAX;
 	for(;; p++,ndig++){
 		c = *p;
 		v = base;
@@ -75,10 +77,10 @@ strtol(const char *nptr, char **endptr, int base)
 			v = c - 'A' + 10;
 		if(v >= base)
 			break;
-		nn = n*base + v;
-		if(nn < n)
+		if(n > cutoff/base || (n == cutoff/base && v > cutoff%base))
 			ovfl = 1;
-		n = nn;
+		else
+			n = n*base + v;
 	}
 
     Return:
@@ -104,6 +106,6 @@ strtol(const char *nptr, char **endptr, int base)
 		return LONG_MAX;
 	}
 	if(neg)
-		return -n;
-	return n;
+		return (long)(0UL - n);
+	return (long)n;
 }

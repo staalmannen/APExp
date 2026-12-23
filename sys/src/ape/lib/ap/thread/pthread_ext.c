@@ -205,32 +205,69 @@ pthread_rwlockattr_destroy(pthread_rwlockattr_t *attr)
 }
 
 /*
- * pthread_barrier_* stubs
+ * pthread_barrier_*
  *
- * A barrier releases all waiting threads when count is reached.
- * With a single-threaded runtime this degenerates to: the first
- * (and only) caller is always the "serial" thread.
+ * These were stubs that returned at once, "with a single-threaded
+ * runtime"; the runtime has had threads since pthread_create was
+ * repaired, and a barrier that does not wait is a race.  The waiters
+ * queue as those of a condition variable do (_condwait.c).
  */
+#include "sys9.h"
+
+extern QLp	*_getqlp(void);
+
+typedef struct {
+	Lock	l;
+	int	count;		/* threads needed */
+	int	n;		/* threads waiting */
+	QLp	*head;
+} _BAR;
 
 int
 pthread_barrier_init(pthread_barrier_t *b, const pthread_barrierattr_t *attr,
                      unsigned count)
 {
-	(void)b; (void)attr; (void)count;
+	(void)attr;
+	if(count == 0)
+		return EINVAL;
+	memset(b, 0, sizeof *b);
+	((_BAR*)b)->count = count;
 	return 0;
 }
 
 int
 pthread_barrier_destroy(pthread_barrier_t *b)
 {
-	(void)b; return 0;
+	return ((_BAR*)b)->n > 0 ? EBUSY : 0;
 }
 
 int
 pthread_barrier_wait(pthread_barrier_t *b)
 {
-	(void)b;
-	/* single-threaded: always the serial thread */
+	_BAR *r = (_BAR*)b;
+	QLp *p, *next;
+
+	lock(&r->l);
+	if(++r->n < r->count){
+		p = _getqlp();
+		p->state = 0;
+		p->next = r->head;
+		r->head = p;
+		unlock(&r->l);
+		while(_SEMACQUIRE(&p->state, 1) < 0)
+			;
+		p->inuse = 0;
+		return 0;
+	}
+	/* the last one: let the others go */
+	p = r->head;
+	r->head = NULL;
+	r->n = 0;
+	unlock(&r->l);
+	for(; p != NULL; p = next){
+		next = p->next;
+		_SEMRELEASE(&p->state, 1);
+	}
 	return PTHREAD_BARRIER_SERIAL_THREAD;
 }
 
