@@ -130,19 +130,20 @@ static int
 waitstatus(Waitmsg *w)
 {
 	int r, t;
-	char *bp, *ep;
+	char *bp, *ep, b[20];
 
 	r = 0;
 	t = 0;
 	if(w->msg[0]){
-		/* message is 'prog pid:string' */
-		bp = w->msg;
-		while(*bp){
-			if(*bp++ == ':')
-				break;
-		}
-		if(*bp == 0)
-			bp = w->msg;
+		/*
+		 * The message is "prog pid: string", and both prog and the
+		 * string can have a colon ("sys: trap: fault ...").
+		 */
+		snprintf(b, sizeof b, " %d:", w->pid);
+		bp = strstr(w->msg, b);
+		bp = bp != nil? bp+strlen(b): w->msg;
+		while(*bp == ' ')
+			bp++;
 		r = strtol(bp, &ep, 10);
 		if(*ep == 0){
 			if(r < 0 || r >= 256)

@@ -43,6 +43,9 @@ pid_t
 fork(void)
 {
 	int n, i;
+	sigset_t mask;
+
+	sigprocmask(SIG_BLOCK, NULL, &mask);
 	for(i = nprepare-1; i >= 0; i--)
 		preparehdlr[i]();
 	n = _RFORK(RFENVG|RFFDG|RFPROC);
@@ -50,6 +53,9 @@ fork(void)
 		_syserrno();
 	if(n == 0) {
 		_detachbuf();
+		if(_endthreads)
+			(*_endthreads)(1);
+		_sigforked(mask);
 		_sessleader = 0;
 		_nkids = 0;
 		for(i = 0; i < nchild; i++)

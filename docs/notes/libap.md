@@ -4718,3 +4718,90 @@ which a missing shell cannot fake. `_shexecmark`.
 **A libap fix does not reach a binary already built**: qjs, and anything
 else that calls `popen`/`system`, needs relinking after `mk install` in
 `lib/ap`.
+
+## Signals, threads and helpers: who ends what
+
+All of this was found on 9front beside the tree, by looking for processes
+that were still there after a test.
+
+**The texts of a fault.** `signal.c` maps the text of a note to a signal by
+its beginning. It had "sys: trap: bus error", "address error" and "TLB", and
+9front's amd64 kernel says "sys: trap: fault read addr=0x0", "divide error",
+"general protection violation" and "invalid opcode". An unknown text goes to
+the default, so a handler for SIGSEGV never ran. The list is from
+`/sys/src/9/pc64/trap.c`, `port/fault.c` and arm64's. The first text of each
+signal is the one `kill()` posts.
+
+**What `wait()` gets** is "prog pid: text", with a blank. `waitstatus`
+looked for the first colon and compared from the blank on, so no text ever
+matched; numbers did, since `strtol` skips blanks. It looks for " pid:" now.
+*linux-abiemu left the "prog pid:" away, and there `SIGTERM` did match: the
+two wrongs hid each other until a text with a colon of its own came along.*
+
+**Threads.** A thread is a process, so `exit()` ended the caller alone. They
+share `_finishing` and the exit status, and `_notehandler` leaves with that
+status when `_finishing` is set. `_endthreads` (`exit/_exit.c`,
+`thread/_pthread.c`) posts a note to all the others; the main thread is one of
+them, so that the parent gets the status. The child of a `fork()` forgets the
+table instead. `SIGKILL` for the main thread alone still leaves the others.
+
+**Helpers** (the timer, the copy processes, the listeners). They were ended
+by `atexit()` functions, which had three faults: a signal ran them too, and
+one that arrived in `malloc` waited for `malloc`'s lock for ever; a child that
+left by `exit()` ran them on its parent's processes; `_exit()` did not run
+them. `_killhelpers` is called last in `_finish()`, and `_ishelper()` clears
+it in the helpers themselves. A listener is `RFNOWAIT`, no child of ours.
+
+**`kill()`** opened `/proc/n/note` with `open()`, which has 256 descriptors to
+give, and said ESRCH whatever went wrong. A process holds five notes at most;
+when they are all taken the write fails and the process is still alive.
+`_killwait()` tries again until it is gone.
+
+## stdio: a system call for every byte
+
+`cpfe` spent 40% of its time in the kernel. A trace showed one-byte reads,
+46860 in four seconds: `__uflow()` read a character and never filled the
+buffer, so `getc()`, `fgets()` and `scanf()` were a `read(2)` for each byte,
+in every APE program. It worked, so nobody saw it. Writing was half the same:
+`fputs()` and `fwrite()` went straight to `write(2)`, every file was line
+buffered, and `fprintf(stderr)` wrote byte by byte.
+
+Now the buffer is used as in musl: files and pipes fully, the console and
+stdout by the line. `stdout` stays line buffered when it is a file, which is
+not what glibc does, so that a program that crashes has still said something.
+
+**A stream that reads ahead has to give back what it did not use**, at
+`fflush`, `fclose` and `exit()`, for a child that reads on from the same
+descriptor. `__stdio_unread` does it, only for a file with a length: Plan 9
+lets one seek on a connection and on the console, and the data would be lost.
+
+**What a program can notice**: output to a file is there after `fflush` or
+`fclose` and not after each newline, and a `fork()` with something in the
+buffer has it twice if both `exit()`. Both are as on any other system.
+
+Found beside it: `fread` on an unbuffered stream said end of file, and
+`ungetc` failed there; `ungetc` wrote before a buffer given to `setvbuf`;
+`fmemopen` streams longer than `BUFSIZ` lost their beginning, and `ftell`
+was -1 on them; `puts` returned an error if *stdin* had one. `getcbuf-test`.
+
+## Signals can be blocked
+
+`sigprocmask` stored a number that nobody read, `sigpending` said none,
+`sigsuspend` was EINVAL, `pthread_sigmask` ignored `how`, `sigwait` took its
+bits from another place than `sigaddset`, and `sigaction(s, NULL, &o)` said
+`SIG_DFL` whatever there was. All of it reported success. It came up because
+libap needed it itself: a process killed between the `rfork` of a helper and
+the rendezvous left the helper waiting for ever, spinning if it held the lock.
+
+`signal/sigprocmask.c` has it now. Plan 9 cannot hold a note back, so
+`_notehandler` puts a blocked one aside, and it is delivered when it is
+unblocked: `_sigdeliver` calls the handler directly, with no note. A thread has
+its own mask (`_sigstate`). `sa_mask`, `SA_RESETHAND` and `SA_NODEFER` work,
+and a handler installed with `sigaction` does not interrupt itself. One
+installed with `signal` still can, as before.
+
+What cannot be had: a blocked signal still interrupts a system call, and a
+fault that is blocked ends the process, as on Linux. **Nobody sends SIGCHLD.**
+A program in `sigsuspend` with children gets one every 100 ms, so that a
+handler that calls `waitpid(WNOHANG)` sees what there is; without it such a
+program, which used to spin, would now sleep for ever.

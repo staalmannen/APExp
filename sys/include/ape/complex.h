@@ -16,15 +16,17 @@ extern "C" {
 #define imaginary	_Imaginary
 
 /*
- * Component access via pointer cast to the underlying pair layout.
- * _Complex T is stored as two consecutive T values: {re, im}.
+ * _Complex T is stored as two consecutive T values: {re, im}.  These
+ * were macros once, reading through &(z), which takes nothing but a
+ * variable of exactly that type: creal(f(x)) did not compile, and
+ * creal() of a float complex read both its halves as one double.
  */
-#define creal(z)	(*(double*)&(z))
-#define crealf(z)	(*(float*)&(z))
-#define creall(z)	((long double)creal(z))
-#define cimag(z)	(*((double*)&(z)+1))
-#define cimagf(z)	(*((float*)&(z)+1))
-#define cimagl(z)	((long double)cimag(z))
+double		creal(double complex);
+float		crealf(float complex);
+long double	creall(long double complex);
+double		cimag(double complex);
+float		cimagf(float complex);
+long double	cimagl(long double complex);
 
 /*
  * CMPLX: construct a complex value from real and imaginary parts.

@@ -186,6 +186,12 @@ Safe to disable: non-C language libraries, transpilers (f2c, p2c, objc), archive
 cd sys/lib/tests && pcc -o bool-test bool-test.c && ./bool-test
 ```
 
+**You can run them yourself**: `sys/lib/tests/local9front/lab` boots 9front
+on Linux with this tree in it (`lab setup`, `start`, `sync`, `lib DIR`,
+`test NAME`, `ap` for an rc script on stdin); a change in libap is measured
+in half a minute. `docs/notes/local-9front.md`. What the notes below say only
+the VM can answer can be asked there.
+
 **The convention**: print `PASS`/`FAIL` per case, exit with the number of
 failures, and open with a comment saying which bug the test came from and
 what it cost. **Anything testing a language or library rule should be
@@ -209,12 +215,7 @@ reach for whenever the thing being tested is a pure function of its
 input.
 
 **kencc** — `bool-test`, `bitfield-test`, `compound-assign-test`,
-`compound-literal-test` (**1 known failure, and it is NOT the merge's**:
-an array literal's frame slot is reserved as ZERO bytes, because
-`dcl.c:261` leaves `t->width` 0 for a declarator with no dimension and
-`compoundlit()` calls `adecl()` before `doinit()` learns the size --
-`sizeof` is unaffected, which is why bison never saw it; 0.6's
-inventory has the mechanism), `designated-init-test`, `charptr-test`,
+`compound-literal-test`, `designated-init-test`, `charptr-test`,
 `rol64-test`, `u64float-test`, **`sizeofneg-test`** (*expected to
 FAIL on APExp today, and section 6 is the one MEASURED so far*: negating
 `sizeof` is 32-bit here and zero-extends, so `p[-sizeof(T)]` reads
@@ -312,6 +313,13 @@ shape (311 mask the names themselves; the 3 remaining hits are prose and
 macro pastes), and *go1.4 is FROZEN* — the last C implementation of Go,
 which is why it is the bootstrap — so its 130 renamed sites are a cost
 paid once and not on every import.
+
+**Added with 0.7, all 0 on APExp and gcc**: `complex-test`, `nancmp-test`,
+`floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
+`-DHOST`), `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
+`pthread-join-test`, `fork-thread-test`, `pthread-exit-test`,
+`helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
+`mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
 **libap** — `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
@@ -1148,8 +1156,7 @@ failing entry aborts the whole tree's `mk`, so anything newly enabled is
 a thing the next full rebuild can stop on, and *a port that has only been
 built by hand has not been measured in that position*.
 
-**The clisp campaign — A WORKING PORT NOW, still out of the default
-build.** It is kept as its own section rather than folded into the list
+**The clisp campaign — A WORKING PORT, in the default build.** It is kept as its own section rather than folded into the list
 below because the nine bugs it flushed out are the reason the list
 below is shorter than it was, and four of them were in the COMPILER and
 silent:
@@ -1311,62 +1318,16 @@ silent:
   automatically only for `SYS::*QUIET*` or batch mode. For a script,
   `clisp -q -x '(progn (print (+ 1 2)) (values))'` — no banner, and
   zero values means no echo.
-  **NOT in `_OPTIONAL_APPS` yet, and the blocker is now purely the
-  BUILD COST**: `install` depends on `build` depends on `base`, a `V:`
-  target, so a tree-wide `mk install` would re-run the whole
-  three-stage bootstrap every time. Making `install` depend on
-  `$BUILD/lispinit.mem` as a FILE instead is the change that would
-  make enabling it cheap.
+  **It is in `_OPTIONAL_APPS`**, and `install` depends on `base`, a `V:`
+  target, so every tree-wide `mk install` runs the whole bootstrap again.
+  Depending on `$BUILD/lispinit.mem` as a FILE would make that cheap.
 
 **Ports built and running**, each with what is NOT measured:
-- **go** — ***SIX OF SEVEN RUNGS, INCLUDING THE CORRECTNESS ONE.***
-  `sys/lib/tests/go-ladder` reports: `go version go1.4.3 plan9/amd64`;
-  GOROOT/GOOS/GOARCH/CGO_ENABLED all as `-DGOROOT_FINAL` baked them;
-  **`go build` and the binary RUNS**; `go run` runs; and
-  **`go test sort strings` is `ok` for both** — upstream's own
-  assertions against this compiler and runtime, which is the first
-  thing in this port that is a capability rather than a stage.
-  *Rungs 4 and 5 are separate deliberately and both passed, so this is
-  not `miniperl`'s gap.*
-  **The one failure is `go list std`**, and it is specific rather
-  than general: the GC reports `invalid heap pointer`, and the span
-  it names is `0x8d0c000-0x0-0x8d10000` with the object INSIDE it —
-  `start<<PageShift` and `(start+npages)<<PageShift` are both right
-  and **`s->limit` is 0**, which alone fails `mgc0.c:379`. `limit` is
-  written in only two places (`malloc.c:391`, `mcentral.c:204`), and
-  since `start<<PageShift` printed correctly either would have given
-  a non-zero value. The stack is `scanstack` → `gentraceback` →
-  `scanframe`, i.e. the bad word was found **scanning a goroutine's
-  frame**, under `os.(*File).readdir` (`os/dir_plan9.go:15`) —
-  go's own Plan 9 directory path, walking the whole of `$GOROOT/src`.
-  ***THAT `go test` PASSES REFUTES "the collector is broken"***: those
-  test binaries allocate and collect freely. So this is one path, not
-  the runtime.
-  ***`GOGC=off go list std` PRINTS 156, THE RIGHT NUMBER***, so the
-  heap data is fine and it is purely the collector on that path.
-  ***AND THE OBVIOUS READING OF THAT MESSAGE IS WRONG***: `state=2`
-  is `MSpanFree` (`malloc.h:404`), and a free span having `limit` 0
-  is simply what a free span looks like — *the field that looked
-  broken was the one field behaving*. What it actually says is that a
-  word in a goroutine FRAME was scanned as a pointer and points into
-  FREED memory; go1.4 scans stacks PRECISELY, so a non-pointer is
-  scanned only if that frame's STACK MAP claims the slot is one.
-  ***AND THE READDIR PATH IS INNOCENT***, measured:
-  `sys/lib/tests/go-readdir-probe.go` walks `$GOROOT/src` with
-  `runtime.GC()` every 200 entries and completes — 297 dirs, 2759
-  files — **both with the GC on and with `GOGC=off`**. So the frame
-  that is scanned wrongly is elsewhere in `go list std`
-  (`go/build`, the package graph, `matchPackages`), and
-  `os/dir_plan9.go` being at the bottom of the traceback was where
-  the GC happened to fire, not what caused it. *The obvious
-  candidate was refuted by the cheapest instrument available.*
-  **Whose bug it is is NOT established**: go1.4's plan9/amd64 port was
-  new and thinly exercised in that release, so upstream is a live
-  candidate beside `6g`/`6l`, which this tree's `pcc` builds and which
-  this release found four silent miscompiles in. **Out of the default build**; four earlier
-  stops were all this tree's own mkfile (the `bool` keyword, a missing
-  `-c`, Makefile backslashes in a `-D`, `-DPLAN9` doing two unrelated
-  jobs) and are long past.
+- **go** — all of `go-ladder`, `go test sort strings` included. `go list
+  std` used to die in the garbage collector: `esc.c` read its own
+  hexadecimal tags with `atoi`, which on 9front is decimal only
+  (`docs/notes/ports.md`, with the way to build a reference toolchain with
+  gcc and compare).
 - **EDG** — `cpfe` builds, runs, and translates: `c++ -v -K /tmp/t.cpp`
   takes a toy through cpfe and through `cc -c` with no complaint, which
   is the first end-to-end measurement the driver has had. **It then
@@ -2708,8 +2669,8 @@ silent:
   `basic_string`, `set` and `map` in this same library all have such
   constructors and every one resolves it with
   `throw_on_true<bad_alloc>`. **The way to tell was to read the other
-  containers rather than reason from the one rule.** `deque` has the
-  same gap, recorded and not filled.
+  containers rather than reason from the one rule.** `deque` has
+  it too now.
   **What re2c itself needed was four lines**: `insert` returns
   `expected<pair<iterator, bool>>`, correctly, since it CAN report, and
   four call sites read it as a pair. `sys/src/ape/c++/re2c/mkfile`
@@ -3467,6 +3428,7 @@ covers what you are about to touch; do not re-derive from scratch.
 | `docs/notes/edg.md` | EDG's C++ front end: the target description, the link model, the `auto` grammar bug, the entry point, the folded `offsetof`, and the two bit-field rules it flushed out of kencc |
 | `docs/notes/ports.md` | one section per package — cfront, bacon, muon, go, chicken, perl, GNU tar — what each took to build and what the breakage turned out to be about |
 | `docs/notes/php.md` | the php 8.5.12 survey: the 508-object file list derived from upstream's own configure, why CALL dispatch falls out by itself, the `config.h` inventory and what `apfunc-sweep` answers of it, and the three things that can still stop it |
+| `docs/notes/local-9front.md` | 9front on Linux beside the tree: how to set it up, use it, and where it differs from the real thing |
 | `docs/notes/instruments.md` | every test, probe, sweep, model and cross-check: what it came from, what it cost, and which of them turned out to be the visible fault |
 
 Two more under `docs/`, which are surveys rather than history:
@@ -3955,13 +3917,9 @@ the index, so that nothing here is a surprise.
   which mattered, because *every* `arch/*/fenv.s` turns out to define
   no symbols at all (see below). The startup load is `main9.s:43` and
   is real; the API is the stub.
-- **The fenv API is a STUB on every architecture.** `grep -c '^TEXT'` over
-  all six `arch/*/fenv.s` is 0: `as` turned musl's `.globl`/`.type`
-  into comments and left a bare `name:`, which Plan 9 asm reads as a
-  LOCAL label. `lib/ap/fenv/fenv.c` — musl's fallback for archs with no
-  fenv — answers instead, so `fetestexcept()` reports nothing ever
-  raised and `fesetround()` does nothing. `fenv.$O` is out of the six
-  mkfiles; the entry in 0.6's inventory has the mechanism.
+- **The fenv API is real on amd64 only** (`lib/ap/fenv/fenv.c`,
+  `fenv-test`). The other `arch/*/fenv.s` define no symbols, so there the
+  same file's stubs answer: nothing raised, rounding unchanged.
 - `sizeof` is 32-bit, so a call with **no prototype in scope** corrupts
   the argument. An argument that arrives half right means a missing
   prototype. **And the RETURN value is the half that bites hardest**:
@@ -4094,6 +4052,11 @@ the index, so that nothing here is a surprise.
   still asks**: every size 0b uses is now under the threshold, so it
   answers 64/64/64 and can only confirm that `mmap` spends no slot.
 - `/dev/snarf` is the clipboard and has no concept of ownership.
+- **A fault is recognised by the text of its note** (`signal/signal.c`), and
+  a kernel with other texts turns SIGSEGV into "exit 1". 9front's `atoi` is
+  decimal only; Plan 9's read `0x` too, and old Plan 9 sources rely on it.
+- **A process has room for five notes**; a `kill()` that fails does not say
+  that the process has gone. Use `_killwait()`.
 - Plan 9 has no loopback unless `ip/ipconfig loopback /dev/null 127.1`
   has been run -- and that belongs in the machine's startup, not in
   `apexp-sh`.
@@ -4299,20 +4262,3 @@ already assumed a 64-bit `dev_t` and becomes correct untouched, and
 perl's hand-maintained `config.h` already declared `ST_INO_SIZE 8` —
 the first hand-maintained capability file in this tree that was right
 while the library was not.
-
-**Smaller open items**: `strtol`/`strtoul` have the same
-one-limit-for-both-signs shape as `strtoll` had, so `strtol(LONG_MIN)`
-is likely ERANGE too -- **unmeasurable by cross-check**, because kencc's
-`long` is 32-bit and the host's is 64, so the two sides would disagree
-about the right answer by construction; untouched for that reason. `unlink()` of a directory reports `EPLAN9`
-where POSIX allows EPERM or EISDIR. *(The `strerror(EBADF)` item is
-CLOSED -- it was 40 entries, not one; `docs/notes/bash.md`.)*
-
-**Open hazards recorded but not measured**: the lost wakeup in
-`select()`'s rendezvous (a copy process reaching EOF before the parent
-sets `selwait`). *(The `_closebuf` "kills ten times without waiting"
-entry was withdrawn: the loop IS the wait -- it ends when `kill` fails
--- and misreading it is what left `_sock_killlisten` without one.)* *(The third -- a closed `socket -server`
-leaving its `listenproc` for ever -- was measured and fixed; see
-`docs/notes/tcl-suite.md`. It had sat here unmeasured while it silently
-decided the result of two tests.)*

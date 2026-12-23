@@ -162,6 +162,8 @@ SHORT,	0,	VLONG,	0,	LONG,	0,	0,	0,	/*  h  i  j  k  l  m  n  o */
 static int ocvt_E(FILE *, va_list *, int, int, int);
 static int ocvt_F(FILE *, va_list *, int, int, int);
 static int ocvt_G(FILE *, va_list *, int, int, int);
+static int ocvt_a(FILE *, va_list *, int, int, int);
+static int ocvt_A(FILE *, va_list *, int, int, int);
 static int ocvt_X(FILE *, va_list *, int, int, int);
 static int ocvt_c(FILE *, va_list *, int, int, int);
 static int ocvt_d(FILE *, va_list *, int, int, int);
@@ -184,11 +186,11 @@ static int(*ocvt[])(FILE *, va_list *, int, int, int) = {
 0,	0,	0,	0,	0,	0,	0,	0,	/*  (  )  *  +  ,  -  .  / */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  0  1  2  3  4  5  6  7 */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  8  9  :  ;  <  =  >  ? */
-0,	0,	0,	0,	0,	ocvt_E,	ocvt_F,	ocvt_G,	/*  @  A  B  C  D  E  F  G */
+0,	ocvt_A,	0,	0,	0,	ocvt_E,	ocvt_F,	ocvt_G,	/*  @  A  B  C  D  E  F  G */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  H  I  J  K  L  M  N  O */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  P  Q  R  S  T  U  V  W */
 ocvt_X,	0,	0,	0,	0,	0,	0,	0,	/*  X  Y  Z  [  \  ]  ^  _ */
-0,	0,	0,	ocvt_c,	ocvt_d,	ocvt_e,	ocvt_f,	ocvt_g,	/*  `  a  b  c  d  e  f  g */
+0,	ocvt_a,	0,	ocvt_c,	ocvt_d,	ocvt_e,	ocvt_f,	ocvt_g,	/*  `  a  b  c  d  e  f  g */
 0,	ocvt_d,	0,	0,	0,	0,	ocvt_n,	ocvt_o,	/*  h  i  j  k  l  m  n  o */
 ocvt_p,	0,	0,	ocvt_s,	0,	ocvt_u,	0,	0,	/*  p  q  r  s  t  u  v  w */
 ocvt_x,	0,	0,	0,	0,	0,	0,	0,	/*  x  y  z  {  |  }  ~ ^? */
@@ -218,6 +220,25 @@ vfprintf(FILE *f, const char *s, va_list args)
 {
 	int tfl, flags, width, precision;
 
+	if(f->buf_size == 0){
+		/* unbuffered (stderr): one write, not one for each byte */
+		unsigned char b[512], *buf;
+		int n;
+
+		buf = f->buf;
+		f->buf = b;
+		f->buf_size = sizeof b;
+		f->wpos = f->wbase = f->wend = 0;
+		n = vfprintf(f, s, args);
+		if(f->wpos > f->wbase)
+			f->write(f, 0, 0);
+		if(ferror(f))
+			n = -1;
+		f->buf = buf;
+		f->buf_size = 0;
+		f->wpos = f->wbase = f->wend = 0;
+		return n;
+	}
 	nprint = 0;
 	while(*s){
 		if(*s != '%'){
@@ -635,6 +656,110 @@ ocvt_g(FILE *f, va_list *args, int flags, int width, int precision)
 	return ocvt_flt(f, args, flags, width, precision, 'g');
 }
 
+/*
+ * %a and %A, which were missing and printed themselves: the bits of a
+ * double are the answer, 1.xxxxxxxxxxxxx times a power of 2.
+ */
+static int
+ocvt_hex(FILE *f, va_list *args, int flags, int width, int precision, int up)
+{
+	union { double d; unsigned long long u; } b;
+	unsigned long long m, half, rest;
+	char buf[80], ebuf[8], *p, *e;
+	const char *dig;
+	int neg, exp, lead, i, n, nout;
+
+	b.d = va_arg(*args, double);
+	dig = up ? "0123456789ABCDEFX" : "0123456789abcdefx";
+	neg = b.u >> 63;
+	exp = b.u >> 52 & 0x7ff;
+	m = b.u & 0xfffffffffffffULL;
+	p = buf;
+	n = 0;			/* zeros after the digits there are */
+	if(exp == 0x7ff) {
+		strcpy(p, m ? up ? "NAN" : "nan" : up ? "INF" : "inf");
+		p += 3;
+		flags &= ~ZPAD;
+	} else {
+		lead = exp != 0;
+		if(exp == 0)
+			exp = m ? 1 : 1023;
+		exp -= 1023;
+		if(precision >= 0 && precision < 13) {
+			i = 4 * (13 - precision);
+			m |= (unsigned long long)lead << 52;
+			rest = m & ((1ULL<<i) - 1);
+			half = 1ULL << (i-1);
+			m >>= i;
+			if(rest > half || rest == half && (m & 1))
+				m++;
+			m <<= i;
+			lead = m >> 52;
+			m &= 0xfffffffffffffULL;
+		} else if(precision > 13)
+			n = precision - 13;
+		*p++ = '0' + lead;
+		if(precision < 0)
+			for(precision = 13; precision > 0 && (m >> 4*(13-precision) & 15) == 0; )
+				precision--;
+		if(precision > 0 || flags&ALT)
+			*p++ = '.';
+		for(i = 0; i < precision && i < 13; i++)
+			*p++ = dig[m >> 4*(12-i) & 15];
+	}
+	e = ebuf + sizeof ebuf;
+	if(buf[0] <= '9') {
+		i = exp < 0 ? -exp : exp;
+		do
+			*--e = '0' + i%10;
+		while((i /= 10) != 0);
+		*--e = exp < 0 ? '-' : '+';
+		*--e = up ? 'P' : 'p';
+	}
+	nout = (p - buf) + n + (ebuf + sizeof ebuf - e);
+	if(buf[0] <= '9')
+		nout += 2;		/* 0x */
+	if(neg || flags&(SPACE|SIGN))
+		nout++;
+	if(!(flags&(ZPAD|LEFT)))
+		for(; nout < width; nout++)
+			_putc_impl(' ', f);
+	if(neg)
+		_putc_impl('-', f);
+	else if(flags&SIGN)
+		_putc_impl('+', f);
+	else if(flags&SPACE)
+		_putc_impl(' ', f);
+	if(buf[0] <= '9') {
+		_putc_impl('0', f);
+		_putc_impl(dig[16], f);
+	}
+	if((flags&ZPAD) && !(flags&LEFT))
+		for(; nout < width; nout++)
+			_putc_impl('0', f);
+	for(dig = buf; dig < p; dig++)
+		_putc_impl(*dig, f);
+	while(n-- > 0)
+		_putc_impl('0', f);
+	while(e < ebuf + sizeof ebuf)
+		_putc_impl(*e++, f);
+	for(; nout < width; nout++)
+		_putc_impl(' ', f);
+	return nout;
+}
+
+static int
+ocvt_a(FILE *f, va_list *args, int flags, int width, int precision)
+{
+	return ocvt_hex(f, args, flags, width, precision, 0);
+}
+
+static int
+ocvt_A(FILE *f, va_list *args, int flags, int width, int precision)
+{
+	return ocvt_hex(f, args, flags, width, precision, 1);
+}
+
 static int
 ocvt_flt(FILE *f, va_list *args, int flags, int width, int precision, char afmt)
 {
@@ -656,12 +781,6 @@ ocvt_flt(FILE *f, va_list *args, int flags, int width, int precision, char afmt)
 	if(precision < 0) precision = 6;
 	/*
 	 * `F' is `f' with INFINITY and NAN in capitals (C99 7.19.6.1).
-	 * The capitals are NOT applied here, and deliberately: `_dtoa'
-	 * hands back "Infinity" and "NaN", where C wants "inf" and
-	 * "nan" for the lower-case conversions in the first place, so
-	 * upper-casing those two strings would turn one non-conforming
-	 * spelling into another. That spelling is a separate open item;
-	 * see CLAUDE.md. What `F' needed was to EXIST.
 	 */
 	if(fmt == 'F') fmt = 'f';
 	switch(fmt){
@@ -706,8 +825,14 @@ ocvt_flt(FILE *f, va_list *args, int flags, int width, int precision, char afmt)
 		break;
 	}
 	if (exponent == 9999) {
-		/* Infinity or Nan */
+		/* infinity or NaN; _dtoa says "Infinity" and "NaN" */
+		if (afmt >= 'A' && afmt <= 'Z')
+			digits = digits[0] == 'I' ? "INF" : "NAN";
+		else
+			digits = digits[0] == 'I' ? "inf" : "nan";
+		edigits = digits + 3;
 		precision = 0;
+		flags &= ~(ZPAD|ALT);
 		exponent = edigits - digits;
 		fmt = 'f';
 	}
@@ -788,9 +913,10 @@ ocvt_flt(FILE *f, va_list *args, int flags, int width, int precision, char afmt)
  *
  * 1: the t/j/hh length modifiers.
  * 2: `%F'; `%g' with precision 0; the 0 flag ignored for `%.0d'.
+ * 3: `%a'; inf and nan as C spells them.
  */
 int
 _printfmark(void)
 {
-	return 2;
+	return 3;
 }

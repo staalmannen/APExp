@@ -12,10 +12,10 @@ off_t __stdio_seek(FILE *f, off_t off, int whence)
 		f->wend = f->buf + f->buf_size;
 	}
 
-	/* Clear read buffer */
-	f->rpos = f->rend = 0;
-
-	/* Perform the seek */
-	return lseek(f->fd, off, whence);
+	/* A pipe cannot seek, and keeps what has been read from it */
+	off = lseek(f->fd, off, whence);
+	if (off >= 0)
+		f->rpos = f->rend = 0;
+	return off;
 }
 

@@ -11,11 +11,7 @@ int fputc(int c, FILE *f)
 		return ch;
 	}
 
-	if (f->write(f, &ch, 1) != 1) {
-		_FUNLOCK(f);
-		return EOF;
-	}
-
+	c = __overflow(f, ch);
 	_FUNLOCK(f);
-	return ch;
+	return c;
 }

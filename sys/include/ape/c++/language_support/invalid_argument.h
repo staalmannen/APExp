@@ -31,6 +31,13 @@ public:
    */
   invalid_argument_impl() noexcept = default;
   /**
+   * @brief Constructors with a message.  The second takes a string: a template,
+   *        because basic_string includes this header and not the reverse.
+   */
+  explicit invalid_argument_impl(char const *s) noexcept : ::std::logic_error(s) {}
+  template<class t_string, class = decltype(static_cast<t_string const *>(nullptr)->c_str())>
+  explicit invalid_argument_impl(t_string const &s) noexcept : ::std::logic_error(s.c_str()) {}
+  /**
    * @brief Default copy constructor.
    */
   invalid_argument_impl(invalid_argument_impl const &) noexcept = default;
@@ -60,7 +67,7 @@ public:
  * @return const char pointer to ntbs message.
  */
 template<class t_object> inline char const * invalid_argument_impl<t_object>::what() const noexcept {
-  return "invalid argument from portable_stl.";
+  return this->m_text.get("invalid argument from portable_stl.");
 }
 
 /*

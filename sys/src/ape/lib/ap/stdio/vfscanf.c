@@ -31,11 +31,11 @@ static int (*icvt[])(FILE *, va_list *, int, int, int)={
 0,	0,	0,	0,	0,	0,	0,	0,	/*  (  )  *  +  ,  -  .  / */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  0  1  2  3  4  5  6  7 */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  8  9  :  ;  <  =  >  ? */
-0,	0,	0,	0,	0,	icvt_f,	0,	icvt_f,	/*  @  A  B  C  D  E  F  G */
+0,	icvt_f,	0,	0,	0,	icvt_f,	icvt_f,	icvt_f,	/*  @  A  B  C  D  E  F  G */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  H  I  J  K  L  M  N  O */
 0,	0,	0,	0,	0,	0,	0,	0,	/*  P  Q  R  S  T  U  V  W */
 icvt_x,	0,	0,	icvt_sq,0,	0,	0,	0,	/*  X  Y  Z  [  \  ]  ^  _ */
-0,	0,	0,	icvt_c,	icvt_d,	icvt_f,	icvt_f,	icvt_f,	/*  `  a  b  c  d  e  f  g */
+0,	icvt_f,	0,	icvt_c,	icvt_d,	icvt_f,	icvt_f,	icvt_f,	/*  `  a  b  c  d  e  f  g */
 0,	icvt_i,	0,	0,	0,	0,	icvt_n,	icvt_o,	/*  h  i  j  k  l  m  n  o */
 icvt_p,	0,	0,	icvt_s,	0,	icvt_u,	0,	0,	/*  p  q  r  s  t  u  v  w */
 icvt_x,	0,	0,	0,	0,	0,	0,	0,	/*  x  y  z  {  |  }  ~ ^? */
@@ -280,7 +280,8 @@ icvt_f(FILE *f, va_list *args, int store, int width, int type)
 {
 	char buf[NBUF+1];
 	char *s=buf;
-	int c, ndig=0, ndpt=0, nexp=1;
+	const char *w;
+	int c, ndig=0, ndpt=0, nexp=1, hex=0;
 	if(width<0 || NBUF<width) width=NBUF;	/* bug -- no limit specified in ansi */
 	do
 		c=ngetc(f);
@@ -293,13 +294,40 @@ icvt_f(FILE *f, va_list *args, int store, int width, int type)
 		*s++=c;
 		wgetc(c, f, Done);
 	}
-	while('0'<=c && c<='9' || ndpt==0 && c=='.'){
+	if(c=='i' || c=='I' || c=='n' || c=='N'){
+		/* a prefix of "infinity", such as "infin", is no match */
+		w=c=='i' || c=='I'?"infinity":"nan";
+		nexp=0;
+		while(*w && (c|040)==*w){
+			*s++=c;
+			ndig++;
+			w++;
+			nexp=ndig==3 || *w=='\0';
+			if(*w=='\0')
+				goto Done;
+			wgetc(c, f, Done);
+		}
+		nungetc(c, f);
+		goto Done;
+	}
+	if(c=='0'){
+		ndig++;
+		*s++=c;
+		wgetc(c, f, Done);
+		if(c=='x' || c=='X'){
+			hex=1;
+			ndig=0;
+			*s++=c;
+			wgetc(c, f, Done);
+		}
+	}
+	while('0'<=c && c<='9' || ndpt==0 && c=='.' || hex && isxdigit(c)){
 		if(c=='.') ndpt++;
 		else ndig++;
 		*s++=c;
 		wgetc(c, f, Done);
 	}
-	if(c=='e' || c=='E'){
+	if(hex?c=='p' || c=='P':c=='e' || c=='E'){
 		*s++=c;
 		nexp=0;
 		wgetc(c, f, Done);
@@ -319,9 +347,9 @@ Done:
 	*s='\0';
 	if(store) switch(type){
 	case 'h':
-	case 'n': *va_arg(*args, float *)=atof(buf); break;
-	case 'L': /* bug -- should store in a long double */
-	case 'l': *va_arg(*args, double *)=atof(buf); break;
+	case 'n': *va_arg(*args, float *)=strtof(buf, 0); break;
+	case 'L': *va_arg(*args, long double *)=strtold(buf, 0); break;
+	case 'l': *va_arg(*args, double *)=strtod(buf, 0); break;
 	}
 	return 1;
 }

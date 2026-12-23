@@ -1,6 +1,7 @@
-#include "complex_impl.h"
+#include <complex.h>
 
-long double (cimagl)(long double complex z)
+long double
+cimagl(long double complex z)
 {
-	return cimagl(z);
+	return *((long double*)&z + 1);
 }

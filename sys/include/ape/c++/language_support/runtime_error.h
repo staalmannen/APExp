@@ -13,6 +13,7 @@
 #ifndef PSTL_RUNTIME_ERROR_H
 #define PSTL_RUNTIME_ERROR_H
 
+#include "error_text.h"
 #include "exception.h"
 
 namespace std {
@@ -30,6 +31,13 @@ public:
    * @brief Default constructor.
    */
   runtime_error_impl() noexcept = default;
+  /**
+   * @brief Constructors with a message.  The second takes a string: a template,
+   *        because basic_string includes this header and not the reverse.
+   */
+  explicit runtime_error_impl(char const *s) noexcept : m_text(s) {}
+  template<class t_string, class = decltype(static_cast<t_string const *>(nullptr)->c_str())>
+  explicit runtime_error_impl(t_string const &s) noexcept : m_text(s.c_str()) {}
   /**
    * @brief Default copy constructor.
    */
@@ -52,6 +60,9 @@ public:
    * @return const char pointer to ntbs message.
    */
   char const * what() const noexcept override;
+
+protected:
+  ::std::error_text m_text;
 };
 
 /**
@@ -60,7 +71,7 @@ public:
  * @return const char pointer to ntbs message.
  */
 template<class t_object> inline char const * runtime_error_impl<t_object>::what() const noexcept {
-  return "runtime error from portable_stl.";
+  return this->m_text.get("runtime error from portable_stl.");
 }
 
 /*

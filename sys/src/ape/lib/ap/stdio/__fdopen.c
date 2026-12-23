@@ -61,8 +61,7 @@ FILE *__fdopen(int fd, const char *mode)
 		f->wend  = buf_start + BUFSIZ;
 	}
 
-	/* Line buffering */
-	f->lbf = '\n';
+	f->lbf = isatty(fd) ? '\n' : EOF;
 
 	/* Initialize operation pointers */
 	f->read = __stdio_read;

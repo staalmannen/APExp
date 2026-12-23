@@ -1,11 +1,17 @@
 #include "lib.h"
-#include <fcntl.h>
 #include <unistd.h>
 #include <signal.h>
 #include <string.h>
 #include <stdio.h>
 #include <errno.h>
+#include "sys9.h"
 
+/*
+ * The raw system calls, not open(): that gives out OPEN_MAX descriptors
+ * at most, and a program that has them all could signal nobody.  Our
+ * callers want to know whether a process is there, so only what is not
+ * there is ESRCH.
+ */
 static int
 note(int pid, char *msg, char *fmt)
 {
@@ -13,17 +19,21 @@ note(int pid, char *msg, char *fmt)
 	char pname[50];
 
 	sprintf(pname, fmt, pid);
-	f = open(pname, O_WRONLY);
+	f = _OPEN(pname, 1);
 	if(f < 0){
-		errno = ESRCH;
+		_syserrno();
+		if(errno == ENOENT)
+			errno = ESRCH;
 		return -1;
 	}
-	if(msg != 0 && write(f, msg, strlen(msg)) < 0){
-		close(f);
-		errno = EPERM;
+	if(msg != 0 && _WRITE(f, msg, strlen(msg)) < 0){
+		_syserrno();
+		if(errno != ESRCH)
+			errno = EPERM;
+		_CLOSE(f);
 		return -1;
 	}
-	close(f);
+	_CLOSE(f);
 	return 0;
 }
 

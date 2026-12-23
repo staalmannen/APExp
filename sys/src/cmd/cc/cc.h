@@ -761,6 +761,13 @@ EXTERN	char	typecmplxv[NCTYPE];	/* separate predicate: only TCFLOAT and TCDOUBLE
 /* C99 _Complex support — cmplx.c */
 Type*	cplxbase(int);		/* TCFLOAT->types[TFLOAT], TCDOUBLE->types[TDOUBLE] */
 Type*	mkcplxtype(int);	/* given real or complex etype, return complex type */
+Type*	cplxcommon(Type*, Type*);
+Node*	cplxreal(Node*);
+int	cplxconst(Node*, double*, double*);
+Node*	cplxconv(Node*, Type*);
+Node*	cplxtest(Node*);
+void	complextest(Node*);
+Node*	copytree(Node*);
 Node*	cplxre(Node*);		/* lvalue node for real component */
 Node*	cplxim(Node*);		/* lvalue node for imaginary component */
 Node*	cplxcast(Node*, Type*);	/* promote real node to complex, or recast */
@@ -862,6 +869,7 @@ void	walkparam(Node*, int);
 void	xdecl(int, Type*, Sym*);
 Node*	contig(Sym*, Node*, long);
 void	symadjust(Sym*, Node*, long);
+Node*	tmpauto(Type*, char*);
 
 /*
  * com.c

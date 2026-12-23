@@ -1,0 +1,202 @@
+#!/bin/sh
+# lab -- 9front running on Linux beside this tree, to build and test APExp.
+# docs/notes/local-9front.md explains.
+#
+#	lab setup		kernel, modules, root image (once)
+#	lab start | stop	the guest
+#	lab sync		copy the changed files of this tree into it
+#	lab build name		mk install in the whole tree, or in the directory
+#				given after name, in the background
+#	lab lib dir...		sync, then mk install in those of ape/lib/ap
+#	lab test name...	build and run sys/lib/tests/name.c
+#	lab rc [secs]		run the rc script on stdin in 9front
+#	lab ap [secs]		the same in the APExp environment
+#	lab sh			run the (Linux) shell script on stdin in the guest
+#
+# A second guest runs beside the first with PORT=2223 DISK=disk2.img; do not
+# start two at the same moment.  MEM and SMP size it.
+
+T=$(cd "$(dirname "$0")/../../../.." && pwd)	# this tree
+LAB=${LAB:-$HOME/lab}
+ABI=${ABI:-$LAB/linux-abiemu}
+KVER=${KVER:-6.17.0-1033-oem}
+PORT=${PORT:-2222} DISK=${DISK:-disk.img}
+ROOT=/r/usr/glenda/APExp
+
+die() { echo "lab: $*" >&2; exit 1; }
+guest() { nc -N 127.0.0.1 "$PORT"; }
+pid() { cat "$LAB/vm/pid.$PORT" 2>/dev/null; }
+alive() { [ -n "$(pid)" ] && kill -0 "$(pid)" 2>/dev/null; }
+
+setup() {
+	mkdir -p "$LAB/vm" "$LAB/share/t" "$LAB/x"
+	apt-get install -y qemu-system-x86 busybox-static e2fsprogs cpio kmod \
+		flex bison libelf-dev bc zstd xz-utils netcat-openbsd make gcc || die apt
+	apt-get install -y --no-install-recommends linux-image-$KVER \
+		linux-modules-$KVER linux-headers-$KVER || die "no kernel $KVER"
+	[ -d "$ABI" ] || git clone --depth 1 https://github.com/staalmannen/linux-abiemu "$ABI" || die clone
+	[ -d "$LAB/nativix" ] || git clone --depth 1 https://github.com/staalmannen/nativix "$LAB/nativix" || die clone
+	make -C "$ABI" KVER=$KVER -j4 || die modules
+	R=$LAB/x/9front_root
+	[ -d "$R" ] || tar -xJf "$LAB"/nativix/root_archive/9front_root-amd64-*.tar.xz -C "$LAB/x" || die root
+	(cd "$R" && mkdir -p bin env dev net mnt srv proc fd n root shr usr/glenda/tmp usr/glenda/APExp &&
+	 for m in temp wsys term acme plumb exportfs keys factotum web cpunote aan font; do mkdir -p mnt/$m; done
+	 chmod -R a+x amd64/bin rc/bin)
+	(cd "$T" && git archive HEAD) | tar -x -C "$R/usr/glenda/APExp"
+	(cd "$T" && git rev-parse HEAD) > "$LAB/base"
+	rm -f "$LAB/vm/base.img"
+	truncate -s 24G "$LAB/vm/base.img"
+	mke2fs -q -F -t ext4 -O ^has_journal -E lazy_itable_init=1 -d "$R" "$LAB/vm/base.img" || die mke2fs
+	[ -f "$LAB/vm/$DISK" ] || cp --sparse=always "$LAB/vm/base.img" "$LAB/vm/$DISK"
+	echo "now: lab start; then the 9front libraries, once:"
+	echo "  echo 'cd /sys/src; mkdir -p /amd64/lib/ape; mk libs' | lab rc 600"
+}
+
+initrd() {
+	I=$LAB/ird
+	mkdir -p "$I"/bin "$I"/mod "$I"/kmod "$I"/dev "$I"/host "$I"/proc "$I"/r "$I"/sys "$I"/tmp
+	cp /bin/busybox "$I/bin/"
+	# modules the stock kernel lacks built in, in the order to load them
+	: > "$I/kmod/order"
+	for m in virtio_blk ext4 9pnet_virtio 9p virtio_net libchacha20poly1305; do
+		modprobe -S $KVER --show-depends $m 2>/dev/null
+	done | awk '$1=="insmod" && !s[$2]++ {print $2}' | while read f; do
+		b=$(basename "$f"); n=${b%%.ko*}
+		case $f in
+		*.zst) zstd -dqf "$f" -o "$I/kmod/$n.ko" ;;
+		*) cp "$f" "$I/kmod/$n.ko" ;;
+		esac
+		echo $n >> "$I/kmod/order"
+	done
+	cp "$ABI"/*/*.ko "$I/mod/"; cp "$ABI/scripts/abiemu-chroot" "$I/bin/"
+	cat > "$I/init" <<'X'
+#!/bin/busybox sh
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+mkdir -p /dev/pts; mount -t devpts -o ptmxmode=666 devpts /dev/pts
+for k in $(cat /kmod/order); do insmod /kmod/$k.ko; done
+mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 host /host
+mount -t ext4 -o noatime /dev/vda /r
+hostname cirno
+ifconfig lo 127.0.0.1 up; ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up; route add default gw 10.0.2.2
+echo "=== up $(uname -r) ==="
+export MODDIR=/mod
+(while :; do sync; sleep 20; done) &
+while :; do nc -ll -p 2222 -e /bin/sh; sleep 1; done
+X
+	chmod +x "$I/init" "$I/bin/abiemu-chroot"
+	(cd "$I" && find . | cpio -o -H newc --quiet | gzip -1) > "$LAB/vm/initrd.$PORT"
+}
+
+start() {
+	alive && die "already running"
+	[ -f "$LAB/vm/$DISK" ] || cp --sparse=always "$LAB/vm/base.img" "$LAB/vm/$DISK"
+	initrd
+	rm -f "$LAB/vm/serial.$PORT"
+	kvm=; [ -w /dev/kvm ] && kvm="-accel kvm"
+	setsid qemu-system-x86_64 $kvm -accel tcg,thread=multi,tb-size=1024 -cpu max \
+		-m ${MEM:-8192} -smp ${SMP:-4} \
+		-kernel /boot/vmlinuz-$KVER -initrd "$LAB/vm/initrd.$PORT" \
+		-append "console=ttyS0 panic=-1 loglevel=5 mitigations=off rdinit=/init vga=0x318" \
+		-drive file="$LAB/vm/$DISK",format=raw,if=virtio,cache=unsafe,aio=threads \
+		-virtfs local,path="$LAB/share",mount_tag=host,security_model=none,multidevs=remap \
+		-netdev user,id=n,hostfwd=tcp:127.0.0.1:$PORT-:2222 -device virtio-net-pci,netdev=n \
+		-display none -monitor none -serial file:"$LAB/vm/serial.$PORT" -no-reboot \
+		</dev/null >"$LAB/vm/qemu.$PORT.log" 2>&1 &
+	echo $! > "$LAB/vm/pid.$PORT"
+	for i in $(seq 60); do
+		grep -q '=== up' "$LAB/vm/serial.$PORT" 2>/dev/null && break
+		sleep 1
+	done
+	tail -1 "$LAB/vm/serial.$PORT"
+}
+
+stop() {
+	alive || return 0
+	echo 'umount -r /r; mount -o remount,ro /r; sync; (sleep 1; poweroff -f) &' | timeout 15 nc -N 127.0.0.1 $PORT >/dev/null 2>&1
+	for i in 1 2 3 4 5 6 7 8; do alive || return 0; sleep 1; done
+	kill "$(pid)"
+}
+
+sync_() {
+	# everything changed since the tree the image was made of
+	(cd "$T" && { git diff --name-only --diff-filter=d $(cat "$LAB/base"); git ls-files -o --exclude-standard; } |
+		tar cf "$LAB/share/sync.$PORT.tar" -T -)
+	echo "cd $ROOT && tar xf /host/sync.$PORT.tar && echo synced; rm /host/sync.$PORT.tar" | guest
+}
+
+rc() {	# [secs]
+	n=s$$.$(date +%N)
+	cat > "$LAB/share/$n.rc"
+	guest <<X
+cp /host/$n.rc /r/usr/glenda/$n.rc; rm /host/$n.rc
+timeout -s KILL ${1:-50} abiemu-chroot plan9 /r /bin/rc /usr/glenda/$n.rc </dev/null 2>&1; echo "[exit \$?]"
+rm -f /r/usr/glenda/$n.rc
+X
+}
+
+# the binds of apexp-sh, without its shell and fontsrv
+apenv() {
+	cat <<'X'
+cd /usr/glenda/APExp
+rfork en
+fn sigterm{}
+HOME=$home PATH=/bin
+LC_ALL=C.UTF-8 LC_CTYPE=C.UTF-8 LANG=C.UTF-8
+TCLPATH=/sys/lib/tcl AWKLIB=/sys/lib/ape/awk M4PATH=/sys/lib/ape/m4 MANPATH=/sys/man LOCALEDIR=/sys/lib/ape/locale
+LIBTOOL=slibtool-static
+SHELL=bash
+LD=pcc
+aux/stub -d /dev/fd && bind /fd /dev/fd
+./mount-include >/dev/null
+bind -b $cputype/bin /bin
+bind -b rc/bin /bin
+bind -b rc/bin/ape /bin
+bind -b $cputype/bin/ape /bin
+cd sys/lib/tests
+X
+}
+
+build() {	# name [dir]
+	{ apenv; echo "cd /usr/glenda/APExp/$2"; echo 'mk install >[2=1]'; echo 'echo BUILD-STATUS $status'; } > "$LAB/share/$1.rc"
+	echo "cp /host/$1.rc /r/usr/glenda/; (setsid abiemu-chroot plan9 /r /bin/rc /usr/glenda/$1.rc </dev/null >/host/$1.log 2>&1 &)" | guest
+	echo "log: $LAB/share/$1.log"
+}
+
+test1() {
+	n=$1
+	{ apenv; cat <<X; } | rc ${SECS:-60} > "$LAB/share/t/$n.out" 2>&1
+mkdir -p /tmp/t/$n
+cp $n.c /tmp/t/$n/
+echo '--- compile'
+pcc $F -o /tmp/t/$n/$n $n.c
+s=\$status
+if(! ~ \$s '') { echo 'COMPILE-FAIL '^\$s; exit }
+echo '--- run'
+cd /tmp/t/$n
+./$n </dev/null
+echo 'STATUS ['^\$status^']'
+X
+	echo "$n: $(grep -c '^FAIL' "$LAB/share/t/$n.out") FAIL, $(grep 'STATUS \[\|COMPILE-FAIL' "$LAB/share/t/$n.out")"
+}
+
+cmd=$1; [ $# -gt 0 ] && shift
+case $cmd in
+setup) setup ;;
+start) start ;;
+stop) stop ;;
+sync) sync_ ;;
+build) [ -n "$1" ] || die "build name [dir]"; build "$@" ;;
+lib)	sync_
+	{ apenv; echo "dirs=($*)"; cat <<'X'; } | rc 200
+for(d in $dirs) @{ cd ../../src/ape/lib/ap/$d; mk install >[2=1] | grep -v '^[ra] - ' }
+X
+	;;
+test) printf '%s\n' "$@" | xargs -P3 -n1 "$0" test1 ;;
+test1) test1 "$1" ;;
+rc) rc $1 ;;
+ap) t=$1; { apenv; cat; } | rc $t ;;
+sh) guest ;;
+*) sed -n '2,20s/^# \{0,1\}//p' "$0" ;;
+esac

@@ -41,13 +41,8 @@
  * of the old rows that DID carry a name were the ones nobody had to
  * check twice.
  *
- * EGREG is the one entry with nothing to check it against: it is
- * APE's own (`_errno.c' maps Plan 9's "ken has left the building" to
- * it), glibc has no such error, so its text is left alone. It reads
- * `Unknown error', which is also what the fallback below returns for
- * an errno out of range -- so the two are indistinguishable from
- * outside. Recorded rather than changed: picking a new wording would
- * be inventing one, and nothing has measured it.
+ * EGREG is APE's own: `_errno.c' maps Plan 9's "ken has left the
+ * building" to it, and glibc has no such error.
  */
 #include <string.h>
 #include <errno.h>
@@ -117,7 +112,7 @@ char *sys_errlist[] = {
 	"Connection timed out",                          /* ETIMEDOUT */
 	"Host is down",                                  /* EHOSTDOWN */
 	"No route to host",                              /* EHOSTUNREACH */
-	"Unknown error",                                 /* EGREG */
+	"Ken has left the building",                     /* EGREG */
 
 	/* added in 1003.1b-1993 */
 	"Operation canceled",                            /* ECANCELED */

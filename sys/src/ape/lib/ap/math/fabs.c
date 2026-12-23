@@ -1,10 +1,13 @@
 #include <math.h>
+#include <stdint.h>
 
+/* the sign bit, for -0.0 and a NaN have one too */
 double
-fabs(double arg)
+fabs(double x)
 {
+	union {double f; uint64_t i;} u;
 
-	if(arg < 0)
-		return -arg;
-	return arg;
+	u.f = x;
+	u.i &= 0x7fffffffffffffffULL;
+	return u.f;
 }

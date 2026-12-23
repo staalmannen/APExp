@@ -21,13 +21,9 @@
  * the parent's close() shuts a pipe, while the announcement is held by
  * a descriptor in another process. Nothing connected the two.
  *
- * `_killmuxsid` is an atexit handler that kills the whole group when the
- * program exits, and it is not enough for two reasons: a program that
- * closes a listener and keeps running holds the port for its whole life,
- * which is what Tcl's socket tests do; and a run that ends any way other
- * than exit() -- an interrupt, a note, a fault -- runs no atexit handler
- * at all. That is how "over a hundred leaked listenproc processes
- * accumulate across runs" got into the notes.
+ * killhelpers() in _buf.c ends them all when the program does; that is not
+ * enough for one that closes a listener and keeps running, as Tcl's socket
+ * tests do.
  *
  * WHAT THIS COSTS IF IT IS WRONG, which is why the owner is recorded.
  * These entries are inherited by every fork, exactly like the atexit
@@ -224,16 +220,7 @@ _sock_killlisten(int fd)
 	 * held. Two rounds of reasoning had put that down to the kill never
 	 * happening, and then to the approach being wrong; it was neither.
 	 *
-	 * The loop is _closebuf's, 200 lines away in plan9/_buf.c, which has
-	 * had it all along for exactly this:
-	 *
-	 *	for(i=0; i<10 && kill(b->copypid, SIGKILL)==0; i++)
-	 *		_SLEEP(1);
-	 *
-	 * It kills AND waits in one: the loop ends when kill() FAILS, which
-	 * is when the process is gone. Ten milliseconds is its bound and is
-	 * kept here, so a wedged listener costs a bounded delay rather than
-	 * a hang.
+	 * So _killwait() waits until it has gone.
 	 *
 	 * The pid could in principle be reused inside that window and the
 	 * next note land on an innocent process. _closebuf accepts the same
@@ -242,11 +229,9 @@ _sock_killlisten(int fd)
 	 */
 	killing = 1;
 	dbg("killing the listener", fd, pid);
-	for(i = 0; i < 10 && kill(pid, SIGKILL) == 0; i++)
-		_SLEEP(1);
-	if(i >= 10)
-		dbg("...STILL ALIVE after ten notes", fd, pid);
-	else
+	if(_killwait(pid))
 		dbg("...gone", fd, pid);	/* pid, not i: the field says pid */
+	else
+		dbg("...STILL ALIVE after a second", fd, pid);
 	killing = 0;
 }

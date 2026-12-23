@@ -1,98 +1,37 @@
-#define _RESEARCH_SOURCE
 #include <pthread.h>
-#include <stdlib.h>
-#include <string.h>
+#include <signal.h>
 #include <errno.h>
-#include <assert.h>
-#include <libv.h>
 #include "lib.h"
-
-// Waitmsg from lib.h --> ../plan9/sys9.h
-
-extern int	_AWAIT(char*, int);
-extern void	_waitsave(Waitmsg*);
-
-static Waitmsg*
-_wait(void)
-{
-	int n, l;
-	char buf[512], *fld[5];
-	Waitmsg *w;
-
-	n = _AWAIT(buf, sizeof buf-1);
-	if(n < 0){
-		_syserrno();
-		return nil;
-	}
-	buf[n] = '\0';
-	if(getfields(buf, fld, nelem(fld), 1, " \t") != nelem(fld)){
-		errno = ENOBUFS;
-		return nil;
-	}
-	l = strlen(fld[4])+1;
-	w = malloc(sizeof(Waitmsg)+l);
-	if(w == nil)
-		return nil;
-	w->pid = atoi(fld[0]);
-	w->time[0] = atoi(fld[1]);
-	w->time[1] = atoi(fld[2]);
-	w->time[2] = atoi(fld[3]);
-	w->msg = (char*)&w[1];
-	memmove(w->msg, fld[4], l);
-	return w;
-}
-
-static void
-emitexits(void **ret, Thread *priv)
-{
-	if(ret == NULL){
-		return;
-	}
-	*ret = priv->ret;
-}
 
 int
 pthread_join(pthread_t t, void **ret)
 {
-	static Lock l;
 	Thread *priv;
-	int pid;
-	Waitmsg *msg;
+	int r;
 
-	lock(&l);
+	if(t == pthread_self())
+		return EDEADLK;
 	priv = _pthreadget(t);
-	if(priv == NULL){
-		unlock(&l);
+	if(priv == NULL)
+		return ESRCH;
+	if(priv->detached || !priv->created)
 		return EINVAL;
-	}
-	lock(&priv->l);
-	if(priv->exited){
-		emitexits(ret, priv);
-		unlock(&priv->l);
-		_pthreadfree(priv);
-		unlock(&l);
-		return 0;
-	}
-	unlock(&priv->l);
-
-	while((msg=_wait()) != NULL){
-		pid = msg->pid;
-		if(pid == t){
-			free(msg);
-			break;
+	/*
+	 * A thread that dies of a note does not get to pthread_exit, so
+	 * look now and then whether it is still there.
+	 */
+	while((r = _TSEMACQUIRE(&priv->done, 1000)) != 1){
+		pthread_testcancel();
+		if(r == 0 && kill(t, 0) < 0 && _TSEMACQUIRE(&priv->done, 0) != 1){
+			r = priv->cancelled ? 0 : ESRCH;
+			if(ret != NULL)
+				*ret = PTHREAD_CANCELED;
+			_pthreadfree(priv);
+			return r;
 		}
-		/* somebody else's: a waitpid() may still ask for it */
-		_waitsave(msg);
 	}
-	lock(&priv->l);
-	if(priv->exited){
-		emitexits(ret, priv);
-		unlock(&priv->l);
-		_pthreadfree(priv);
-		unlock(&l);
-		return 0;
-	}
-	unlock(&priv->l);
-	unlock(&l);
-	return ESRCH;
+	if(ret != NULL)
+		*ret = priv->ret;
+	_pthreadfree(priv);
+	return 0;
 }

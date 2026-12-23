@@ -61,14 +61,11 @@ extern int	_RFORK(int);
  *    present, which is this tree's commonest bug wearing its other
  *    face.*
  *
- * EVERY ATTRIBUTE REMAINS A NO-OP, and accepting the struct says only
- * that: `pthread_attr_t' is an `int', the setters ignore it, and
- * detachstate in particular is NOT honoured -- a detached thread still
- * leaves a Waitmsg for somebody to collect.  **Rejecting the attr did
- * not make detachstate work, it only made the call fail**, so this
- * trades a loud wrong answer for a quiet incomplete one and the
- * incompleteness is written down here and in the release notes rather
- * than implied.
+ * detachstate is honoured; the other attributes are not.
+ *
+ * RFNOWAIT: a thread is no child process, and wait() must not report it.
+ * pthread_join waits on a semaphore instead, so any thread can join any
+ * other, where only its creator could.
  */
 int
 pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
@@ -78,12 +75,15 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 	Thread *priv;
 	void *tag;
 
-	(void)attr;	/* NOT `USED' -- APE's lib.h has no such macro */
 	priv = _pthreadalloc();
 	if(priv == NULL)
 		return EAGAIN;
+	priv->created = 1;
+	_threadsinit();
+	sigprocmask(SIG_BLOCK, NULL, &priv->sigset);
+	priv->detached = attr != NULL && *attr == PTHREAD_CREATE_DETACHED;
 	tag = (void *)priv;
-	pid = _RFORK(RFFDG|RFPROC|RFMEM);
+	pid = _RFORK(RFFDG|RFPROC|RFMEM|RFNOWAIT);
 	switch(pid){
 	case -1:
 		_syserrno();
@@ -103,6 +103,7 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 		 * through this frame does not disturb the child sitting in
 		 * it.
 		 */
+		priv->pid = getpid();	/* for _endthreads() */
 		_RENDEZVOUS(tag, (void *)0);
 		p = f(arg);
 		pthread_exit(p);
@@ -123,9 +124,10 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
  * of the idiom, after _sock_listenmark, _execmark, _ttymark,
  * _getcwdmark, _printfmark, _dupmark, _dotdirmark, _tempmark,
  * _fdinfomark, _umaskmark, _bufmark, _rdevmark and _selregmark.
+ * 2: detached threads, and pthread_join from any thread.
  */
 int
 _pthreadmark(void)
 {
-	return 1;
+	return 3;
 }

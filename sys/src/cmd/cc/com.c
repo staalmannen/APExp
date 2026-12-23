@@ -50,9 +50,25 @@ int compar(Node*, int);
 static void comma(Node*);
 static Node*	commas(Com*, Node*);
 
+static void complex1(Node*, int);
+
 void
 complex(Node *n)
 {
+	complex1(n, 0);
+}
+
+/* the same, where only n != 0 matters */
+void
+complextest(Node *n)
+{
+	complex1(n, 1);
+}
+
+static void
+complex1(Node *n, int test)
+{
+	Node *t;
 
 	if(n == Z)
 		return;
@@ -63,6 +79,11 @@ complex(Node *n)
 			prtree(n, "pre complex");
 	if(tcom(n))
 		return;
+	if(test && n->type != T && iscmplx(n->type->etype)) {
+		t = new1(OXXX, Z, Z);
+		*t = *n;
+		*n = *cplxtest(t);
+	}
 	if(debug['y'] || 1)
 		comma(n);
 	if(debug['t'])
@@ -127,6 +148,158 @@ boolnorm(Node *n)
 	return q;
 }
 
+/* may a value of type r, or this constant, be converted to t unchanged? */
+static int
+fitsin(Node *r, Type *t)
+{
+	Type *rt;
+	vlong v;
+
+	rt = r->type;
+	if(typefd[t->etype]) {
+		if(!typefd[rt->etype])
+			return 1;	/* as before: converted to t */
+		if(rt->width <= t->width)
+			return 1;
+		return r->op == OCONST && (double)(float)r->fconst == r->fconst;
+	}
+	/* from int up, the operation is unsigned if either side is */
+	if(t->width >= ewidth[TINT] && rt->width <= t->width)
+		return 1;
+	if(rt->width > t->width && typeu[rt->etype] && !typeu[t->etype])
+		return 0;	/* E1 itself is to be made unsigned, and wider */
+	if(r->op == OCONST) {
+		v = r->vconst;
+		if(typeu[t->etype])
+			return v >= 0 && v < 1LL<<(t->width*8);
+		return v >= -(1LL<<(t->width*8-1)) && v < 1LL<<(t->width*8-1);
+	}
+	if(rt->width == t->width)
+		return typeu[t->etype] == typeu[rt->etype];
+	return rt->width < t->width && (typeu[rt->etype] || !typeu[t->etype]);
+}
+
+Node*
+copytree(Node *n)
+{
+	Node *c;
+
+	if(n == Z)
+		return Z;
+	c = new(OXXX, Z, Z);
+	*c = *n;
+	c->left = copytree(n->left);
+	c->right = copytree(n->right);
+	return c;
+}
+
+/* a tree that tcom has seen already */
+static Node*
+typed(Node *n)
+{
+	n = new1(ODOTDOT, n, Z);
+	n->type = n->left->type;
+	return n;
+}
+
+/*
+ * E1 op= E2 is E1 = E1 op E2 with E1 evaluated once, and op happens in the
+ * type that the two promote to.  The code generators do it in the type of
+ * E1, for which the cases below convert E2 to that type.  Where that gives
+ * another answer, write the assignment out:
+ *
+ *	uchar c; c /= 257;	divided by 1
+ *	int i; i %= 0x100000007LL;	i % 7
+ *	float f; f *= 1.1;	multiplied by (float)1.1
+ *	bool b; b += 2;		left 2 or 3 in b
+ *
+ * n is an assignment whose operands have been through tcom.  Returns 1
+ * if it has been rewritten and must go through tcom itself.
+ */
+static int
+asopwide(Node *n)
+{
+	Node *l, *r, *p, *a, *b;
+	Type *t;
+	int o, cx;
+
+	l = n->left;
+	r = n->right;
+	t = l->type;
+	if(t == T || r->type == T)
+		return 0;
+	cx = iscmplx(t->etype) || iscmplx(r->type->etype);
+	if(!cx) {
+		if(!typechlpfd[t->etype] && !typev[t->etype] || t->etype == TIND)
+			return 0;
+		if(!typechlpfd[r->type->etype] && !typev[r->type->etype] || r->type->etype == TIND)
+			return 0;
+	}
+	switch(n->op) {
+	default:
+		return 0;
+	case OASADD:	o = OADD; break;
+	case OASSUB:	o = OSUB; break;
+	case OASMUL:	o = OMUL; break;
+	case OASDIV:	o = ODIV; break;
+	case OASMOD:	o = OMOD; break;
+	case OASOR:	o = OOR; break;
+	case OASXOR:	o = OXOR; break;
+	case OASASHL:	o = OASHL; break;
+	}
+	if(cx) {
+		if(o != OADD && o != OSUB && o != OMUL && o != ODIV)
+			return 0;
+	} else if(t->isbool) {
+		if(o == OOR || o == OXOR) {
+			if(r->type->isbool)
+				return 0;
+			switch(r->op) {
+			case OCONST:
+				if((r->vconst & ~1LL) == 0)
+					return 0;
+				break;
+			case OEQ: case ONE:
+			case OLT: case OLE: case OGE: case OGT:
+			case OLO: case OLS: case OHS: case OHI:
+			case ONOT: case OANDAND: case OOROR:
+				return 0;
+			}
+		}
+	} else if(typefd[t->etype]) {
+		if(fitsin(r, t))
+			return 0;
+	} else {
+		/* the low bits of the others do not depend on the width */
+		if(o != ODIV && o != OMOD || typefd[r->type->etype])
+			return 0;
+		/* and 6c and 8c read 32 bits of a char to divide it by a constant */
+		if(t->width >= ewidth[TINT] && fitsin(r, t))
+			return 0;
+	}
+
+	if(!side(l)) {
+		a = typed(l);
+		b = typed(copytree(l));
+		p = Z;
+	} else {
+		if(l->op == OBIT || l->type->nbits)
+			return 0;	/* no address */
+		p = tmpauto(typ(TIND, t), "as");
+		a = new1(OIND, copytree(p), Z);
+		b = new1(OIND, copytree(p), Z);
+		l = new1(OADDR, l, Z);
+		l->type = p->type;
+		p = new1(OAS, p, typed(l));
+	}
+	b = new1(o, b, typed(r));
+	a = new1(OAS, a, b);
+	if(p != Z)
+		a = new1(OCOMMA, p, a);
+	*n = *a;
+	return 1;
+}
+
 int
 tcom(Node *n)
 {
@@ -180,18 +353,12 @@ tcomo(Node *n, int f)
 				goto bad;
 		if(isfunct(n))
 			break;
-		if(iscmplx(n->type->etype)) {
-			/* cast to complex type: promote operand */
-			Node *c = cplxcast(l, n->type);
-			*n = *c;
-			break;
-		}
-		if(l->type != T && iscmplx(l->type->etype)) {
-			/* cast from complex to real: extract real part */
-			Node *re = cplxre(l);
-			Node *cast = new1(OCAST, re, Z);
-			cast->type = n->type;
-			*n = *cast;
+		if(iscmplx(n->type->etype) && !iscmplx(l->type->etype) ||
+		   iscmplx(l->type->etype) && n->type->etype != TVOID) {
+			if(iscmplx(l->type->etype) && !iscmplx(n->type->etype) &&
+			   tcompat(n, types[TDOUBLE], n->type, tcast))
+				goto bad;
+			*n = *cplxconv(l, n->type);
 			break;
 		}
 		if(tcompat(n, l->type, n->type, tcast))
@@ -208,17 +375,10 @@ tcomo(Node *n, int f)
 		}
 		if(tcom(l))
 			goto bad;
-		if(iscmplx(n->type->etype)) {
-			/* returning complex: promote real to complex if needed */
-			if(!iscmplx(l->type->etype)) {
-				l = cplxcast(l, n->type);
-				n->left = l;
-			} else if(!sametype(n->type, l->type)) {
-				l = cplxcast(l, n->type);
-				n->left = l;
-			}
+		l = cplxconv(l, n->type);
+		n->left = l;
+		if(iscmplx(n->type->etype) && iscmplx(l->type->etype))
 			break;
-		}
 		typeext(n->type, l);
 		if(tcompat(n, n->type, l->type, tasign))
 			break;
@@ -241,6 +401,8 @@ tcomo(Node *n, int f)
 		if(o | tcom(r))
 			goto bad;
 
+		r = cplxconv(r, l->type);
+		n->right = r;
 		typeext(l->type, r);
 		if(tcompat(n, l->type, r->type, tasign))
 			goto bad;
@@ -283,13 +445,8 @@ tcomo(Node *n, int f)
 		 */
 		if(isfunct(n))
 			break;
-		if(iscmplx(l->type->etype) && !iscmplx(r->type->etype)) {
-			/* assigning real value to complex variable: promote rhs */
-			r = cplxcast(r, l->type);
-			n->right = r;
-			n->type = l->type;
-			break;
-		}
+		r = cplxconv(r, l->type);
+		n->right = r;
 		typeext(l->type, r);
 		if(tcompat(n, l->type, r->type, tasign))
 			goto bad;
@@ -322,11 +479,8 @@ tcomo(Node *n, int f)
 			goto bad;
 		if(isfunct(n))
 			break;
-		if(iscmplx(l->type->etype)) {
-			n->type = l->type;
-			cplxarith(n);
-			break;
-		}
+		if(asopwide(n))
+			return tcomo(n, f);
 		typeext1(l->type, r);
 		if(tcompat(n, l->type, r->type, tasadd))
 			goto bad;
@@ -358,14 +512,8 @@ tcomo(Node *n, int f)
 			goto bad;
 		if(isfunct(n))
 			break;
-		if(iscmplx(l->type->etype)) {
-			n->type = l->type;
-			if(n->op == OASMUL || n->op == OASDIV)
-				cplxarith(n);
-			else
-				diag(n, "complex ldiv/lmul not supported");
-			break;
-		}
+		if(asopwide(n))
+			return tcomo(n, f);
 		typeext1(l->type, r);
 		if(tcompat(n, l->type, r->type, tmul))
 			goto bad;
@@ -425,6 +573,8 @@ tcomo(Node *n, int f)
 			goto bad;
 		if(isfunct(n))
 			break;
+		if(asopwide(n))
+			return tcomo(n, f);
 		if(tcompat(n, l->type, r->type, tand))
 			goto bad;
 		n->type = l->type;
@@ -449,6 +599,8 @@ tcomo(Node *n, int f)
 			goto bad;
 		if(isfunct(n))
 			break;
+		if(asopwide(n))
+			return tcomo(n, f);
 		if(tcompat(n, l->type, r->type, tand))
 			goto bad;
 		t = l->type;
@@ -502,7 +654,6 @@ tcomo(Node *n, int f)
 		if(isfunct(n))
 			break;
 		if(iscmplx(l->type->etype) || iscmplx(r->type->etype)) {
-			n->type = mkcplxtype(iscmplx(l->type->etype) ? l->type->etype : r->type->etype);
 			cplxarith(n);
 			n->type = types[TINT];
 			break;
@@ -539,6 +690,13 @@ tcomo(Node *n, int f)
 		o |= tcom(r->left);
 		if(o | tcom(r->right))
 			goto bad;
+		n->left = cplxtest(l);
+		if(iscmplx(r->left->type->etype) != iscmplx(r->right->type->etype) ||
+		   iscmplx(r->left->type->etype) && !sametype(r->left->type, r->right->type)) {
+			t = cplxcommon(r->left->type, r->right->type);
+			r->left = cplxconv(r->left, t);
+			r->right = cplxconv(r->right, t);
+		}
 		if(r->right->type->etype == TIND && zpconst(r->left)) {
 			r->type = r->right->type;
 			r->left->type = r->right->type;
@@ -596,7 +754,6 @@ tcomo(Node *n, int f)
 		if(isfunct(n))
 			break;
 		if(iscmplx(l->type->etype) || iscmplx(r->type->etype)) {
-			n->type = mkcplxtype(iscmplx(l->type->etype) ? l->type->etype : r->type->etype);
 			cplxarith(n);
 			break;
 		}
@@ -612,7 +769,6 @@ tcomo(Node *n, int f)
 		if(isfunct(n))
 			break;
 		if(iscmplx(l->type->etype) || iscmplx(r->type->etype)) {
-			n->type = mkcplxtype(iscmplx(l->type->etype) ? l->type->etype : r->type->etype);
 			cplxarith(n);
 			break;
 		}
@@ -631,7 +787,6 @@ tcomo(Node *n, int f)
 		if(isfunct(n))
 			break;
 		if(iscmplx(l->type->etype) || iscmplx(r->type->etype)) {
-			n->type = mkcplxtype(iscmplx(l->type->etype) ? l->type->etype : r->type->etype);
 			cplxarith(n);
 			break;
 		}
@@ -779,6 +934,8 @@ tcomo(Node *n, int f)
 			goto bad;
 		if(isfunct(n))
 			break;
+		l = cplxtest(l);
+		n->left = l;
 		if(tcompat(n, T, l->type, tnot))
 			goto bad;
 		n->type = types[TINT];
@@ -789,6 +946,10 @@ tcomo(Node *n, int f)
 		o = tcom(l);
 		if(o | tcom(r))
 			goto bad;
+		l = cplxtest(l);
+		n->left = l;
+		r = cplxtest(r);
+		n->right = r;
 		if(tcompat(n, T, l->type, tnot) |
 		   tcompat(n, T, r->type, tnot))
 			goto bad;
@@ -1227,6 +1388,12 @@ tcoma(Node *l, Node *n, Type *t, int f)
 		return 1;
 	}
 	if(t != T) {
+		if(iscmplx(t->etype) || iscmplx(n->type->etype)) {
+			n1 = new1(OXXX, Z, Z);
+			*n1 = *n;
+			n1 = cplxconv(n1, t);
+			*n = *n1;
+		}
 		typeext(t, n);
 		if(stcompat(nodproto, t, n->type, tasign)) {
 			diag(l, "argument prototype mismatch \"%T\" for \"%T\": %F",

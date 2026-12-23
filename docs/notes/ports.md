@@ -4439,3 +4439,29 @@ sections 1, 2, 6 and 6b are expected to fail.
 `hostkencc/ocaml-mirror.sh` still answers 48 of 48 — and **cannot see
 this either**, its `long` being 64 bits, which is the third time that
 stated limit has bitten in the place it was written for.
+
+## go 1.4: `invalid heap pointer`, and an `atoi` that changed its mind
+
+`go list std` died of "garbage collector found invalid heap pointer"; with
+`GOGC=off` it was right, and `go test sort strings` passed. With `GOGC=10` it
+fails every time.
+
+**What found it was a second toolchain.** gcc builds the same go sources, and
+those build a `go` for plan9/amd64. On the same 9front with `GOGC=10` that one
+ran 5 of 5 and ours failed 3 of 3, so the fault was in what we compile, not
+in go, 9front or the runtime. `6g -S` gave the same code for both, given the
+same packages. The packages differed: 485 lines of export data said
+`"esc:0x2"` there and `"esc:0x0"` here.
+
+`cmd/gc/esc.c` writes that tag with `"esc:0x%x"` and read it with `atoi`.
+Plan 9's `atoi` took `0x`; 9front's is `strtol(s, nil, 10)` now, which stops
+at the `x`. So the tag of every parameter that leaks into a result was read
+as "does not escape", and a caller put on its stack what the result points
+to. A stack that grows is freed, and the pointer into it stayed.
+
+It is `strtol(..., 0)` now. **Any go 1.4 built on a current 9front from the
+plain sources has this**, and says nothing about it.
+
+To do it again: copy `external/go1.4` out of the tree, `make.bash` there with
+`CC="gcc -w -fcommon -std=gnu89"`, then `GOOS=plan9 go_bootstrap install std
+cmd/go`. The link to `linux/amd64` may fail; the plan9 half does not need it.

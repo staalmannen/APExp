@@ -46,15 +46,18 @@ pthread_attr_destroy(pthread_attr_t *attr)
 int
 pthread_attr_setdetachstate(pthread_attr_t *attr, int state)
 {
-	(void)attr; (void)state;
+	if(attr == NULL || state != PTHREAD_CREATE_JOINABLE && state != PTHREAD_CREATE_DETACHED)
+		return EINVAL;
+	*attr = state;
 	return 0;
 }
 
 int
 pthread_attr_getdetachstate(const pthread_attr_t *attr, int *state)
 {
-	(void)attr;
-	if(state) *state = PTHREAD_CREATE_JOINABLE;
+	if(attr == NULL || state == NULL)
+		return EINVAL;
+	*state = *attr;
 	return 0;
 }
 
@@ -108,7 +111,22 @@ pthread_attr_setinheritsched(pthread_attr_t *attr, int inherit)
 int
 pthread_detach(pthread_t t)
 {
-	(void)t;
+	Thread *priv;
+	int exited;
+
+	priv = _pthreadget(t);
+	if(priv == NULL)
+		return ESRCH;
+	lock(&priv->l);
+	if(priv->detached){
+		unlock(&priv->l);
+		return EINVAL;
+	}
+	priv->detached = 1;
+	exited = priv->exited;
+	unlock(&priv->l);
+	if(exited)
+		_pthreadfree(priv);
 	return 0;
 }
 

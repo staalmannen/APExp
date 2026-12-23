@@ -240,12 +240,23 @@ tcdrain(int fd)
 int
 tcflush(int fd, int queue_selector)
 {
-	(void)queue_selector;
+	char buf[256];
+
 	if(!isatty(fd)){
 		errno = ENOTTY;
 		return -1;
 	}
-	/* Plan9: no kernel queue to flush */
+	if(queue_selector != TCIFLUSH && queue_selector != TCOFLUSH && queue_selector != TCIOFLUSH){
+		errno = EINVAL;
+		return -1;
+	}
+	/*
+	 * The console has no queue we could empty, but select()'s copy
+	 * process may have read some input already.
+	 */
+	if(queue_selector != TCOFLUSH && (_fdinfo[fd].flags & FD_BUFFERED))
+		while(_peekbuf(fd, buf, sizeof buf, 1) > 0)
+			_readbuf(fd, buf, sizeof buf, 1);
 	return 0;
 }
 

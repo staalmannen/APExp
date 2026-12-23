@@ -4030,3 +4030,15 @@ read it as a pair; they take `.value()` now, which throws
 library's own constructors take.
 
 **67 of 67 objects, 0 failures**, and unrar is still 49 of 49.
+
+## Messages in `<stdexcept>`, and `deque{...}`
+
+The nine classes take a message now, `char const *` or string. Two reasons
+had stood against it, and both have an answer: `basic_string` includes
+`length_error.h`, so the string constructor is a template over anything with
+a `c_str()`; and a kept pointer would dangle, so `error_text.h` keeps a copy
+(lost, not thrown over, when there is no memory). `cxx-stdexcept-test.cpp`
+sections 3 and 4; 0 failures on 9front and against libstdc++.
+
+`deque` has its `initializer_list` constructor, with `throw_on_true` as in
+the other containers; `cxx-deque-test.cpp` section 7b.

@@ -21,6 +21,7 @@
 char **environ;
 int *_errnoloc;
 unsigned long _clock;
+int _umaskval;			/* see stat/umask.c */
 static void sigsetup(char *, char *);
 
 enum {
@@ -127,6 +128,9 @@ _envsetup(void)
 			continue;
 		} else if(strcmp(d9->name, "_sighdlr") == 0) {
 			sigsetup(p+n+1, p+n+1+m);
+			continue;
+		} else if(strcmp(d9->name, "_umask") == 0) {
+			_umaskval = strtoul(p+n+1, NULL, 8) & 0777;
 			continue;
 		} else if(strcmp(d9->name, "nohandle") == 0)
 			nohandle = 1;

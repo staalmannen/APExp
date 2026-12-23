@@ -59,7 +59,14 @@
 #include "../utility/general/move.h"
 #include "../utility/general/functional/reference_wrapper.h"
 #include "../cstdlib.stdh"
+#include "../initializer_list.stdh"
 #include "../new.stdh"
+
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#  include "../language_support/exception/throw_on_true.h"
+#else
+#  include "../language_support/no_exception/throw_on_true.h"
+#endif
 
 namespace std {
 
@@ -168,6 +175,14 @@ public:
   static constexpr size_type block_size = deque_detail::block_size<t_type>::value;
 
   deque() noexcept : m_map{nullptr}, m_map_cap{0U}, m_start{0U}, m_size{0U} {
+  }
+
+  // Throws bad_alloc, as this constructor does in vector, set and map.
+  deque(::std::initializer_list<t_type> init_list) : deque() {
+    for (auto const &elem : init_list) {
+      auto res = this->push_back(elem);
+      ::std::throw_on_true<::std::bad_alloc>(!res);
+    }
   }
 
   deque(deque &&other) noexcept

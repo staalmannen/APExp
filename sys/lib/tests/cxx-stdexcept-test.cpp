@@ -71,19 +71,9 @@
  *     # against libstdc++ (the reference)
  *     g++ -std=c++14 -DREFERENCE cxx-stdexcept-test.cpp -o tref && ./tref
  *
- * ***THE `MK' MACRO IS A RECORDED DEVIATION AND NOT A CONVENIENCE.***
- * The standard gives every one of these a `(string const &)' and a
- * `(char const *)' constructor and NO default constructor;
- * portable_stl's have only a default one.  So the reference arm has
- * to say `T("message")' where the subject says `T()', and the two
- * arms are therefore asking the same question about the HIERARCHY and
- * the NAMES -- which is what this file is for -- and not about
- * construction.  The missing constructors are in 0.6's inventory,
- * with why they were not added here: a `string' overload in these
- * headers is a circular include (`basic_string' throws
- * `length_error'), and storing a bare `char const *' is a silent
- * dangle for any argument without static storage duration, which is
- * worse than the compile error a caller gets now.
+ * Only the default constructors, which the standard has not, are left out
+ * of the reference arm.  Section 4 asks about the message: it must be a
+ * COPY, since the usual argument is a string built for the occasion.
  *
  * ---- ITS CONTROL IS A COMPILE FAILURE, WHICH IS WORTH SAYING ------
  *
@@ -113,12 +103,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifdef REFERENCE
-/* libstdc++'s have the standard's constructors and no default one. */
 #define MK(T) T("message")
-#else
-#define MK(T) T()
-#endif
 
 static int fails = 0;
 
@@ -202,16 +187,40 @@ int main(void) {
    */
   printf("\n-- 3. what() --\n");
   {
-    ::std::length_error e = MK(::std::length_error);
-    ::std::logic_error  b = MK(::std::logic_error);
-    chk("length_error::what() is not null", e.what() != (char const *)0);
-    chk("logic_error::what() is not null", b.what() != (char const *)0);
-#ifdef REFERENCE
-    printf("     (the reference arm's two carry the same message by\n");
-    printf("      construction, so the next case is subject-only)\n");
-#else
-    chk("the derived answer is its own", strcmp(e.what(), b.what()) != 0);
+    ::std::length_error e("a length");
+    ::std::logic_error  b("some logic");
+    chk("length_error::what()", strcmp(e.what(), "a length") == 0);
+    chk("logic_error::what()", strcmp(b.what(), "some logic") == 0);
+#ifndef REFERENCE
+    ::std::length_error e0;
+    ::std::logic_error  b0;
+    chk("without a message, the derived answer is its own",
+        e0.what() && b0.what() && strcmp(e0.what(), b0.what()) != 0);
 #endif
+  }
+
+  printf("\n-- 4. the message is a copy --\n");
+  {
+    char buf[32];
+    strcpy(buf, "gone soon");
+    ::std::runtime_error e(buf);
+    strcpy(buf, "xxxxxxxxx");
+    chk("the argument can change", strcmp(e.what(), "gone soon") == 0);
+    ::std::runtime_error c(e), d("other");
+    d = e;
+    e = ::std::runtime_error("new");
+    chk("a copy keeps its own", strcmp(c.what(), "gone soon") == 0);
+    chk("so does an assigned one", strcmp(d.what(), "gone soon") == 0);
+    chk("and the original changes", strcmp(e.what(), "new") == 0);
+    bool ok = false;
+    try {
+      char s[8];
+      strcpy(s, "deep");
+      throw ::std::out_of_range(s);
+    } catch (::std::exception &x) {
+      ok = strcmp(x.what(), "deep") == 0;
+    }
+    chk("caught as an exception, by reference", ok);
   }
 
   printf("\ncxx-stdexcept-test: %d failure(s)\n", fails);

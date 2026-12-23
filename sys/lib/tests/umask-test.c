@@ -55,12 +55,9 @@
  * asserting the bits that must remain would be a test of the file
  * server.*
  *
- * **Section 4 is a PROBE and asserts nothing** -- it reports whether
- * the mask survives `exec`, which POSIX requires and this libap does
- * not do: the static lives in the process image, and carrying it over
- * would mean another `/env/' variable beside `_fdinfo' and `_sighdlr'.
- * It prints a number so the next reader measures the gap instead of
- * taking a comment's word for it.
+ * Section 4 asks whether the mask survives `exec', as POSIX requires.
+ * It did not at first: the variable lives in the process image. execve()
+ * now passes it on in `/env/_umask', beside `_fdinfo' and `_sighdlr'.
  */
 
 #include <stdio.h>
@@ -98,12 +95,12 @@ main(int argc, char **argv)
 	 * is inherited, so a conforming system prints 022 here.
 	 */
 	if(argc > 1){
+		failures = atoi(argv[1]);
 		prev = umask(0);
 		printf("   child after exec: mask = 0%03o\n", (unsigned)prev);
-		printf("   %s\n", prev == 0022 ?
-			"INHERITED (POSIX)" :
-			"NOT inherited -- known gap, see stat/umask.c");
-		return 0;
+		ok(prev == 0022, "it is inherited over exec");
+		printf("\n%d failures\n", failures);
+		return failures;
 	}
 
 	printf("umask-test\n");
@@ -178,17 +175,17 @@ main(int argc, char **argv)
 	printf("\n");
 
 	/*
-	 * 4. PROBE, asserting nothing: does the mask survive exec?
-	 *    POSIX says yes; this libap keeps it in a static, so it
-	 *    does not. Measured rather than claimed.
+	 * 4. The mask survives exec.  It did not once: it is a static in
+	 *    the library, so execve() has to hand it on.
 	 */
-	printf("4. PROBE (no assertion): does the mask survive exec?\n");
+	printf("4. the mask survives exec\n");
+	sprintf(fname, "%d", failures);
 	umask(0022);
 	fflush(stdout);
-	execl(argv[0], argv[0], "child", (char *)0);
-	printf("   (could not re-exec %s: %s -- probe skipped)\n",
+	execl(argv[0], argv[0], fname, (char *)0);
+	printf("   (could not re-exec %s: %s)\n",
 		argv[0], strerror(errno));
-	umask(0);
+	failures++;
 
 	printf("\n%d failures\n", failures);
 	return failures;

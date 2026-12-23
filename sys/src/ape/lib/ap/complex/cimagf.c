@@ -1,6 +1,7 @@
-#include "complex_impl.h"
+#include <complex.h>
 
-float (cimagf)(float complex z)
+float
+cimagf(float complex z)
 {
-	return cimagf(z);
+	return *((float*)&z + 1);
 }

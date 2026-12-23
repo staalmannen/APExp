@@ -80,7 +80,7 @@ int fclose(FILE *f){
 
 	/* Free a setvbuf-allocated buffer */
 	if(f->buf && (f->flags & F_SVB)){
-		free(f->buf);
+		free(f->buf - UNGET);
 		f->buf = NULL;
 	}
 

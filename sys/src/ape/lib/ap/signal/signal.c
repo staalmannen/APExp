@@ -5,7 +5,8 @@
 #include <string.h>
 #include <setjmp.h>
 
-extern sigset_t	_psigblocked;
+extern int	_sighold(int, int);
+extern void	_sigrun(int, char*, Ureg*);
 
 static struct {
 	char	*msg;	/* just check prefix */
@@ -27,12 +28,50 @@ static struct {
 	{"sys: trap: bus error",		SIGSEGV},
 	{"sys: trap: address error",		SIGSEGV},
 	{"sys: trap: TLB",			SIGSEGV},
+	/*
+	 * What 9front's kernels say.  The first text of a signal is what
+	 * kill() posts, so these come second.
+	 */
+	{"sys: trap: fault",			SIGSEGV},	/* "... read addr=0x0" */
+	{"sys: trap: general protection",	SIGSEGV},
+	{"sys: trap: stack exception",		SIGSEGV},
+	{"sys: trap: page fault",		SIGSEGV},
+	{"sys: trap: segment not present",	SIGSEGV},
+	{"sys: trap: bounds check",		SIGSEGV},
+	{"sys: bad address",			SIGSEGV},
+	{"sys: trap: alignment check",		SIGBUS},
+	{"sys: trap: misaligned",		SIGBUS},
+	{"sys: trap: stack pointer misaligned",	SIGBUS},
+	{"sys: odd address",			SIGBUS},
+	{"sys: trap: divide error",		SIGFPE},
+	{"sys: trap: overflow",			SIGFPE},
+	{"sys: trap: coprocessor error",	SIGFPE},
+	{"sys: trap: simd error",		SIGFPE},
+	{"sys: floating point error",		SIGFPE},
+	{"sys: trap: invalid opcode",		SIGILL},
+	{"sys: trap: illegal",			SIGILL},
+	{"sys: bad sys call",			SIGILL},
+	{"sys: breakpoint",			SIGTRAP},
+	{"sys: trap: breakpoint",		SIGTRAP},
+	{"sys: trap: debug exception",		SIGTRAP},
+	{"sys: debug exception",		SIGTRAP},
+	{"sys: watchpoint",			SIGTRAP},
+	{"sys: software step",			SIGTRAP},
+	{"sys: killed",				SIGKILL},
+	{"Killed",				SIGKILL},
 	{"sys: write on closed pipe",		SIGPIPE},
 	{"term",				SIGTERM},
 	{"usr1",				SIGUSR1},
 	{"usr2",				SIGUSR2},
 	{"virtual alarm",			SIGVTALRM},
 	{"profiling alarm",			SIGPROF},
+	/* for kill() alone */
+	{"sig: child",				SIGCHLD},
+	{"sig: continue",			SIGCONT},
+	{"sig: window size",			SIGWINCH},
+	{"sig: urgent data",			SIGURG},
+	{"sig: cpu time",			SIGXCPU},
+	{"sig: file size",			SIGXFSZ},
 };
 #define NSIGTAB ((sizeof sigtab)/(sizeof (sigtab[0])))
 
@@ -70,6 +109,7 @@ void
 	if(sig == SIGKILL)
 		return oldf;	/* can't catch or ignore SIGKILL */
 	_sighdlr[sig] = func;
+	memset(&_sigact[sig], 0, sizeof _sigact[sig]);
 	return oldf;
 }
 
@@ -95,11 +135,11 @@ sigsetjmp(sigjmp_buf buf, int savemask)
  * stub or a 3-arg declaration; left for a later pass.
  */
 int
-_notehandler(Ureg *u, char *msg)
+_notehandler(void *v, char *msg)
 {
+	Ureg *u = v;
 	int i;
 	void (*f)(int);
-	extern void _doatexits(void);
 	extern void _notetramp(int, void(*)(int, char*, Ureg*), Ureg*, char*);
 
 	if(_finishing)
@@ -107,25 +147,43 @@ _notehandler(Ureg *u, char *msg)
 	for(i = 0; i < NSIGTAB; i++){
 		if(strncmp(msg, sigtab[i].msg, strlen(sigtab[i].msg)) == 0){
 			f = _sighdlr[sigtab[i].num];
+			/* the kernel's own: it would only happen again */
+			if(strncmp(msg, "sys: trap: ", 11) == 0 && strstr(msg, " pc=") != 0){
+				if(f == SIG_IGN || _sighold(sigtab[i].num, 0))
+					break;
+			}else if(_sighold(sigtab[i].num, 1)){
+				_NOTED(0);	/* NCONT */
+				return 0;
+			}
+			if(f == SIG_DFL || f == SIG_ERR)
+			switch(sigtab[i].num){
+			case SIGCHLD:
+			case SIGCONT:
+			case SIGWINCH:
+			case SIGURG:
+				f = SIG_IGN;	/* their default */
+			}
 			if(f == SIG_DFL || f == SIG_ERR)
 				break;
 			if(f != SIG_IGN){
 				/*
-				 * THE CAST IS THE EXTENSION. `_notetramp'
-				 * hands the handler (sig, msg, Ureg*); a
-				 * handler declared `void f(int)' simply
-				 * ignores the two it did not ask for, which
-				 * is what every caller in this tree does.
+				 * _sigrun() calls the handler, with (sig, msg,
+				 * Ureg*); one declared `void f(int)' ignores
+				 * the two it did not ask for.
 				 */
-				_notetramp(sigtab[i].num,
-					(void(*)(int, char*, Ureg*))f, u, msg);
+				_notetramp(sigtab[i].num, _sigrun, u, msg);
 				/* _notetramp doesn't return */
 			}
 			_NOTED(0);	/* NCONT */
 			return 0;
 		}
 	}
-	_doatexits();
+	/*
+	 * Not the atexit() functions: a signal does not run them, and they
+	 * could need a lock that we interrupted ourselves holding, such as
+	 * malloc's.
+	 */
+	_noteexit(msg);
 	_NOTED(1);	/* NDFLT */
 	return 0;
 }
@@ -149,5 +207,5 @@ _sigstring(int sig)
 	for(i=0; i<NSIGTAB; i++)
 		if(sigtab[i].num == sig)
 			return sigtab[i].msg;
-	return "unknown signal";
+	return NULL;	/* kill(): EINVAL */
 }

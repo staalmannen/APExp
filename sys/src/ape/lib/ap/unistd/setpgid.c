@@ -15,17 +15,17 @@ setpgid(pid_t pid, pid_t pgid)
 	if(pgid == 0)
 		pgid = getpgrp();
 	sprintf(fname, "/proc/%d/noteid", pid);
-	f = open(fname, 1);
+	f = _OPEN(fname, 1);	/* raw: used from the note handler */
 	if(f < 0) {
 		errno = ESRCH;
 		return -1;
 	}
 	n = sprintf(buf, "%d", pgid);
-	n = write(f, buf, n);
+	n = _WRITE(f, buf, n);
 	if(n < 0)
 		_syserrno();
 	else
 		n = 0;
-	close(f);
+	_CLOSE(f);
 	return n;
 }

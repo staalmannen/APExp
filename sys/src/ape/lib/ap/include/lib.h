@@ -21,6 +21,10 @@ struct Thread {
 	int		state;		/* cancel state: 0=enable, 1=disable */
 	int		canceltype;	/* cancel type: 0=deferred, 1=async */
 	int		cancelled;	/* cancellation pending */
+	int		created;	/* by pthread_create, so not the main thread */
+	int		detached;	/* nobody will join it */
+	int		done;		/* semaphore: 1 when it has exited */
+	char		sigpend[NSIG];	/* blocked, and has come */
 };
 typedef struct Thread Thread;
 
@@ -37,6 +41,7 @@ extern Thread*	_pthreadget(pthread_t);
 extern void	_pthreadkeydtors(void);
 extern void	_pthreadkeyforget(void*);
 extern void	_pthreadfree(Thread*);
+extern int	_pthreadlive(void);
 
 #ifdef __cplusplus
 }
@@ -154,11 +159,27 @@ typedef struct Fdinfo{
 extern int _isregular(int);
 extern int _selregular(int);
 
-#define MAXSIG SIGPROF
+#define MAXSIG (NSIG-1)
 
 extern Fdinfo	_fdinfo[];
 
+extern void	_threadsinit(void);
 extern int	_finishing;
+extern void	(*_endthreads)(int);
+extern void	_ishelper(void);
+extern Thread	*(*_threadself)(void);	/* signal/sigprocmask.c */
+extern void	_sigforked(sigset_t);
+extern sigset_t	*_sigstate(char**);
+extern void	_sigdeliver(void);
+extern void	_sigcall(int, char*, Ureg*);
+#define BIT(s)	((sigset_t)2<<(s))	/* as in signal/sigset.c */
+struct _sigact {
+	int		set;		/* by sigaction() */
+	int		flags;
+	sigset_t	mask;
+};
+extern struct _sigact	_sigact[];
+extern void	_noteexit(char*);
 extern int	_sessleader;
 extern void	(*_sighdlr[])(int);
 extern char	*_sigstring(int);
@@ -167,25 +188,13 @@ extern long	_psigblocked;
 extern int	_startbuf(int);
 extern int	_selbuf(int);
 extern void	_closebuf(int);
+extern int	_killwait(int);
+extern void	_helpers(void);
 extern int _readbuf(int, void*, int, int);
+extern int _peekbuf(int, void*, int, int);
 extern void	_detachbuf(void);
 extern void	_finish(int, char *);
 extern char	*_ultoa(char *, unsigned long);
-/*
- * NOTICED, NOT FIXED, and the reason is that both sides are right.
- * signal/signal.c defines `int _notehandler(Ureg *u, char *msg)' --
- * gcc calls that a conflicting type against this line -- but
- * `_envsetup.c' hands `_notehandler' to `_NOTIFY', whose argument is
- * Plan 9's own `void *'. So the declaration agrees with the SYSCALL
- * and disagrees with the DEFINITION, and narrowing it here only
- * moves the mismatch to the `_NOTIFY' call. Whichever side is
- * changed, one of the two needs a cast.
- *
- * Found by syntax-checking signal.c on the host while prototyping
- * `signal()'. It is OLDER than that change and independent of it:
- * HEAD's signal.c gives exactly this one error against HEAD's own
- * headers, which is the control that separates them.
- */
 extern int	_notehandler(void *, char *);
 extern void	_notetramp(int, void (*)(int, char*, Ureg*), Ureg*, char*);
 extern void	_syserrno(void);

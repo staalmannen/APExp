@@ -585,14 +585,42 @@ ambig:
 	return o;
 }
 
+/* a double that is a float, whatever its value */
+static int
+isfloat(Node *n)
+{
+	if(n->op == OCONST)
+		return (double)(float)n->fconst == n->fconst;
+	return n->op == OCAST && n->left->type->etype == TFLOAT;
+}
+
 /*
  * look into tree for floating point constant expressions
+ *
+ * Plan 9 computes  f = f * 1.1  in float throughout.  C wants it in
+ * double, with 1.1 as a double, and pcc (-J) does that unless nobody can
+ * tell: one operation on two floats, rounded once more, is the same
+ * either way.
  */
 int
 allfloat(Node *n, int flag)
 {
 
 	if(n != Z) {
+		if(conformalign && n->type->etype == TDOUBLE)
+		switch(n->op) {
+		case OADD:
+		case OSUB:
+		case OMUL:
+		case ODIV:
+			if(!isfloat(n->left) || !isfloat(n->right))
+				return 0;
+			break;
+		case OCAST:
+			if(!isfloat(n))
+				return 0;
+			break;
+		}
 		if(n->type->etype != TDOUBLE)
 			return 1;
 		switch(n->op) {

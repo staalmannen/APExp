@@ -274,6 +274,12 @@ evconst(Node *n)
 		break;
 	}
 	if(isf) {
+		if(et == TFLOAT) {
+			volatile float f;
+
+			f = d;		/* (float)3.3 is not 3.3 */
+			d = f;
+		}
 		n->fconst = d;
 	} else {
 		n->vconst = convvtox(v, n->type->etype);

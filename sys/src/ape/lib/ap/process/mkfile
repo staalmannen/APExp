@@ -12,6 +12,7 @@ OFILES=\
 	execvp.$O\
 	fork.$O\
 	killpg.$O\
+	_killwait.$O\
 	wait.$O\
 # GNU extensions\
 	execvpe.$O\

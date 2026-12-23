@@ -308,6 +308,154 @@ decimalcmp(Bigint *bd0, int e, double rv)
 	return j < 0 ? -1 : j > 0 ? 1 : 0;
 }
 
+/* does s begin with w, whatever the case?  returns its length */
+static int
+word(CONST char *s, CONST char *w)
+{
+	int i;
+
+	for(i = 0; w[i]; i++)
+		if ((s[i] | 040) != w[i])
+			return 0;
+	return i;
+}
+
+static int
+hexval(int c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	c |= 040;
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	return -1;
+}
+
+/*
+ * What C99 added to strtod: infinity, NaN, and hexadecimal.  s is past
+ * the sign.  Returns where the number ends, or 0 if it is none of these.
+ */
+static CONST char *
+special(CONST char *s, double *dp, int *pcmp)
+{
+	union { double d; unsigned long long u; } v;
+	unsigned long long m, q, rest, half;
+	long long e, x;
+	int c, i, dot, digits, sticky, neg, keep, inexact;
+	CONST char *t;
+
+	v.u = 0;
+	if ((i = word(s, "inf")) != 0) {
+		v.u = 0x7ff0000000000000ULL;
+		*dp = v.d;
+		return s + i + word(s + i, "inity");
+	}
+	if ((i = word(s, "nan")) != 0) {
+		v.u = 0x7ff8000000000000ULL;
+		*dp = v.d;
+		s += i;
+		if (*s == '(') {
+			for(t = s+1; *t >= '0' && *t <= '9' || (*t|040) >= 'a' && (*t|040) <= 'z' || *t == '_'; t++)
+				;
+			if (*t == ')')
+				s = t+1;
+		}
+		return s;
+	}
+	if (s[0] != '0' || (s[1] | 040) != 'x')
+		return 0;
+	m = 0;
+	e = 0;
+	dot = digits = sticky = 0;
+	for(s += 2; ; s++) {
+		if (*s == '.' && !dot) {
+			dot = 1;
+			continue;
+		}
+		if ((c = hexval(*s)) < 0)
+			break;
+		digits = 1;
+		if (m >> 60 == 0) {
+			m = m<<4 | c;
+			if (dot)
+				e -= 4;
+		} else {
+			sticky |= c;
+			if (!dot)
+				e += 4;
+		}
+	}
+	if (!digits)
+		return 0;		/* the 0 of "0x" */
+	if ((*s | 040) == 'p') {
+		t = s+1;
+		neg = *t == '-';
+		if (*t == '-' || *t == '+')
+			t++;
+		if (*t >= '0' && *t <= '9') {
+			for(x = 0; *t >= '0' && *t <= '9'; t++)
+				if (x < 1000000000000LL)
+					x = 10*x + *t - '0';
+			e += neg ? -x : x;
+			s = t;
+		}
+	}
+	*dp = 0;
+	if (m == 0)
+		return s;
+	while(m >> 63 == 0) {
+		m <<= 1;
+		e--;
+	}
+	e += 63;			/* 1.xxx times 2 to the e */
+	if (e > 1023)
+		goto big;
+	keep = 53;
+	if (e < -1022)
+		keep = e < -1100 ? -1 : 53 + 1022 + (int)e;
+	if (keep < 0) {
+		q = 0;
+		rest = 1;
+		half = 2;
+	} else if (keep == 0) {
+		q = 0;
+		rest = m;
+		half = 1ULL << 63;
+	} else {
+		q = m >> 64-keep;
+		rest = m & (1ULL << 64-keep) - 1;
+		half = 1ULL << 63-keep;
+	}
+	inexact = rest != 0 || sticky;
+	if (rest > half || rest == half && (sticky || q & 1)) {
+		q++;
+		if (pcmp)
+			*pcmp = -1;
+	} else if (inexact && pcmp)
+		*pcmp = 1;
+	if (e < -1022) {
+		if (inexact)
+			errno = ERANGE;
+		v.u = q;
+	} else {
+		if (q >> 53) {
+			q >>= 1;
+			if (++e > 1023)
+				goto big;
+		}
+		v.u = (unsigned long long)(e + 1023) << 52 | q & 0xfffffffffffffULL;
+	}
+	*dp = v.d;
+	return s;
+big:
+	errno = ERANGE;
+	if (pcmp)
+		*pcmp = 0;
+	v.u = 0x7ff0000000000000ULL;
+	*dp = v.d;
+	return s;
+}
+
 /*
  * pcmp non-null asks for that comparison, and also turns off the
  * floating-point fast paths: they return without ever building the
@@ -352,7 +500,7 @@ strtodg(CONST char *s00, char **se, int *pcmp)
 	 * strtod-xcheck named it in one run by having the positive
 	 * values right and the negative ones wrong.
 	 */
-	for(s = s00; *s == ' ' || *s == '\t'; s++)
+	for(s = s00; *s == ' ' || *s >= '\t' && *s <= '\r'; s++)
 		;
 	if (*s == '-') {
 		sign = 1;
@@ -362,6 +510,10 @@ strtodg(CONST char *s00, char **se, int *pcmp)
 		s++;
 	if (!*s)
 		goto ret0;
+	if ((s1 = special(s, &rv.d, pcmp)) != 0) {
+		s = s1;
+		goto ret;
+	}
 	if (*s == '0') {
 		nz0 = 1;
 		while(*++s == '0') ;
@@ -798,6 +950,8 @@ retfree:
 ret:
 	if (se)
 		*se = (char *)s;
+	if (sign && pcmp)
+		*pcmp = -*pcmp;		/* it was of the magnitudes */
 	return sign ? -rv.d : rv.d;
 }
 

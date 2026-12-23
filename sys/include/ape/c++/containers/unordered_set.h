@@ -179,9 +179,6 @@ public:
    * measured by `cxx-ehchain', which is what makes `throw_on_true' a
    * real report rather than a `terminate'.
    *
-   * *`deque' has the same gap and nothing has asked for it*, so it is
-   * recorded rather than filled -- see `docs/notes/cxx-library.md'.
-   *
    * @param init_list The elements.
    */
   unordered_set(::std::initializer_list<value_type> init_list) : unordered_set() {
