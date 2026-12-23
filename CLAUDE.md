@@ -248,6 +248,12 @@ plausible wrong fix keeps the LOW BYTE, so section 2 uses
 `0x0000555500000000`, non-null and zero in every byte a `char`,
 `short` or `int` conversion would keep — the perl `cBOOL` bug's shape
 by another route).
+**`inline-test`** (`static inline` EXPANSION, David Arroyo's series
+plus the four bugs php found in it -- an inlined local outside the
+frame, the caller's scope left open, `p += f()` and a call in a struct
+initialiser; **it cannot tell whether anything was inlined**, a stock
+compiler passes it, so read `6c -S inline-test.c | grep CALL` beside
+it; `docs/notes/kencc.md` has the rest).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not
 `pcc` — and has to be: APE's `<stdbool.h>` `#define`s `true`/`false`, so
 a TU that INCLUDES that header never reaches kencc's own C23 keywords.
