@@ -186,6 +186,12 @@ Safe to disable: non-C language libraries, transpilers (f2c, p2c, objc), archive
 cd sys/lib/tests && pcc -o bool-test bool-test.c && ./bool-test
 ```
 
+**You can run them yourself**: `sys/lib/tests/local9front/lab` boots 9front
+on Linux with this tree in it (`lab setup`, `start`, `sync`, `lib DIR`,
+`test NAME`, `ap` for an rc script on stdin); a change in libap is measured
+in half a minute. `docs/notes/local-9front.md`. What the notes below say only
+the VM can answer can be asked there.
+
 **The convention**: print `PASS`/`FAIL` per case, exit with the number of
 failures, and open with a comment saying which bug the test came from and
 what it cost. **Anything testing a language or library rule should be
@@ -209,12 +215,7 @@ reach for whenever the thing being tested is a pure function of its
 input.
 
 **kencc** — `bool-test`, `bitfield-test`, `compound-assign-test`,
-`compound-literal-test` (**1 known failure, and it is NOT the merge's**:
-an array literal's frame slot is reserved as ZERO bytes, because
-`dcl.c:261` leaves `t->width` 0 for a declarator with no dimension and
-`compoundlit()` calls `adecl()` before `doinit()` learns the size --
-`sizeof` is unaffected, which is why bison never saw it; 0.6's
-inventory has the mechanism), `designated-init-test`, `charptr-test`,
+`compound-literal-test`, `designated-init-test`, `charptr-test`,
 `rol64-test`, `u64float-test`, **`sizeofneg-test`** (*expected to
 FAIL on APExp today, and section 6 is the one MEASURED so far*: negating
 `sizeof` is 32-bit here and zero-extends, so `p[-sizeof(T)]` reads
@@ -306,6 +307,12 @@ shape (311 mask the names themselves; the 3 remaining hits are prose and
 macro pastes), and *go1.4 is FROZEN* — the last C implementation of Go,
 which is why it is the bootstrap — so its 130 renamed sites are a cost
 paid once and not on every import.
+
+**Added with 0.7, all 0 on APExp and gcc**: `complex-test`, `nancmp-test`,
+`floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
+`-DHOST`), `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
+`pthread-join-test`, `fork-thread-test`; on the host `strtodhex-xcheck.c`,
+`mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
 **libap** — `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
@@ -3461,6 +3468,7 @@ covers what you are about to touch; do not re-derive from scratch.
 | `docs/notes/edg.md` | EDG's C++ front end: the target description, the link model, the `auto` grammar bug, the entry point, the folded `offsetof`, and the two bit-field rules it flushed out of kencc |
 | `docs/notes/ports.md` | one section per package — cfront, bacon, muon, go, chicken, perl, GNU tar — what each took to build and what the breakage turned out to be about |
 | `docs/notes/php.md` | the php 8.5.12 survey: the 508-object file list derived from upstream's own configure, why CALL dispatch falls out by itself, the `config.h` inventory and what `apfunc-sweep` answers of it, and the three things that can still stop it |
+| `docs/notes/local-9front.md` | 9front on Linux beside the tree: how to set it up, use it, and where it differs from the real thing |
 | `docs/notes/instruments.md` | every test, probe, sweep, model and cross-check: what it came from, what it cost, and which of them turned out to be the visible fault |
 
 Two more under `docs/`, which are surveys rather than history:
@@ -3949,13 +3957,9 @@ the index, so that nothing here is a surprise.
   which mattered, because *every* `arch/*/fenv.s` turns out to define
   no symbols at all (see below). The startup load is `main9.s:43` and
   is real; the API is the stub.
-- **The fenv API is a STUB on every architecture.** `grep -c '^TEXT'` over
-  all six `arch/*/fenv.s` is 0: `as` turned musl's `.globl`/`.type`
-  into comments and left a bare `name:`, which Plan 9 asm reads as a
-  LOCAL label. `lib/ap/fenv/fenv.c` — musl's fallback for archs with no
-  fenv — answers instead, so `fetestexcept()` reports nothing ever
-  raised and `fesetround()` does nothing. `fenv.$O` is out of the six
-  mkfiles; the entry in 0.6's inventory has the mechanism.
+- **The fenv API is real on amd64 only** (`lib/ap/fenv/fenv.c`,
+  `fenv-test`). The other `arch/*/fenv.s` define no symbols, so there the
+  same file's stubs answer: nothing raised, rounding unchanged.
 - `sizeof` is 32-bit, so a call with **no prototype in scope** corrupts
   the argument. An argument that arrives half right means a missing
   prototype. **And the RETURN value is the half that bites hardest**:
@@ -4293,14 +4297,6 @@ already assumed a 64-bit `dev_t` and becomes correct untouched, and
 perl's hand-maintained `config.h` already declared `ST_INO_SIZE 8` —
 the first hand-maintained capability file in this tree that was right
 while the library was not.
-
-**Smaller open items**: `strtol`/`strtoul` have the same
-one-limit-for-both-signs shape as `strtoll` had, so `strtol(LONG_MIN)`
-is likely ERANGE too -- **unmeasurable by cross-check**, because kencc's
-`long` is 32-bit and the host's is 64, so the two sides would disagree
-about the right answer by construction; untouched for that reason. `unlink()` of a directory reports `EPLAN9`
-where POSIX allows EPERM or EISDIR. *(The `strerror(EBADF)` item is
-CLOSED -- it was 40 entries, not one; `docs/notes/bash.md`.)*
 
 **Open hazards recorded but not measured**: the lost wakeup in
 `select()`'s rendezvous (a copy process reaching EOF before the parent

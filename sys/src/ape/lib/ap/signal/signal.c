@@ -95,8 +95,9 @@ sigsetjmp(sigjmp_buf buf, int savemask)
  * stub or a 3-arg declaration; left for a later pass.
  */
 int
-_notehandler(Ureg *u, char *msg)
+_notehandler(void *v, char *msg)
 {
+	Ureg *u = v;
 	int i;
 	void (*f)(int);
 	extern void _doatexits(void);

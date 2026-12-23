@@ -12,9 +12,10 @@
  * way when x lay just off the middle of two floats: the comparison it asks
  * for was one of magnitudes.
  *
- * glibc (2.39 here) misrounds some hexadecimal numbers with a subnormal
- * result, so those are counted apart and only shown.  Of the 3 million
- * cases 21 were such; exact arithmetic gave us right each time.
+ * glibc 2.39 misrounds some hexadecimal numbers with a subnormal result,
+ * so those are counted apart. There were 21 differences in 3 million cases;
+ * exact arithmetic on the first 12 found glibc wrong in ten, and the other
+ * two were only errno.
  */
 #include <stdio.h>
 #include <stdint.h>

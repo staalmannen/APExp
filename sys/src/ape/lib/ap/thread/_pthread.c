@@ -1,5 +1,6 @@
 #include <pthread.h>
 #include <string.h>
+#include <signal.h>
 #include "lib.h"
 
 static Lock privlock;
@@ -72,6 +73,22 @@ _pthreadget(pthread_t pid)
 		}
 	unlock(&privlock);
 	return NULL;
+}
+
+/* is there a thread that has not exited yet, apart from the main one? */
+int
+_pthreadlive(void)
+{
+	Thread *p, *ep;
+	pthread_t t;
+
+	ep = privileges+nelem(privileges);
+	for(p = privileges; p < ep; p++){
+		t = p->pid;
+		if(p->inuse && p->created && !p->exited && kill(t, 0) == 0)
+			return 1;
+	}
+	return 0;
 }
 
 void

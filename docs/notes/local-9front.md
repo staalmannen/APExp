@@ -1,0 +1,65 @@
+# 9front beside the tree, on Linux
+
+`sys/lib/tests/local9front/lab` runs 9front's own binaries on a Linux
+machine, with APExp built and tested inside, so that a change in libap or in
+the compilers can be tried in seconds. There is no 9front kernel in it:
+[linux-abiemu](https://github.com/staalmannen/linux-abiemu) teaches a Linux
+kernel the Plan 9 system calls and file servers (/proc, /env, /net, /srv,
+/fd, /dev/draw), and QEMU carries that kernel, since it needs modules. KVM
+is used where there is one; without it (TCG) everything below still works,
+at a fifth to a tenth of the speed.
+
+```sh
+cd sys/lib/tests/local9front
+./lab setup			# as root, on Ubuntu: packages, modules, image
+./lab start
+echo 'cd /sys/src; mkdir -p /amd64/lib/ape; mk libs' | ./lab rc 600
+./lab build all			# mk install; follow the log it names
+```
+
+Then, for each change:
+
+```sh
+./lab lib string stdio		# sync, rebuild those directories of libap
+./lab test select-test umask-test
+echo 'cd ../../src/cmd; @{cd cc; mk install}; cd 6c; mk install' | ./lab ap 100
+```
+
+`LAB` (default `~/lab`) holds the image, the logs and `share`, which the
+guest sees as `/host`. `PORT=2223 DISK=disk2.img MEM=2500 SMP=2 ./lab start`
+gives a second guest: one to build in and one to test in.
+
+## What to know
+
+- **`mk` does not know that a header or the compiler has changed.** Remove
+  the objects: `echo 'rm -f /r/usr/glenda/APExp/sys/src/ape/lib/ap/math/*.6' |
+  ./lab sh`.
+- `./lab sh` is the Linux side, with the Plan 9 root at `/r`. Linux's tools
+  see the same processes: `ps`, `/proc/N/stack`, and tracefs for the
+  scheduler and signals.
+- `acid` works on a live process: `echo 'lstk()' | acid -q PID` in `lab rc`.
+- A bare `=` is a syntax error in rc even after `echo`, and `"` quotes
+  nothing. Scripts for `lab rc` are rc.
+- Compilers can be tried sooner still, without 9front:
+  `sys/lib/tests/hostkencc`. Its `long` is 64 bits, though, so it can not
+  show a value cut to 32.
+- An odd result can be linux-abiemu's fault. Its tests are in `tests/`, and
+  the 9front sources are in the image at `/sys/src/9`, to compare with.
+
+## Where it differs from the real thing
+
+- The session is root, so permissions do not refuse anything (`rename-test`
+  has 2 failures for that reason).
+- `/net/ipselftab` is missing.
+- A signal that kills the process shows as a Linux signal in the kernel log
+  as well as a note.
+
+## What it found the first time
+
+In linux-abiemu: /env groups were not copied as rfork asks; `/fd/N` could
+not be created on; unions made by `mount -b`; `Dir.type`; `bind` and closing
+in /net; replacing a running program; a fork next to `segattach`ed memory;
+and a note lost its trailing space, so that go's `go: exit ` killed nobody
+and `go install` never ended. All are on its branch `apexp-findings`.
+
+In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.
