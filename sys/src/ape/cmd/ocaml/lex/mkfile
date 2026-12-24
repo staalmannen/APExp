@@ -16,10 +16,10 @@ lexer.ml: $OCSRC/lex/lexer.mll
 	$OCAMLLEX -o lexer.ml $OCSRC/lex/lexer.mll
 
 %.cmi: $OCSRC/lex/%.mli
-	$OCAMLC $OCAMLFLAGS -c -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -c -o $target $OCSRC/lex/$stem.mli
 
 %.cmo: $OCSRC/lex/%.ml
-	$OCAMLC $OCAMLFLAGS -c -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -c -o $target $OCSRC/lex/$stem.ml
 
 parser.cmi: parser.mli
 	$OCAMLC $OCAMLFLAGS -c -o $target parser.mli
@@ -31,6 +31,6 @@ lexer.cmo: lexer.ml lexer.cmi
 	$OCAMLC $OCAMLFLAGS -c -o $target lexer.ml
 
 lexer.cmi: $OCSRC/lex/lexer.mli
-	$OCAMLC $OCAMLFLAGS -c -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -c -o $target $OCSRC/lex/lexer.mli
 
 <$OCSRC/lex/.depend

@@ -20,9 +20,9 @@ libstr.a: $OFILES
 	$CC -c -o $target $CFLAGS $OCSRC/otherlibs/str/$stem.c
 
 %.cmi: $OCSRC/otherlibs/str/%.mli
-	$OCAMLBOOT $OCAMLFLAGS -o $target $prereq
+	$OCAMLBOOT $OCAMLFLAGS -o $target $OCSRC/otherlibs/str/$stem.mli
 
 %.cmo: $OCSRC/otherlibs/str/%.ml
-	$OCAMLBOOT $OCAMLFLAGS -o $target $prereq
+	$OCAMLBOOT $OCAMLFLAGS -o $target $OCSRC/otherlibs/str/$stem.ml
 
 <$OCSRC/otherlibs/str/.depend

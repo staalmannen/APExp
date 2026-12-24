@@ -122,10 +122,10 @@ lex/ocamllex: $OCAMLRUN $STDLIB
 # ---- tools ----
 
 tools/make_opcodes.ml: $OCSRC/tools/make_opcodes.mll $OCAMLRUN
-	$OCAMLLEX -o $target $prereq
+	$OCAMLLEX -o $target $OCSRC/tools/make_opcodes.mll
 
-tools/make_opcodes: tools/make_opcodes.ml $OCAMLRUN
-	$OCAMLBOOT -I tools -o $target $prereq
+tools/make_opcodes: tools/make_opcodes.ml $OCAMLRUN $STDLIB
+	$OCAMLBOOT -I tools -o $target tools/make_opcodes.ml
 
 tools/ocamlmklibconfig.ml:
 	>$target{
@@ -141,8 +141,8 @@ tools/ocamlmklibconfig.ml:
 		echo 'let mklib out files opts = Printf.sprintf "ar r %s %s %s" out opts files;;'
 	}
 
-tools/ocamlmklibconfig.cmo: tools/ocamlmklibconfig.ml $OCAMLRUN
-	$OCAMLBOOT -c -o $target $prereq
+tools/ocamlmklibconfig.cmo: tools/ocamlmklibconfig.ml $OCAMLRUN $STDLIB
+	$OCAMLBOOT -c -o $target tools/ocamlmklibconfig.ml
 
 tools/ocamlmklib: tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo $OCAMLRUN
 	$OCAMLBOOT -I utils -I tools -o $target tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo $OCSRC/tools/ocamlmklib.ml
@@ -156,10 +156,10 @@ tools/ocamldep: compilerlibs/ocamlbytecomp.cma
 
 <$OCSRC/.depend
 
-%.cmi: $OCSRC/%.mli $OCAMLRUN
+%.cmi: $OCSRC/%.mli $OCAMLRUN $STDLIB
 	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.mli
 
-%.cmo: $OCSRC/%.ml $OCAMLRUN
+%.cmo: $OCSRC/%.ml $OCAMLRUN $STDLIB
 	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.ml
 
 # ***AND THE TWO RULES ABOVE WERE ONLY HALF OF IT.***  The comment four
@@ -210,7 +210,7 @@ parsing/parser.cmo: parsing/parser.ml parsing/parser.cmi
 	$OCAMLC $OCAMLFLAGS -o $target parsing/parser.ml
 
 parsing/lexer.ml: $OCSRC/parsing/lexer.mll $OCAMLRUN
-	$OCAMLLEX -o $target $prereq
+	$OCAMLLEX -o $target $OCSRC/parsing/lexer.mll
 
 parsing/lexer.cmi: $OCSRC/parsing/lexer.mli
 	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/parsing/lexer.mli
@@ -269,7 +269,7 @@ bytecomp/runtimedef.ml: byterun/primitives $OCSRC/byterun/caml/fail.h
 	}
 
 bytecomp/runtimedef.cmi: $OCSRC/bytecomp/runtimedef.mli
-	$OCAMLC $OCAMLFLAGS -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/bytecomp/runtimedef.mli
 
 bytecomp/runtimedef.cmo: bytecomp/runtimedef.ml bytecomp/runtimedef.cmi
 	$OCAMLC $OCAMLFLAGS -o $target bytecomp/runtimedef.ml
@@ -278,10 +278,10 @@ driver/compdynlink.mli: $OCSRC/otherlibs/dynlink/dynlink.mli
 	cp $prereq $target
 
 driver/compdynlink.mlbyte: $OCSRC/otherlibs/dynlink/dynlink.ml driver/compdynlink.mli
-	grep -v 'REMOVE_ME for ../../debugger/dynlink.ml' $prereq > $target
+	grep -v 'REMOVE_ME for ../../debugger/dynlink.ml' $OCSRC/otherlibs/dynlink/dynlink.ml > $target
 
 driver/compdynlink.cmi: driver/compdynlink.mli
-	$OCAMLC $OCAMLFLAGS -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -o $target driver/compdynlink.mli
 
 driver/compdynlink.cmo: driver/compdynlink.mlbyte driver/compdynlink.cmi
 	$OCAMLC $OCAMLFLAGS -o $target -impl driver/compdynlink.mlbyte
