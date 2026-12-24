@@ -73,4 +73,13 @@ which is APE's `access(f, X_OK)`; `ORCLOSE` did nothing, so APE's
 every signal handler of APE ran and then the interrupted function returned at
 once, half done. All are on its branch `apexp-findings`.
 
+Later again: a union on a directory that is itself reached through a union
+deadlocked in a copied namespace, which `mk install` at the root does the second
+time it runs `mount-include`; and a read of `/dev/mouse` before anything had
+opened `/dev/draw` was a kernel oops.
+
+**Still different from 9front**: `ratrace` does not work (it prints
+`= file does not exist` and hangs), so use `acid` on the pid; and Linux chooses
+the TCP ports, so a client can, rarely, connect to itself.
+
 In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.
