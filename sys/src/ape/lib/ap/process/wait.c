@@ -61,6 +61,7 @@ _waitsave(Waitmsg *msg)
  * exec'd does not know of children it had before.
  */
 int	_nkids;
+extern int _nokids;	/* rfork.c: this pid has no others, for certain */
 
 /* what /proc/n/wait holds: 1 a message, 0 none, -1 cannot tell */
 static int
@@ -116,6 +117,12 @@ haskids(pid_t wpid)
 	}
 	if(_nkids > 0)
 		return 1;
+	/*
+	 * bash asks after every command.  To look through /proc each time made
+	 * a loop of 5000 commands take minutes.
+	 */
+	if(_nokids == getpid())
+		return 0;
 	if((dp = opendir("/proc")) == NULL)
 		return 1;
 	r = 0;
@@ -123,6 +130,8 @@ haskids(pid_t wpid)
 		if(e->d_name[0] >= '0' && e->d_name[0] <= '9')
 			r = ischild(e->d_name) == 1;
 	closedir(dp);
+	if(r == 0)
+		_nokids = getpid();
 	return r;
 }
 

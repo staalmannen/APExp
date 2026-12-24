@@ -2057,3 +2057,22 @@ output is the number in the crash.
 
 Neither section can go after 7, which dereferences and can kill the
 process; both are pure integer arithmetic, so they sit between 6 and 7.
+
+
+## The process and signal tests of 0.7
+
+Each was written on the local 9front (`docs/notes/local-9front.md`) and
+passes there; the head of each file says which bug it came from.  In short:
+
+| test | the question |
+|---|---|
+| `faultsig-test` | does a fault reach a SIGSEGV/SIGFPE/SIGILL handler, and does `wait()` name it |
+| `fork-thread-test` | can a program with threads `fork()`, and quickly |
+| `pthread-exit-test` | do all threads end when the process does |
+| `helperproc-test` | are the processes behind `select()` and `listen()` invisible, and gone afterwards |
+| `getcbuf-test` | does `getc()` read ahead, and give back what was not used |
+| `select-race-test` | does `select()` miss a writer that leaves at the same moment (argument: rounds) |
+| `sigmask-test` | do blocked signals wait, and do `sigpending`, `sigsuspend`, `sigwait` see them |
+
+`helperproc-test` and `select-race-test` find races, so run several copies
+at once: that is how the faults behind them were first seen.

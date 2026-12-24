@@ -16,10 +16,10 @@ lexer.ml: $OCSRC/lex/lexer.mll
 	$OCAMLLEX -o lexer.ml $OCSRC/lex/lexer.mll
 
 %.cmi: $OCSRC/lex/%.mli
-	$OCAMLC $OCAMLFLAGS -c -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -c -o $target $OCSRC/lex/$stem.mli
 
 %.cmo: $OCSRC/lex/%.ml
-	$OCAMLC $OCAMLFLAGS -c -o $target $prereq
+	$OCAMLC $OCAMLFLAGS -c -o $target $OCSRC/lex/$stem.ml
 
 parser.cmi: parser.mli
 	$OCAMLC $OCAMLFLAGS -c -o $target parser.mli
@@ -27,10 +27,16 @@ parser.cmi: parser.mli
 parser.cmo: parser.ml parser.cmi
 	$OCAMLC $OCAMLFLAGS -c -o $target parser.ml
 
-lexer.cmo: lexer.ml lexer.cmi
+lexer.cmo: lexer.ml lexer.mli lexer.cmi
 	$OCAMLC $OCAMLFLAGS -c -o $target lexer.ml
 
-lexer.cmi: $OCSRC/lex/lexer.mli
-	$OCAMLC $OCAMLFLAGS -c -o $target $prereq
+# ocamlc looks for x.mli beside x.ml, and where there is none it writes x.cmi
+# itself, over the one made from the .mli: "inconsistent assumptions over
+# interface".  So a generated .ml gets its .mli beside it.
+lexer.mli: $OCSRC/lex/lexer.mli
+	cp $OCSRC/lex/lexer.mli $target
+
+lexer.cmi: lexer.mli
+	$OCAMLC $OCAMLFLAGS -c -o $target lexer.mli
 
 <$OCSRC/lex/.depend

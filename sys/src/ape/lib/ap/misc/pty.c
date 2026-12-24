@@ -13,6 +13,8 @@
 #include "sys9.h"
 #include "dir.h"
 
+extern int _nokids;		/* rfork.c */
+
 /*
  * return the name of the slave
  */
@@ -72,6 +74,7 @@ mkserver(void)
 		 */
 		_CLOSE(fd);
 		_REMOVE(fssrv);
+		_nokids = 0;
 		switch(_RFORK(RFPROC|RFFDG)) {
 		case -1:
 			return;

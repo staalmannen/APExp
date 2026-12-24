@@ -61,9 +61,9 @@ libunix.a: $OFILES
 	$CC -c -o $target $CFLAGS $OCSRC/otherlibs/unix/$stem.c
 
 %.cmi: $OCSRC/otherlibs/unix/%.mli
-	$OCAMLBOOT $OCAMLFLAGS -o $target $prereq
+	$OCAMLBOOT $OCAMLFLAGS -o $target $OCSRC/otherlibs/unix/$stem.mli
 
 %.cmo: $OCSRC/otherlibs/unix/%.ml
-	$OCAMLBOOT $OCAMLFLAGS -o $target $prereq
+	$OCAMLBOOT $OCAMLFLAGS -o $target $OCSRC/otherlibs/unix/$stem.ml
 
 <$OCSRC/otherlibs/unix/.depend

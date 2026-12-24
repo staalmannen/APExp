@@ -31,16 +31,22 @@ $IFILES std_exit.cmo: pervasives.cmi
 sys.ml: $OCSRC/stdlib/sys.mlp $OCSRC/VERSION
 	sed 's|%%VERSION%%|'^`{sed -e 1q $OCSRC/VERSION | tr -d '\r'}^'|' $OCSRC/stdlib/sys.mlp > $target
 
-sys.cmo: sys.ml sys.cmi
+# ocamlc looks for x.mli beside x.ml, and where there is none it writes x.cmi
+# itself, over the one made from the .mli: "inconsistent assumptions over
+# interface".  So a generated .ml gets its .mli beside it.
+sys.mli: $OCSRC/stdlib/sys.mli
+	cp $OCSRC/stdlib/sys.mli $target
+
+sys.cmo: sys.ml sys.mli sys.cmi
 	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc sys.cmo} -o $target sys.ml
 
 camlinternalBigarray.cmi camlinternalBigarray.cmo: $OCSRC/stdlib/camlinternalBigarray.ml
-	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc camlinternalBigarray.cmi} -o camlinternalBigarray.cmo $prereq
+	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc camlinternalBigarray.cmi} -o camlinternalBigarray.cmo $OCSRC/stdlib/camlinternalBigarray.ml
 
 %.cmi: $OCSRC/stdlib/%.mli
-	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc $stem.cmi} -o $target $prereq
+	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc $stem.cmi} -o $target $OCSRC/stdlib/$stem.mli
 
 %.cmo: $OCSRC/stdlib/%.ml
-	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc $stem.cmo} -o $target $prereq
+	$STDC $STDFLAGS `{$OCPLAN9/tools/Compflags.rc $stem.cmo} -o $target $OCSRC/stdlib/$stem.ml
 
 <$OCSRC/stdlib/.depend

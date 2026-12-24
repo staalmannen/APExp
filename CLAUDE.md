@@ -3051,7 +3051,7 @@ silent:
   **upstream's own sed anchors on two leading spaces** and is in
   `byterun/Makefile:167` — *the version here was written from the enum's
   shape and upstream's from the file's*. (3) `make-prims.rc` read a
-Wis., or Cha. is your   LITERAL `primitives` rather than `$1`, so every `extern value X();`
+  LITERAL `primitives` rather than `$1`, so every `extern value X();`
   was absent from `prims.c`. (4) `install:V:` wrote to `/$objtype/bin`,
   `/rc/bin` and `/sys/lib/ocaml` — **outside the repository**, which
   APExp never does — and the same edit took the hardcoded `amd64` out of

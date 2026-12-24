@@ -30,7 +30,7 @@
 | fenv/         |     7 |   15 |  47% | Half coverage |
 | exit/         |     4 |    7 |  57% | Good — quick_exit added |
 | process/      |    12 |   22 |  55% | Reasonable — posix_spawn honours file actions now (see CLAUDE.md) |
-| signal/       |    12 |   36 |  33% | Core only — sigaction present, sigset_t fixed this cycle; the amd64 notify/trampoline path is where the outstanding GNU tar and bash crashes likely live — see priorities below |
+| signal/       |    12 |   36 |  33% | Core only — sigaction present, sigset_t fixed this cycle; blocking, pending and waiting work since 0.7 (`sigmask-test`); the GNU tar and bash crashes once suspected here were elsewhere and are fixed |
 | network/      |    64 |   90 |  71% | Sockets + full musl DNS resolver stack present |
 | errno/        |     3 |    3 | 100% | Complete — errno accessor, err()/warn() |
 | thread/       |    32 |   85 |  38% | Functional — cond_timedwait, semaphores, pthread_key_* destructors added |
@@ -313,7 +313,7 @@ Updated priorities (2026-09):
 5. ~~`network/` — `setsockopt`/`getsockopt` for more socket options~~ — DONE (2026-05): added IPPROTO_IPV6/IPV6_V6ONLY, SO_RCVTIMEO/SO_SNDTIMEO (mapped to Plan9 readtimeout/writetimeout), SO_DEBUG, SO_DONTROUTE, SO_ACCEPTCONN, IP_TTL/IP_TOS, TCP_MAXSEG
 6. ~~`fcntl/` — `O_CLOEXEC` flag on `open()`~~ — DONE (2026-05): maps to Plan9 OCEXEC; also sets FD_CLOEXEC in fi->flags
 7. ~~`thread/` — `pthread_cancel` / `pthread_testcancel`~~ — DONE (2026-05): `pthread_cancel.c` with deferred (flag) and async (SIGTERM) modes; `pthread_setcanceltype`; `PTHREAD_CANCELED` sentinel
-8. ~~`signal/` — `sigwait`/`sigwaitinfo`/`sigtimedwait`/`sigqueue`~~ — DONE (2026-05): `sigwait.c` uses temporary handler + 1ms _SLEEP poll; `sigqueue` delegates to `kill()`; `SI_USER`/`SI_QUEUE`/`SI_TIMER` constants added to signal.h
+8. ~~`signal/` — `sigwait`/`sigwaitinfo`/`sigtimedwait`/`sigqueue`~~ — DONE (2026-05): `sigwait.c` uses temporary handler + 1ms _SLEEP poll; `sigqueue` delegates to `kill()`; `SI_USER`/`SI_QUEUE`/`SI_TIMER` constants added to signal.h The poll and the temporary handler are gone since 0.7: signals can be blocked (`sigprocmask`, `sigpending`, `sigsuspend`), and `sigwait` takes a blocked one; `sigmask-test`.
 9. ~~`passwd/` — `getgrgid_r`/`getgrnam_r`~~ — DONE (2026-05): `getgr_r.c` iterates via getgrent() into caller-supplied buffer
 10. ~~`aio/` — `lio_listio`~~ — DONE (already implemented in prior session)
 11. ~~`ctype/` — split the table-driven file into one function per file~~ — DONE (2026-09), matching musl's layout for easier audit

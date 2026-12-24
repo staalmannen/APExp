@@ -68,7 +68,7 @@ fi
 
 OCSRC="$ROOT/sys/src/external/ocaml/ocaml-4.06.1"
 OCPLAN9="$ROOT/sys/src/external/ocaml/plan9"
-MKFILE="$ROOT/sys/src/ape/cmd/ocaml/mkfile"
+MKFILE="$ROOT/sys/src/ape/cmd/ocaml/mkfile.runtime"
 
 for d in "$OCSRC/byterun" "$OCPLAN9/byterun/caml" "$MKFILE"; do
 	[ -e "$d" ] || { echo "ocaml-mirror: missing $d" >&2; exit 2; }

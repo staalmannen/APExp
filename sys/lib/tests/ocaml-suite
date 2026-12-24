@@ -1,0 +1,73 @@
+#!/bin/rc
+# ocaml-suite [dir ...] -- upstream's own tests, by its Makefile.several and
+# Makefile.toplevel: a program's output, or the toplevel's, against the
+# .reference file beside it.  ocaml-ladder comes first.
+#
+# Upstream's makefiles run the build tree; this runs what is installed.  Not
+# in the list, because the port has none of it: threads, bigarray, native
+# code, C stubs in the tests, dynlink, the debugger.  $OCSRC is the tree.
+# Exits with the number of failures.
+
+rfork en
+src=/usr/glenda/APExp/sys/src/external/ocaml/ocaml-4.06.1
+if(! ~ $#OCSRC 0) src=$OCSRC
+t=$src/testsuite
+several=(basic basic-float basic-more extension-constructor lazy letrec lib-arg
+	lib-buffer lib-bytes lib-filename lib-format lib-hashtbl lib-list
+	lib-printf lib-queue lib-random lib-set lib-stack lib-stdlabels lib-str
+	lib-stream lib-string lib-sys lib-uchar match-exception misc misc-unsafe
+	prim-bswap prim-revapply typing-labels)
+top=`{cd $t/tests; grep -l Makefile.toplevel */Makefile | sed 's,/.*,,'}
+if(~ $#* 0) *=($several $top)
+w=/tmp/ocaml-suite.$pid
+mkdir -p $w || exit work
+cd $w
+cp $t/lib/testing.ml $t/lib/testing.mli .
+ocamlc -c testing.mli testing.ml || exit testing
+ok=()
+bad=()
+for(d in $*){
+	if(! test -f $t/tests/$d/Makefile) echo no directory $d
+	if not {
+		mkdir -p $w/$d
+		cp $t/tests/$d/* $w/$d >[2]/dev/null
+		cd $w/$d
+		flags=(-I .. testing.cmo)
+		if(~ $d lib-str lib-string) flags=($flags str.cma)
+		if(~ $d lib-stdlabels) flags=(-nolabels $flags)
+		if(~ $d misc-unsafe) flags=(-unsafe $flags)
+		if(~ $d $top){
+			for(r in *.reference){
+				b=`{echo $r | sed 's/\.reference$//'}
+				p=()
+				if(~ $b *.principal) p=-principal
+				m=`{echo $b | sed 's/\.principal$//'}
+				if(test -f $m) TERM=dumb ocaml $p <$m >[2=1] | grep -v '^        OCaml version' >$b.result
+				if(test -f $m && cmp -s $r $b.result) ok=($ok $d/$b)
+				if not {
+					bad=($bad $d/$b)
+				}
+			}
+		}
+		if not for(f in *.ml){
+			b=`{basename $f .ml}
+			rm -f program $b.result
+			ocamlc -w -a $flags $f -o program >$b.log >[2=1]
+			if(test -f $b.runner) echo '-- not run, has a .runner: '$d/$b
+			if not {
+				if(test -f program) ./program >$b.result >[2]>{cat >>$b.log}
+				if(test -f $b.reference && test -f program && cmp -s $b.reference $b.result) ok=($ok $d/$b)
+				if not {
+					bad=($bad $d/$b)
+				}
+			}
+		}
+		cd $w
+		echo $d: $#ok ok, $#bad failed so far
+	}
+}
+for(b in $bad) echo FAIL $b
+echo ocaml-suite: $#ok ok, $#bad failed, results in $w
+if(! ~ $#bad 0) exit $#bad
+rm -rf $w
+exit ''

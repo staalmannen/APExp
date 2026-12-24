@@ -15,6 +15,7 @@ static int nprepare;
 static int nparent;
 static int nchild;
 extern int _nkids;		/* wait.c */
+extern int _nokids;		/* rfork.c */
 
 int
 pthread_atfork(void (*prepare)(void), void (*parent)(void), void
@@ -58,6 +59,7 @@ fork(void)
 		_sigforked(mask);
 		_sessleader = 0;
 		_nkids = 0;
+		_nokids = getpid();
 		for(i = 0; i < nchild; i++)
 			childhdlr[i]();
 		return 0;
