@@ -33,6 +33,8 @@ main(int argc, char **argv)
 	process(&tr);
 	flushout();
 	fflush(stderr);
+	if (depfile && deptarget && nerrs==0)
+		writedeps();
 	exits(nerrs? "errors" : 0);
 }
 

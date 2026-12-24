@@ -302,7 +302,7 @@ puttokens(Tokenrow *trp)
 			tp++;
 			len += tp->wslen+tp->len;
 		}
-		if (Mflag==0) {
+		if (Mflag==0 && !noout) {
 			if (len>OBS/2) {		/* handle giant token */
 				if (wbp > wbuf)
 					write(1, wbuf, wbp-wbuf);

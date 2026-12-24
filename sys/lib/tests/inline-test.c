@@ -31,6 +31,10 @@
  *         `inline char *f()' was never inlined and `inline const' was
  *         an unknown combination that dropped the const.
  *
+ * RUN IT TWICE, the second time compiled with `pcc -W0,-_', which lifts the
+ * limit on the size of what is expanded: without it find(), nested() and
+ * arrsum() are ordinary calls.
+ *
  * WHAT IT CANNOT SHOW: whether anything was inlined at all.  A stock
  * compiler ignores `inline' and passes every case.  For that, look at
  * the code: `6c -S inline-test.c | grep CALL' should name none of the
