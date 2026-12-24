@@ -186,6 +186,7 @@ extern char	*_sigstring(int);
 extern int	_stringsig(char *);
 extern long	_psigblocked;
 extern int	_startbuf(int);
+extern void	_bufwaitfresh(int);
 extern int	_selbuf(int);
 extern void	_closebuf(int);
 extern int	_killwait(int);

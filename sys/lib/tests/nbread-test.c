@@ -188,6 +188,19 @@ main(void)
 		close(p[1]);
 	}
 
+	/* 4. what is in the pipe before the first read is there for it:
+	 * Tcl's socket-2.11, for years "a: b:one" */
+	if(pipe(p) == 0){
+		write(p[1], "one", 3);
+		fcntl(p[0], F_SETFL, O_NONBLOCK);
+		n = read(p[0], buf, sizeof buf);
+		if(n < 0)
+			why("read of a pipe with data");
+		ok("the first non-blocking read gets what has come", n == 3);
+		close(p[0]);
+		close(p[1]);
+	}
+
 	unlink(EMPTY);
 	unlink(LONG);
 	printf("%d failure(s)\n", failures);
