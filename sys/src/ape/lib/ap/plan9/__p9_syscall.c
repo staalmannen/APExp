@@ -421,6 +421,7 @@ p9_munmap(void *addr, size_t len)
 /* clock_gettime emulation via Plan9 nsec()                           */
 /* nsec() returns nanoseconds since the epoch (Jan 1, 1970 UTC)       */
 /* ------------------------------------------------------------------ */
+extern int rfork(int);
 extern long long nsec(void);  /* Plan9 libthread / libc */
 
 #ifndef CLOCK_REALTIME
@@ -773,10 +774,10 @@ __p9_syscall(long n, long a1, long a2, long a3, long a4, long a5, long a6)
 	/* ---- process ---- */
 
 	case SYS_fork: /* [ADAPT] rfork with standard flags */
-		return p9ret(_RFORK(RFFDG|RFPROC|RFENVG|RFNAMEG));
+		return p9ret(rfork(RFFDG|RFPROC|RFENVG|RFNAMEG));
 
 	case SYS_vfork: /* [ADAPT] vfork → rfork */
-		return p9ret(_RFORK(RFFDG|RFPROC|RFENVG|RFNAMEG));
+		return p9ret(rfork(RFFDG|RFPROC|RFENVG|RFNAMEG));
 
 	case SYS_execve: /* [DIRECT] */
 		return p9ret(_EXEC((char*)a1, (char**)a2));

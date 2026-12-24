@@ -15,6 +15,7 @@ static int nprepare;
 static int nparent;
 static int nchild;
 extern int _nkids;		/* wait.c */
+extern int _nokids;		/* rfork.c */
 
 int
 pthread_atfork(void (*prepare)(void), void (*parent)(void), void
@@ -48,6 +49,7 @@ fork(void)
 	sigprocmask(SIG_BLOCK, NULL, &mask);
 	for(i = nprepare-1; i >= 0; i--)
 		preparehdlr[i]();
+	_nokids = 0;
 	n = _RFORK(RFENVG|RFFDG|RFPROC);
 	if(n < 0)
 		_syserrno();

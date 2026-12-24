@@ -281,6 +281,21 @@ twnohang(void)
 	errno = 0;
 	ok("wait() without children", wait(&st), -1);
 	ok("  ECHILD", errno, ECHILD);
+	/* bash does this after every command; each look went through /proc */
+	doing = "waitpid(-1, WNOHANG), 5000 times";
+	alarm(20);
+	for(i = 0, r = -1; i < 5000 && r == -1; i++)
+		r = waitpid(-1, &st, WNOHANG);
+	ok("no children, 5000 times", r, -1);
+	doing = "a child after that";
+	if((quick = fork()) == 0){
+		usleep(200000);
+		_exit(6);
+	}
+	ok("a child after that is seen", waitpid(-1, &st, WNOHANG), 0);
+	ok("  and collected", waitpid(-1, &st, 0) == quick, 1);
+	ok("  with its status", WIFEXITED(st) ? WEXITSTATUS(st) : -1, 6);
+	ok("  once", waitpid(-1, &st, WNOHANG), -1);
 }
 
 int

@@ -66,7 +66,6 @@ BYTESTART=driver/main.cmo
 INCLUDES=-I utils -I parsing -I typing -I bytecomp -I middle_end -I middle_end/base_types -I asmcomp -I asmcomp/debug -I driver -I toplevel
 OCAMLFLAGS=-strict-sequence -principal -absname -w +a-4-9-41-42-44-45-48 -warn-error A -bin-annot -safe-string -strict-formats $INCLUDES -c
 YACCFLAGS=-v --strict
-STDLIB=$OCBLD/boot/stdlib.cma
 
 DIRS=\
 	boot\
@@ -86,15 +85,19 @@ DIRS=\
 	utils\
 	yacc\
 
-# The runtime first, in a mk of its own (mkfile.runtime).  mk walks every PATH
-# of the graph and not every node: with ocamlrun's 48 objects and their
-# headers below each of the .cmo files, that was 10^9 steps before the first
-# compile.  Here ocamlrun is a file that exists.
+# In three stages, each a mk of its own: the runtime (mkfile.runtime), the
+# standard library, the rest.  So every ocamlc here finds what it runs on, with
+# any number of jobs, and no .cmo has to name ocamlrun.  It used to.  mk walks
+# every PATH of the graph and not every node: with ocamlrun's 48 objects and
+# their headers below each .cmo, that was 10^9 steps before the first compile.
+# And mk takes equal times for out of date, so a runtime linked in the second
+# of its last object was linked again by the next mk, and all of ocaml after it.
 all:V: dirs
 	mk $MKFLAGS -f mkfile.runtime
+	@{cd stdlib; mk install}
 	mk $MKFLAGS bytecode
 
-bytecode:V: $STDLIB lex/ocamllex tools/ocamldep tools/ocamlmklib ocamlc ocaml otherlibs/unix/unix.cma otherlibs/str/str.cma
+bytecode:V: lex/ocamllex tools/ocamldep tools/ocamlmklib ocamlc ocaml otherlibs/unix/unix.cma otherlibs/str/str.cma
 
 dirs:V:
 	for (i in $DIRS) mkdir -p $i
@@ -107,24 +110,18 @@ clean:V:
 	for (i in $DIRS byterun) rm -f $i/*.cm* $i/*.$O $i/*.a $i/*.c $i/*.ml $i/*.mli $i/*.h $i/*.output
 	rm -f ocaml ocamlc boot/ocamlrun boot/ocamlyacc boot/camlheader boot/camlheader_ur tools/ocamldep tools/ocamlmklib lex/ocamllex byterun/primitives
 
-# ---- the stdlib, built by its own mkfile, then installed into boot/ ----
-
-$STDLIB: $OCAMLRUN
-	cd stdlib
-	mk install
-
 # ---- lex: ocamllex, built by its own mkfile ----
 
-lex/ocamllex: $OCAMLRUN $STDLIB
+lex/ocamllex:
 	cd lex
 	mk ocamllex
 
 # ---- tools ----
 
-tools/make_opcodes.ml: $OCSRC/tools/make_opcodes.mll $OCAMLRUN
+tools/make_opcodes.ml: $OCSRC/tools/make_opcodes.mll
 	$OCAMLLEX -o $target $OCSRC/tools/make_opcodes.mll
 
-tools/make_opcodes: tools/make_opcodes.ml $OCAMLRUN $STDLIB
+tools/make_opcodes: tools/make_opcodes.ml
 	$OCAMLBOOT -I tools -o $target tools/make_opcodes.ml
 
 tools/ocamlmklibconfig.ml:
@@ -141,57 +138,31 @@ tools/ocamlmklibconfig.ml:
 		echo 'let mklib out files opts = Printf.sprintf "ar r %s %s %s" out opts files;;'
 	}
 
-tools/ocamlmklibconfig.cmo: tools/ocamlmklibconfig.ml $OCAMLRUN $STDLIB
+tools/ocamlmklibconfig.cmo: tools/ocamlmklibconfig.ml
 	$OCAMLBOOT -c -o $target tools/ocamlmklibconfig.ml
 
-tools/ocamlmklib: tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo $OCAMLRUN
-	$OCAMLBOOT -I utils -I tools -o $target tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo $OCSRC/tools/ocamlmklib.ml
+# ocamlc leaves the .cmi and .cmo beside the .ml: copies, not the source tree
+tools/ocamlmklib.ml: $OCSRC/tools/ocamlmklib.ml
+	cp $OCSRC/tools/ocamlmklib.ml $target
 
-tools/ocamldep: compilerlibs/ocamlbytecomp.cma
-	$OCAMLBOOT -I . -I utils -I parsing -I typing -I bytecomp -I driver -I toplevel -o $target compilerlibs/ocamlbytecomp.cma $OCSRC/tools/ocamldep.ml
+tools/ocamldep.ml: $OCSRC/tools/ocamldep.ml
+	cp $OCSRC/tools/ocamldep.ml $target
 
-# every stage-0 compile runs boot/ocamlrun, so each rule names it as a
-# prerequisite: mk otherwise may run ocamlc before the link has happened.
+tools/ocamlmklib: tools/ocamlmklib.ml tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo
+	$OCAMLBOOT -I utils -I tools -o $target tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo tools/ocamlmklib.ml
+
+tools/ocamldep: tools/ocamldep.ml compilerlibs/ocamlbytecomp.cma
+	$OCAMLBOOT -I . -I utils -I parsing -I typing -I bytecomp -I driver -I toplevel -o $target compilerlibs/ocamlbytecomp.cma tools/ocamldep.ml
+
 # ---- the compiler: .depend is the port's own, read as-is ----
 
 <$OCSRC/.depend
 
-%.cmi: $OCSRC/%.mli $OCAMLRUN $STDLIB
+%.cmi: $OCSRC/%.mli
 	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.mli
 
-%.cmo: $OCSRC/%.ml $OCAMLRUN $STDLIB
+%.cmo: $OCSRC/%.ml
 	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.ml
-
-# ***AND THE TWO RULES ABOVE WERE ONLY HALF OF IT.***  The comment four
-# lines up has been there since the round that added `$OCAMLRUN' to the
-# two PATTERN rules -- and every SPECIFIC rule below OVERRIDES one of
-# those patterns and so does not inherit its prerequisites.  Fourteen
-# rules run `$OCAMLC', `$OCAMLBOOT' or `$OCAMLLEX', each of which BEGINS
-# with `$OCAMLRUN', and did not say so.
-#
-# The VM reported it as
-#
-#     .../boot/ocamlrun .../boot/ocamlc ... -o bytecomp/runtimedef.cmi
-#     /rc/lib/rcmain:24 *eval*:1: .../boot/ocamlrun: file does not exist
-#
-# and `bytecomp/runtimedef.cmi' is exactly such a rule: it names only
-# `$OCSRC/bytecomp/runtimedef.mli'.  **mk runs `$NPROC' jobs**, so an
-# independent branch of the graph reaches a stage-0 compile while the
-# link that makes `ocamlrun' is still running in another -- *the fault
-# is a race, which is why the build got as far as `libstr.a' and then
-# failed on a file its own `all' list had asked for first.*
-#
-# A PREREQUISITE-ONLY rule rather than fourteen edits: mk merges the
-# prerequisites of a bodyless rule into whatever rule carries the
-# recipe, so this states the fact once and cannot drift out of step
-# with the recipes the way fourteen copies would.
-# ONE PHYSICAL LINE on purpose: in mk a line beginning with a blank --
-# space OR tab -- is a RECIPE, so a continued RULE line rests on mk
-# joining the continuations before it decides, which is a thing this
-# tree cannot test without the VM.  `mkcont-sweep.py' models it and
-# reports 0, and a long line costs nothing against needing that to be
-# right.
-utils/config.cmo parsing/parser.cmi parsing/parser.cmo parsing/lexer.cmi parsing/lexer.cmo bytecomp/opcodes.cmi bytecomp/opcodes.cmo bytecomp/runtimedef.cmi bytecomp/runtimedef.cmo driver/compdynlink.cmi driver/compdynlink.cmo compilerlibs/ocamlbytecomp.cma tools/ocamldep otherlibs/unix/unix.cma otherlibs/str/str.cma: $OCAMLRUN $STDLIB
 
 # generated sources, built here
 utils/config.ml: $OCSRC/utils/config.mlp
@@ -206,7 +177,7 @@ utils/config.mli: $OCSRC/utils/config.mli
 utils/config.cmo: utils/config.ml utils/config.mli utils/config.cmi
 	$OCAMLC $OCAMLFLAGS -o $target utils/config.ml
 
-parsing/parser.ml parsing/parser.mli: $OCSRC/parsing/parser.mly $OCAMLYACC
+parsing/parser.ml parsing/parser.mli: $OCSRC/parsing/parser.mly
 	$OCAMLYACC $YACCFLAGS -b parsing/parser $OCSRC/parsing/parser.mly
 
 parsing/parser.cmi: parsing/parser.mli
@@ -215,7 +186,7 @@ parsing/parser.cmi: parsing/parser.mli
 parsing/parser.cmo: parsing/parser.ml parsing/parser.cmi
 	$OCAMLC $OCAMLFLAGS -o $target parsing/parser.ml
 
-parsing/lexer.ml: $OCSRC/parsing/lexer.mll $OCAMLRUN
+parsing/lexer.ml: $OCSRC/parsing/lexer.mll
 	$OCAMLLEX -o $target $OCSRC/parsing/lexer.mll
 
 parsing/lexer.mli: $OCSRC/parsing/lexer.mli
@@ -303,10 +274,10 @@ driver/compdynlink.cmo: driver/compdynlink.mlbyte driver/compdynlink.cmi
 compilerlibs/ocamlbytecomp.cma: $OFILES
 	$OCAMLC -a -o $target $OFILES
 
-ocamlc: compilerlibs/ocamlbytecomp.cma $BYTESTART $OCAMLRUN $STDLIB
+ocamlc: compilerlibs/ocamlbytecomp.cma $BYTESTART
 	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $BYTESTART
 
-ocaml: $TOPLEVEL compilerlibs/ocamlbytecomp.cma $OCAMLRUN
+ocaml: $TOPLEVEL compilerlibs/ocamlbytecomp.cma
 	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $TOPLEVEL
 
 otherlibs/unix/unix.cma:
