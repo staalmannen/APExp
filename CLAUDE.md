@@ -310,7 +310,8 @@ paid once and not on every import.
 
 **Added with 0.7, all 0 on APExp and gcc**: `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
-`-DHOST`), `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
+`-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
+`posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
 `pthread-join-test`, `fork-thread-test`, `pthread-exit-test`,
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
@@ -911,7 +912,8 @@ reports a lie shaped like the platform's answer), and
 `mkrecipe-probe/`, which is a whole mk DIRECTORY because the question is
 what `mk` hands `rc` (`mk -k all`; `-k` is not optional).
 
-**Shell and Tcl** — `bash-fdloop-test.sh`, `bash-comsub-test.sh` (a
+**Shell and Tcl** — `bash-pipestatus-test.sh`, `chicken-test.scm`, `ocaml-ladder`, `ocaml-suite`,
+`re2c-test.re`, `muon`, `bash-fdloop-test.sh`, `bash-comsub-test.sh` (a
 BISECT, not a test: read `/tmp/comsub.log`, not the exit status),
 `execfd-test.sh`; `bacon-test.bac` (the first BASIC test, because BaCon
 ships none — and its exit status is NOT the failure count); the 25
@@ -2752,9 +2754,13 @@ silent:
   `sys/lib/qpm/shim/node` as `node` inside a script and nowhere else.
 - **muon** — configures, builds and tests a project on 9front
   (`sys/lib/tests/muon`).
-- **chicken** — both compiler bugs it found are fixed and measured
-  (`longconst-test`, `switchcase-test`, both 0). What remains is running
-  `chickenword-probe` with chicken's own flags.
+- **chicken** — ***WORKS***: `csc` compiles programs that run and `csi`
+  interprets, `chicken-test.scm` 0 failures both ways on 9front. What it
+  needed: `alloca` on the stack (it measures its stack with `alloca(0)`; see
+  `vla-test`), one `chicken.h` instead of two that had drifted, `csi`/`csc`
+  built at all, and `types.db` and the import files installed
+  (`sys/lib/chicken`, build output). `csi` cannot load units that are not
+  linked into it (`srfi-4`): there is no dlopen.
 - **bacon** — **IT SELF-HOSTS, AND THE FIXPOINT IS PROVEN AT THE
   SOURCE.** `bacon -p -n -q bacon.bac` and then `./bacon -p -n -q
   bacon.bac` produce **identical C**: the compiled converter reproduces

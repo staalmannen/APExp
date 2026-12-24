@@ -499,6 +499,9 @@ allocanode(Node *e)
 
 	if(gdynstk != nil) {
 		dynstack = 1;
+		/* here, not in tcom(): that must not see the size twice */
+		e = new(OCAST, e, Z);
+		e->type = types[TUVLONG];
 		return new(OALLOCA, e, Z);
 	}
 	s = slookup("alloca");

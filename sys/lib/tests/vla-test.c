@@ -202,6 +202,24 @@ va(char *fmt, ...)
 	return s;
 }
 
+struct ops { char *name; int n; unsigned char u; long long *v; };
+
+int
+members(struct ops *o, int big)
+{
+	int *a = (int*)(big? malloc(1): alloca(sizeof(int) * o->n));
+	long long v[o->v[1]];
+	char c[o->u + o->n], *d = alloca(strlen(o->name) + 1);
+
+	fill(a, 1, o->n * sizeof(int));
+	fill(v, 2, sizeof v);
+	fill(c, 3, sizeof c);
+	strcpy(d, o->name);
+	return all(a, 1, o->n * sizeof(int)) && sizeof v == 8 * o->v[1]
+		&& sizeof c == o->u + o->n && all(v, 2, sizeof v) && all(c, 3, sizeof c)
+		&& strcmp(d, o->name) == 0;
+}
+
 jmp_buf jb;
 
 void
@@ -302,6 +320,12 @@ main(void)
 	ok(jumping(40), "10 longjmp");
 	ok(recur(300) == 300*301/2, "11 recursion");
 	ok(isstack(), "12 alloca is stack");
+	{
+		static long long vv[2] = { 1, 6 };
+		static struct ops o = { "members", 5, 200, vv };
+
+		ok(members(&o, 0), "13 sizes out of a struct");
+	}
 	depth();
 	printf("%d failures\n", nfail);
 	return nfail;

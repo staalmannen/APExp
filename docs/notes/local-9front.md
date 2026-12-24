@@ -65,6 +65,8 @@ in it, so `cp file /bin` failed; no `/proc/N/noteid`;
 stacks of 8 MB where Plan 9 has 16; `OEXEC` did not ask for execute permission,
 which is APE's `access(f, X_OK)`; `ORCLOSE` did nothing, so APE's
 `access(dir, W_OK)` left an `_AcChAcK` file in every directory it looked at; and
-`announce *` was IPv4 only. All are on its branch `apexp-findings`.
+`announce *` was IPv4 only; and `noted(NSAVE)`/`noted(NRSTR)` were missing, so
+every signal handler of APE ran and then the interrupted function returned at
+once, half done. All are on its branch `apexp-findings`.
 
 In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.
