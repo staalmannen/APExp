@@ -37,15 +37,13 @@ markinl(Node *fn, Node *body)
 
 	if(fn == Z)
 		diag(fn, "markinl: no func");
-	if(fn->op == OIND){
-		markinl(fn->left, body);
-		return;
-	}
-
-	if(fn->op != OFUNC){
-		diag(fn, "markinl: not a function %O", fn->op);
-		return;
-	} else if(fn->left == Z || fn->left->sym == S){
+	/*
+	 * the function is where its name is, as in argmark(): what it returns
+	 * is around it, T (*f(int))[3] or int (*f(int))(char)
+	 */
+	while(fn != Z && (fn->op != OFUNC || fn->left == Z || fn->left->op != ONAME))
+		fn = fn->left;
+	if(fn == Z || fn->left->sym == S){
 		diag(fn, "markinl: no name");
 		return;
 	}
