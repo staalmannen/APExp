@@ -76,7 +76,8 @@ once, half done. All are on its branch `apexp-findings`.
 Later again: a union on a directory that is itself reached through a union
 deadlocked in a copied namespace, which `mk install` at the root does the second
 time it runs `mount-include`; and a read of `/dev/mouse` before anything had
-opened `/dev/draw` was a kernel oops.
+opened `/dev/draw` was a kernel oops. A pipe held about 100 kB, not 256, so Tcl's
+`io.test` could stop with parent and child both writing.
 
 **Still different from 9front**: `ratrace` does not work (it prints
 `= file does not exist` and hangs), so use `acid` on the pid; and Linux chooses
