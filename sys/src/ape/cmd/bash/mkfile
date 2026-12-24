@@ -251,36 +251,21 @@ BI_REAL_C=bi-common.$O bi-evalfile.$O bi-evalstring.$O \
 $MKBUILTINS: $BASHSRC/builtins/mkbuiltins.c
 	hostcc -I$BASHSRC -I$BASHSRC/include -o $target $prereq
 
-# Every file produced by the mkbuiltins invocation below — the extern
-# header, the dispatch struct file, and one .c per .def. All are
-# targets of the SAME rule so mk knows a single recipe creates them
-# and only runs it once.
-GENERATED_C=\
-	builtins/alias.c builtins/bind.c builtins/break.c \
-	builtins/builtin.c builtins/caller.c builtins/cd.c \
-	builtins/colon.c builtins/command.c builtins/complete.c \
-	builtins/declare.c builtins/echo.c builtins/enable.c \
-	builtins/eval.c builtins/exec.c builtins/exit.c \
-	builtins/fc.c builtins/fg_bg.c builtins/getopts.c \
-	builtins/hash.c builtins/help.c builtins/history.c \
-	builtins/jobs.c builtins/kill.c builtins/let.c \
-	builtins/mapfile.c builtins/printf.c builtins/pushd.c \
-	builtins/read.c builtins/reserved.c builtins/return.c \
-	builtins/set.c builtins/setattr.c builtins/shift.c \
-	builtins/shopt.c builtins/source.c builtins/suspend.c \
-	builtins/test.c builtins/times.c builtins/trap.c \
-	builtins/type.c builtins/ulimit.c builtins/umask.c \
-	builtins/wait.c
-
 # Single mkbuiltins call, run with cwd=./builtins/, generates:
 #   * builtext.h  (extern declarations for every builtin)
 #   * builtins.c  (dispatch table; #include "builtext.h" resolves in cwd)
 #   * one alias.c/bind.c/... per .def, via the $PRODUCES directive
 # Each .def path is prefixed with ../ because cwd has moved one level down.
-builtins/builtext.h builtins/builtins.c $GENERATED_C: $MKBUILTINS $DEFFILES
+#
+# builtext.h is the only target, and gets its name last. When every file was
+# a target, one that was missing or as old as its source ran this again while
+# parse.c, whose header was up to date, was reading it:
+#	cpp: ./builtins/builtext.h:122 No newline at end of file
+# So nothing depends on the .c files by name; they are there when it is.
+builtins/builtext.h: $MKBUILTINS $DEFFILES
 	mkdir -p builtins
 	cd builtins && ../$MKBUILTINS \
-		-externfile builtext.h \
+		-externfile builtext.new \
 		-includefile builtext.h \
 		-structfile builtins.c \
 		../$DEFDIR/alias.def ../$DEFDIR/bind.def ../$DEFDIR/break.def \
@@ -297,7 +282,8 @@ builtins/builtext.h builtins/builtins.c $GENERATED_C: $MKBUILTINS $DEFFILES
 		../$DEFDIR/shopt.def ../$DEFDIR/source.def ../$DEFDIR/suspend.def \
 		../$DEFDIR/test.def ../$DEFDIR/times.def ../$DEFDIR/trap.def \
 		../$DEFDIR/type.def ../$DEFDIR/ulimit.def ../$DEFDIR/umask.def \
-		../$DEFDIR/wait.def
+		../$DEFDIR/wait.def && \
+		mv builtext.new builtext.h
 
 # Every builtin object needs the generated header before it will compile.
 $OBJBUILTINS: builtins/builtext.h
@@ -327,7 +313,7 @@ execute_cmd.$O bashline.$O expr.$O jobs.$O nojobs.$O pcomplete.$O: builtins/buil
 # Prefixed rules — must be last so they win against the bare %.$O rules above.
 
 # The generated bi-builtins.$O comes from ./builtins/builtins.c.
-bi-builtins.$O: builtins/builtins.c builtins/builtext.h
+bi-builtins.$O: builtins/builtext.h
 			$CC $CFLAGS -I./builtins builtins/builtins.c -o $target
 
 # Explicit rules for the 5 bi-*.$O whose source is a REAL .c file
@@ -350,7 +336,7 @@ bi-bashgetopt.$O: $BASHSRC/builtins/bashgetopt.c builtins/builtext.h
 
 # Pattern rule: every other bi-*.$O comes from a mkbuiltins-generated
 # ./builtins/*.c (produced from the matching .def file).
-bi-%.$O: builtins/%.c builtins/builtext.h
+bi-%.$O: builtins/builtext.h
 			$CC $CFLAGS -I./builtins -I$BASHSRC/builtins builtins/$stem.c -o $target
 
 tc-%.$O: $BASHSRC/lib/termcap/%.c
