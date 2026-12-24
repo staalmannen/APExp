@@ -15,7 +15,7 @@ struct	Ifunc
 	Node	*args;
 };
 
-static Node*	argsubst(Node*, Node*, Node*, int);
+static Node**	argsubst(Node*, Node*, Node*, int, Node**);
 static Node*	copynode(Node*);
 static int	dynamic(Node*);
 static Node*	copyall(Node*);
@@ -110,9 +110,15 @@ iretype(Node *n)
 	return i != nil ? i->type : T;
 }
 
+/*
+ * the caller's blocks are closed, so autoffset is only past the variables of
+ * its outermost one; what is expanded in an inner block must not lie on the
+ * variables of that.  The caller's revertdcl() puts autoffset back.
+ */
 void
 iexpand(Node *n)
 {
+	autoffset = stkoff;
 	iexpand1(S, n, 0, 0);
 }
 
@@ -128,6 +134,7 @@ static int
 iexpand1(Sym *s, Node *n, int depth, int done)
 {
 	int bad;
+	long stk;
 	Ifunc *i;
 	Node *d, *iblock;
 
@@ -157,12 +164,18 @@ iexpand1(Sym *s, Node *n, int depth, int done)
 
 		markdcl();
 
+		/* calls in it go below all of it, inner blocks too */
+		stk = stkoff;
+		stkoff = autoffset;
 		iblock = doinline(n, done);
+		autoffset = stkoff;
 		if(iblock == Z)
 			bad = -1;
 		else
 			bad = iexpand1(n->left->sym, iblock->left, depth+1, 0);
 
+		if(stkoff < stk)
+			stkoff = stk;
 		d = revertdcl();
 		if(d != Z && iblock != Z)
 			iblock->left = new(OLIST, d, iblock->left);
@@ -182,13 +195,18 @@ static Node*
 doinline(Node *n, int done)
 {
 	Ifunc *i;
-	Node *body, *args;
+	Node *body, *args, *init, **t;
 
 	i = n->left->sym->ifunc;
 	body = copyall(i->body);
 	args = copyall(n->right);
 
-	body = argsubst(body, i->args, args, done);
+	/*
+	 * the arguments join the body last.  replaydcl moves what the body
+	 * says about its locals, and knows them by name and offset: `pr' in
+	 * find(&pr) may have both in common with a `pr' of find's own.
+	 */
+	t = argsubst(body, i->args, args, done, &init);
 	if(debug['_'] && debug['v'])
 		prtree(body, "arg subst");
 
@@ -200,17 +218,23 @@ doinline(Node *n, int done)
 	if(debug['_'] && debug['v'])
 		prtree(body, "replay stack");
 
-	return new(OLIST, body, findall(body, ORETURN));
+	args = findall(body, ORETURN);
+	if(init != Z){
+		*t = body;
+		body = init;
+	}
+	return new(OLIST, body, args);
 }
 
-static Node*
-argsubst(Node *body, Node *proto, Node *args, int done)
+/* *init: the arguments' evaluation; the result is where the body goes in it */
+static Node**
+argsubst(Node *body, Node *proto, Node *args, int done, Node **init)
 {
 	Sym *s;
-	Node *p, *a, *n, *init, **t;
+	Node *p, *a, *n, **t;
 
-	init = Z;
-	t = &init;
+	*init = Z;
+	t = init;
 
 	while(proto != Z && args != Z){
 		p = proto->op == OLIST ? proto->left : proto;
@@ -251,11 +275,7 @@ argsubst(Node *body, Node *proto, Node *args, int done)
 		diag(body, "not enough arguments");
 	if(args != Z)
 		diag(body, "too many arguments");
-	if(init != Z){
-		*t = body;
-		body = init;
-	}
-	return body;
+	return t;
 }
 
 /* restore the shared Node in goto <n> and <n>: that is lost
@@ -501,7 +521,8 @@ rename(Node *n, Sym *from, Sym *to)
 {
 	for(; n != Z; n = n->right){
 		rename(n->left, from, to);
-		if(n->op == ONAME && n->sym == from){
+		/* not a variable of an inner block with the same name */
+		if(n->op == ONAME && n->sym == from && n->class == CPARAM){
 			n->sym = to;
 			reloadsym(n);
 		}
