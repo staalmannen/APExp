@@ -60,6 +60,7 @@ In linux-abiemu: /env groups were not copied as rfork asks; `/fd/N` could
 not be created on; unions made by `mount -b`; `Dir.type`; `bind` and closing
 in /net; replacing a running program; a fork next to `segattach`ed memory;
 and a note lost its trailing space, so that go's `go: exit ` killed nobody
-and `go install` never ended. All are on its branch `apexp-findings`.
+and `go install` never ended. Later: `fd2path` gave a union's name for a file
+in it, so `cp file /bin` failed; no `/proc/N/noteid`. All are on its branch `apexp-findings`.
 
 In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.

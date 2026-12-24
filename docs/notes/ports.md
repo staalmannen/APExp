@@ -4189,6 +4189,33 @@ which is the `mcontext.$O` trap — but `cmd/ocaml/mkfile`'s `clean`
 removes `*.a` in every `$DIRS` entry, so `mk clean` there is enough and
 this directory needs no `nuke`.
 
+### ocaml builds, installs and runs (measured on 9front, 0.7)
+
+`sys/lib/tests/ocaml-ladder` is 8 of 8 on 9front. Between the fault below and
+that:
+
+- **mk never started compiling.** mk walks every *path* of the graph, not every
+  node. With `ocamlrun`, its 48 objects and their headers below each `.cmo`,
+  that is about 10^9 steps. The build is three stages now, each a mk of its own:
+  the runtime (`mkfile.runtime`), the standard library, the rest.
+- **It rebuilt everything each time.** mk takes equal times for out of date, and
+  9front's are whole seconds: a runtime linked in the second of its last object
+  was linked again, and all of ocaml after it. The stages end that too.
+- **`$prereq` in a compile rule** held every `.cmi` from `.depend`. Each rule
+  names its source.
+- **`ocamlc` overwrote a finished `.cmi`** when a generated `.ml` had no `.mli`
+  beside it: `inconsistent assumptions over interface Lexer`. The `.mli` is
+  copied beside it.
+- **`Unix.waitpid not implemented`.** The overlay's `s.h` answered ten of
+  upstream's questions; no answer is a no. The others are answered from libap,
+  function by function. What libap has only as a function that fails
+  (`symlink`, `getgroups`) stays unanswered, so that ocaml says so itself.
+- **`caml_abs_float` unknown**: an empty `byterun/primitives` from an earlier
+  build with Plan 9's sed. Remove the build directory's files after changing how
+  a file is generated.
+
+Not there: `ocamlopt`, threads, `ocamldoc`, `ocamldebug`.
+
 ### ocaml: the fault address was the whole diagnosis
 
 `ocamlrun` links and runs now, loads `boot/ocamlc` and dies:

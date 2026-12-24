@@ -12,10 +12,10 @@ rfork en
 src=/usr/glenda/APExp/sys/src/external/ocaml/ocaml-4.06.1
 if(! ~ $#OCSRC 0) src=$OCSRC
 t=$src/testsuite
-several=(basic basic-float basic-more extension-constructor lazy letrec lib-arg
-	lib-buffer lib-bytes lib-filename lib-format lib-hashtbl lib-list
-	lib-printf lib-queue lib-random lib-set lib-stack lib-stdlabels lib-str
-	lib-stream lib-string lib-sys lib-uchar match-exception misc misc-unsafe
+several=(basic basic-float basic-more extension-constructor lazy letrec lib-arg\
+	lib-buffer lib-bytes lib-filename lib-format lib-hashtbl lib-list\
+	lib-printf lib-queue lib-random lib-set lib-stack lib-stdlabels lib-str\
+	lib-stream lib-string lib-sys lib-uchar match-exception misc misc-unsafe\
 	prim-bswap prim-revapply typing-labels)
 top=`{cd $t/tests; grep -l Makefile.toplevel */Makefile | sed 's,/.*,,'}
 if(~ $#* 0) *=($several $top)
@@ -32,7 +32,9 @@ for(d in $*){
 		mkdir -p $w/$d
 		cp $t/tests/$d/* $w/$d >[2]/dev/null
 		cd $w/$d
-		flags=(-I .. testing.cmo)
+		# linked in, testing prints a line of its own at the end
+		flags=(-I ..)
+		if(grep -s '^MODULES=testing' Makefile) flags=($flags testing.cmo)
 		if(~ $d lib-str lib-string) flags=($flags str.cma)
 		if(~ $d lib-stdlabels) flags=(-nolabels $flags)
 		if(~ $d misc-unsafe) flags=(-unsafe $flags)

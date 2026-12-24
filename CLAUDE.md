@@ -3031,106 +3031,14 @@ silent:
   the pid are what worked.
 - **itcl** — done. 10 failures, all upstream or Tcl 9's, two settled at
   source, none ours.
-- **ocaml 4.06.1** — ***has NEVER completed a build***, and this round
-  fixed five things, four of them certain and one measured. (1) The
-  `boot/ocamlrun: file does not exist` the VM reported is **mk's
-  parallelism**: fifteen targets have EXPLICIT rules and so do not
-  inherit the `%.cmi`/`%.cmo` pattern rules' `$OCAMLRUN` prerequisite,
-  and `$NPROC` jobs meant another branch reached a stage-0 compile
-  before the link finished -- *a missing prerequisite is invisible until
-  something runs in parallel*. (2) `jumptbl.h` carried three labels that
-  are not opcodes (`lbl_FIRST_UNIMPLEMENTED_OP` and the
-  `CAML_INTERNALS`/`CAML_INSTRUCT_H` of two `#endif` comments), because
-  the rule here took every uppercase token in the enum's range;
-  **upstream's own sed anchors on two leading spaces** and is in
-  `byterun/Makefile:167` — *the version here was written from the enum's
-  shape and upstream's from the file's*. (3) `make-prims.rc` read a
-  LITERAL `primitives` rather than `$1`, so every `extern value X();`
-  was absent from `prims.c`. (4) `install:V:` wrote to `/$objtype/bin`,
-  `/rc/bin` and `/sys/lib/ocaml` — **outside the repository**, which
-  APExp never does — and the same edit took the hardcoded `amd64` out of
-  the `utils/config.ml`/`ocamlmklibconfig.ml` generation so this is not
-  an eleventh cross blocker later. (5) **`HAS_STDINT_H`, the
-  hand-answered-capability family a SIXTH time and the first where the
-  fault is an answer that is MISSING** — see `ocaml-mirror.sh` above.
-  ***AND THE SIXTH WAS A BRE GROUP, WHICH IS THE SECOND TIME IN THIS
-  OVERLAY.*** `bytecomp/runtimedef.ml`'s sed answered `invalid
-  reference \1 on 's' command's RHS`: a group in POSIX BRE is `\(` `\)`
-  and a bare `(` is a LITERAL, which is what `fail.h` has round each
-  name -- so nothing was captured. **It came verbatim from cat-v's
-  `plan9/mkfile:199`, checked rather than assumed**, so it is INHERITED;
-  *the likely reason is that Plan 9's own sed groups with bare parens*
-  (egrep-style, `regexp(6)`), which would make it right for the sed
-  cat-v ran and wrong for the one `apexp-sh` resolves -- **that half is
-  a READING**, Plan 9's sed not being in this tree, and the measured
-  part is only that GNU sed refuses one form and accepts the other.
-  *`basename -d` again: a command inside apexp-sh is whatever the union
-  resolves it to.* **Beside it `tr -d '\r'` had become `tr -d ''`**, and
-  the mechanism is the keeper: the source it was copied from holds a
-  **literal CR byte** there, which works, is invisible, and makes `grep`
-  render the quotes as empty because the CR returns the cursor.
-  **The audit around it found NOTHING ELSE and that is why there is no
-  sweep**: 342 build files, 145 `sed` invocations, 16 lines with a
-  `\N`, 8 with too few groups -- six dead copies, one dormant
-  (f2c's `tokdefs.h` is tracked and nothing reads that makefile), and
-  **`libc/9syscall/mkfile:5`, which is in the build's path and is never
-  EXECUTED**: `ap/syscall/mkfile` reads that mkfile as TEXT and lifts
-  only the `/switch/,/$AS /` range, which carries no backreference.
-  *Those last two corroborate the Plan 9-sed reading from outside the
-  ocaml tree.* **Two of the six dead copies are a trap worth knowing**:
-  `ocaml-4.06.1/tools/make-version-header.rc` and `make-prims.rc` are
-  the PRE-FIX copies of files already fixed in `plan9/tools/`, so each
-  bug exists twice with one copy repaired; `$OCPLAN9` is the authority.
-  ***AND THE SEVENTH WAS A COMPAT SHIM THAT OUTLIVED ITS GAP, WHERE THE
-  ERROR IS WHAT SAVED THE PORT.*** `6l` answered `redefinition:
-  getprotobynumber`: cat-v's `plan9/otherlibs/unix/libc/` is six lines
-  returning NULL, needed because APE had none, and libap has had musl's
-  real protocol table in `network/proto.c` for some time. *Had the link
-  resolved the other way ocaml would have built clean with
-  `Unix.getprotobynumber` answering `Not_found` for ever* -- **the loud
-  case is the lucky one**, and it was loud only because BOTH are archive
-  members; a shim compiled into an object on the link line would simply
-  have won. **The stub-that-answers-nothing family seen from the PORT's
-  side**, second after f2c's own `malloc`: *a port's own compat shims
-  are worth re-reading whenever libap grows*, the opposite direction
-  from a hand-answered `config.h`. **No sweep, audited instead**: five
-  such directories under `external/`, and the other four are the stale
-  ocaml duplicate, `tk/compat` (no `.c`), `quickts/compat` (one) and
-  libressl's 36, which are upstream's own portability layer in a port
-  that links and runs.
-  ***AND `ocamlrun` RUNS NOW AND THE FAULT ADDRESS NAMED THE NEXT BUG BY
-  ITSELF.*** It loads `boot/ocamlc` and dies at
-  `fault read addr=0x100b77bc8`: `mlvalues.h:174`'s `Tag_val` is
-  `p[-sizeof(value)]`, and `0xb77bd0 + 0xfffffff8 == 0x100b77bc8` to the
-  digit -- see the `sizeof` invariant above, third symptom of one root.
-  **The big-endian arm is `[-1]` and never had it**, which is why no
-  upstream platform has. *No debugger was needed and none would have
-  been better*: the low 32 bits of the bad address were the address.
-  ***AND THE NEXT ONE IS THE SAME ROOT THROUGH A SPELLING NO GREP FOR
-  `-sizeof` CAN MATCH.*** With `Tag_val` fixed it faults at
-  `addr=0x10065a3a8 pc=0x210d24`, and **`acid: src(0x210d24)` names
-  `interp.c:445`, `pc = Code_val(accu)`** -- whose macro is `[0]`, so
-  the fault address IS `accu` and the pc not moving across the rebuild
-  is exactly what a `Tag_val` fix does to a line that never used it.
-  *The worry about a stale build was answered by the datum that named
-  the site.* The bad value comes from `interp.c:591`, `OFFSETCLOSURE`:
-  `accu = env + *pc++ * sizeof(value)`, where `opcode_t` is `int32_t`
-  and the operand is NEGATIVE for a closure pointing back at an earlier
-  infix block -- so the product is 32-bit, `-1 * 8` is `0xFFFFFFF8`,
-  and it zero-extends. **The arithmetic lands on the fault twice**:
-  `0x10065a3a8 - 0xFFFFFFF8` is `0x65a3b0`, 8-aligned, which is `env`,
-  and the intended `env-8` is `0x65a3a8`, the fault's own low 32 bits.
-  Fixed as `(intnat) sizeof(value)`; `sizeofneg-test`'s 6b/6c are the
-  instrument and the re-sweep on the wider shape is **still one site,
-  measured**. *Not in the default build and no VM stage has completed*,
-  so everything else here is a compile-time result.
-  **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
-  at all, since it needs the runtime -- and the mirror cannot see either
-  `sizeof` bug, its `long` being 64 bits.
-  **On upgrading**: the Plan 9 overlay (`plan9/byterun/caml/s.h`, the
-  three `m.h`, the mkfiles) exists for 4.06.1 and nothing else, and 5.x
-  is a different (multicore) runtime — *finish the baseline before
-  moving it*, or two unknowns get debugged at once.
+- **ocaml 4.06.1** — ***BUILDS, INSTALLS AND RUNS ON 9front***:
+  `sys/lib/tests/ocaml-ladder` is 8 of 8 (compile and run, Str and Unix,
+  the toplevel, ocamllex/ocamlyacc, and `boot/ocamlc` and the new `ocamlc`
+  making identical bytecode). Upstream's own tests: `ocaml-suite`.
+  `mk install` in `sys/src/ape/cmd/ocaml`; **not in the default build**.
+  What it took -- two `sizeof` addresses, mk walking every PATH of the graph,
+  an `s.h` whose missing answers are noes -- is in `docs/notes/ports.md`.
+  Bytecode only: no `ocamlopt`, no threads. Stay on 4.06.1 for the overlay.
 - **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
   xmdemo); the libraries are in the default build, the demos are not,
   and **xmdemo runs on 9front** after two crashes (libap's `wcstombs`; an
