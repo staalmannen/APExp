@@ -3728,9 +3728,12 @@ for every register move. It marks with a new number instead: 36 s to 1.4 s for
 re2c's `main`, with the same bytes out for it and for all 75 files of cpfe. The
 other backends still clear.
 
-**And three in `6l`**, all of them linear searches that only C++ makes long:
+**And two in `6l`**, both of them linear searches that only C++ makes long:
 `patch()` looked for a branch's target from the start of the program (a table by
-pc now), `zaddr()` looked for a variable among all of the function's (the symbol
-remembers it), and the hash table of symbols had 10007 chains (100003). The
-output is the same to the byte for `6c`, `tclsh`, re2c and a C++ test. The other
-linkers still have all three.
+pc now), and `zaddr()` looked for a variable among all of the function's (the
+symbol remembers it). The output is the same to the byte for `6c`, `tclsh`, re2c
+and a C++ test. The other linkers still have both.
+
+**`NHASH` stays 10007.** The data of a program lies in the order of the chains,
+so 100003 gave a big program another layout; `cpfe` then overran into the flag that
+stops its output (`docs/notes/edg.md`, "No output, no message, status 0").

@@ -96,3 +96,8 @@ left out every static constructor without a word. So: in a recipe, or in a scrip
 that a recipe runs, no `\(` for `sed`; take `awk`, or put
 `$cputype/bin/ape` first in `PATH`, as `build.sh` does. The last test of a release
 is `mk distclean; mk install` with nothing bound but what the mkfile binds.
+
+A build from a plain window found three things that no build in `apexp-sh` had:
+GNU `sed` syntax in autotools' `build.sh` and in `eccp`, and `mkdir -p` in every
+compile of php, which 9front's fails when another process makes the directory at
+the same moment.
