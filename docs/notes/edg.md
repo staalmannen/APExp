@@ -2087,3 +2087,28 @@ layouts are self-consistent and nothing is undefined.
   ellipsis-only case went unrun for a round while reading as a pass.
   Five shapes, one process each, and case 0 throws nothing so that a
   matrix where everything fails can be told from a broken probe.
+
+## No output, no message, status 0
+
+`eccp` said `cpp: Can't open input file ./rar.eccp.c`: cpfe had ended with
+success and written nothing, for every source with a constant like `1+2` in it.
+
+`suppress_back_end` held 0x407e, the exponent of `FLT_MAX` in the 80-bit format.
+The C was made on x86-64 Linux, where `read_long_double()` writes that format, and
+`conv_host_fp_to_float` and `_to_double` in `float_pt.c` read the limits with it
+into a static `long double`, which kencc makes 8 bytes: two bytes too many, every
+time a constant was folded. That did nothing to be seen for as long as something
+harmless lay behind the variable. A change of `NHASH` in `6l` (100003 for 10007)
+gave the data another order, and the flag was next. The value was wrong too, so no
+constant was ever too large for a `float`. Both calls are `read_double()` now;
+the other uses of the format are behind `long_double_is_double`.
+
+- **The order of the data is an input of the test.** A `cpfe` linked with another
+  `NHASH` is a cheap way to look for the next overrun of a global. `NHASH` is 10007
+  again: the two other changes to `6l` give most of the speed.
+- How it was found: the same objects with the old `6l` and the new; `6l` with one
+  change at a time; then the two variables that can stop the back end, printed.
+- `eccp` reports it when there is no output, and removes the stub that `pcc` leaves
+  for a failed compilation: `mk` took that `rar.6` of 121 bytes for done.
+- `sys/lib/tests/cxx-const-test.cpp`; whether it compiles is the first result.
+

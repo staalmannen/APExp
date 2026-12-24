@@ -6630,7 +6630,7 @@ if (((int)(__144273_11_str_flt_max[(__144312_25_len - 1ULL)])) == 70) {
 __144312_25_len--;
 }
 
-_ZN3edg16read_long_doubleEPhPKci(((unsigned char *)(&_ZZN32_INTERNAL_10_float_pt_c_53bb8e9b3edg21conv_host_fp_to_floatEePbPfE15host_fp_flt_max)), ((_ZN3edg12a_const_charE *)__144273_11_str_flt_max), ((int)__144312_25_len));
+/* APExp: long double is a double here */ _ZN3edg11read_doubleEPhPKci(((unsigned char *)(&_ZZN32_INTERNAL_10_float_pt_c_53bb8e9b3edg21conv_host_fp_to_floatEePbPfE15host_fp_flt_max)), ((_ZN3edg12a_const_charE *)__144273_11_str_flt_max), ((int)__144312_25_len));
 #line 879
 }
 
@@ -6765,7 +6765,7 @@ if (((int)(__144568_11_str_dbl_max[(__144605_25_len - 1ULL)])) == 76) {
 __144605_25_len--;
 }
 
-__144604_25_ret = (_ZN3edg16read_long_doubleEPhPKci(((unsigned char *)(&_ZZN32_INTERNAL_10_float_pt_c_53bb8e9b3edg22conv_host_fp_to_doubleEePbPdE15host_fp_dbl_max)), ((_ZN3edg12a_const_charE *)__144568_11_str_dbl_max), ((int)__144605_25_len)));
+__144604_25_ret = (/* APExp: long double is a double here */ _ZN3edg11read_doubleEPhPKci(((unsigned char *)(&_ZZN32_INTERNAL_10_float_pt_c_53bb8e9b3edg22conv_host_fp_to_doubleEePbPdE15host_fp_dbl_max)), ((_ZN3edg12a_const_charE *)__144568_11_str_dbl_max), ((int)__144605_25_len)));
 
 
 
