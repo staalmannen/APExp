@@ -2621,6 +2621,9 @@ execute_pipeline (COMMAND *command, int asynchronous, int pipe_in, int pipe_out,
 {
   int prev, fildes[2], new_bitmap_size, dummyfd, ignore_return, invert, exec_result;
   int lstdin, lastpipe_flag, lastpipe_jid, old_frozen, stdin_valid;
+#if !defined (JOB_CONTROL)
+  void *lastpipe_procs = 0;
+#endif
   COMMAND *cmd;
   struct fd_bitmap *fd_bitmap;
   pid_t lastpid;
@@ -2744,6 +2747,9 @@ execute_pipeline (COMMAND *command, int asynchronous, int pipe_in, int pipe_out,
 	  lastpipe_flag = 1;
 	  old_frozen = freeze_jobs_list (1);
 	  lastpipe_jid = stop_pipeline (0, (COMMAND *)NULL);	/* XXX */
+#if !defined (JOB_CONTROL)
+	  lastpipe_procs = detach_pipeline ();
+#endif
 	  add_unwind_protect (uw_lastpipe_cleanup, (void *) (intptr_t) old_frozen);
 #if defined (JOB_CONTROL)
 	  UNBLOCK_CHILD (oset);		/* XXX */
@@ -2784,7 +2790,7 @@ execute_pipeline (COMMAND *command, int asynchronous, int pipe_in, int pipe_out,
 	    lstdin = 127;
 	}
 #else
-      lstdin = wait_for (lastpid, 0);
+      exec_result = finish_pipeline (lastpipe_procs, exec_result);
 #endif
 
 #if defined (JOB_CONTROL)

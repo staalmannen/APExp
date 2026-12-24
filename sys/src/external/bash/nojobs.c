@@ -42,6 +42,7 @@
 #include "bashintl.h"
 
 #include "shell.h"
+#include "flags.h"
 #include "jobs.h"
 #include "execute_cmd.h"
 #include "trap.h"
@@ -149,6 +150,23 @@ static int siginterrupt (int, int);
 #endif
 
 static void restore_sigint_handler (void);
+
+/* APExp: the processes of the foreground pipeline. Without them there is
+   nothing to make PIPESTATUS of, `set -o pipefail' does nothing at all, and
+   the shell goes on while the first commands of a pipeline still run. A
+   pipeline leaves `current_pipeline' when it is being waited for (with
+   lastpipe, when its last command begins) but stays in the list `pipelines',
+   for set_pid_status may be told of its processes by any wait. */
+struct pipeline {
+  struct pipeline *next;
+  int n, size;
+  struct { pid_t pid; int status; } *p;		/* status -1: running */
+};
+static struct pipeline *pipelines, *current_pipeline;
+
+static void add_to_pipeline (pid_t);
+static void drop_pipeline (struct pipeline *);
+static int wait_for_process (pid_t, int);
 
 /* Allocate new, or grow existing PID_LIST. */
 static void
@@ -277,6 +295,16 @@ set_pid_status (pid_t pid, WAIT status)
     set_procsub_status (slot, pid, WSTATUS (status));
     /* XXX - also saving in list below */
 #endif
+
+  {
+    struct pipeline *pl;
+    int i;
+
+    for (pl = pipelines; pl; pl = pl->next)
+      for (i = 0; i < pl->n; i++)
+	if (pl->p[i].pid == pid && pl->p[i].status == -1)
+	  pl->p[i].status = process_exit_status (status);
+  }
 
   slot = find_index_by_pid (pid);
   if (slot == NO_PID)
@@ -503,7 +531,9 @@ make_child (char *command, int flags)
   sigset_t set, oset;
 
   async_p = (flags & FORK_ASYNC);
-  start_pipeline ();
+  /* a command or process substitution is no part of the pipeline */
+  if ((flags & (FORK_COMSUB|FORK_PROCSUB)) == 0)
+    start_pipeline ();
 
   /* If default_buffered_input is active, we are reading a script.  If
      the command is asynchronous, we have already duplicated /dev/null
@@ -564,6 +594,9 @@ make_child (char *command, int flags)
 	free (command);
       unset_bash_input (0);
 
+      while (pipelines)
+	drop_pipeline (pipelines);
+
       CLRINTERRUPT;	/* XXX - children have their own interrupt state */
 
       /* Restore top-level signal mask. */
@@ -589,6 +622,8 @@ make_child (char *command, int flags)
 	last_asynchronous_pid = pid;
 
       add_pid (pid, async_p, command);
+      if ((flags & (FORK_COMSUB|FORK_PROCSUB)) == 0)
+	add_to_pipeline (pid);
     }
   return (pid);
 }
@@ -813,10 +848,132 @@ j_strsignal (int s)
   return x;
 }
 
-/* Wait for pid (one of our children) to terminate.  This is called only
-   by the execution code in execute_cmd.c. */
+static void
+add_to_pipeline (pid_t pid)
+{
+  struct pipeline *pl;
+
+  if ((pl = current_pipeline) == 0)
+    {
+      pl = (struct pipeline *)xmalloc (sizeof (*pl));
+      pl->n = pl->size = 0;
+      pl->p = 0;
+      pl->next = pipelines;
+      pipelines = current_pipeline = pl;
+    }
+  if (pl->n + 1 >= pl->size)		/* + 1: finish_pipeline adds one */
+    {
+      pl->size += 8;
+      pl->p = xrealloc (pl->p, pl->size * sizeof (pl->p[0]));
+    }
+  pl->p[pl->n].pid = pid;
+  pl->p[pl->n].status = -1;
+  pl->n++;
+}
+
+static void
+drop_pipeline (struct pipeline *pl)
+{
+  struct pipeline **l;
+
+  for (l = &pipelines; *l && *l != pl; l = &(*l)->next)
+    ;
+  if (*l)
+    *l = pl->next;
+  if (current_pipeline == pl)
+    current_pipeline = 0;
+  free (pl->p);
+  free (pl);
+}
+
+/* Take the pipeline away from its last command, which the shell itself is
+   about to execute (shopt lastpipe). */
+void *
+detach_pipeline (void)
+{
+  struct pipeline *pl;
+
+  pl = current_pipeline;
+  current_pipeline = 0;
+  return (pl);
+}
+
+/* Wait for what still runs of the pipeline, set PIPESTATUS and return the
+   exit status. LAST is that of a last command which was no process, or -1. */
+int
+finish_pipeline (void *arg, int last)
+{
+  struct pipeline *pl;
+  int i, fail, result, *v;
+  pid_t got_pid;
+  WAIT status;
+
+  if ((pl = arg) == 0)
+    return (last);
+  if (last != -1)
+    {
+      pl->p[pl->n].pid = NO_PID;
+      pl->p[pl->n].status = last;
+      pl->n++;
+    }
+
+  for (i = 0; i < pl->n; )
+    {
+      if (pl->p[i].status != -1)
+	{
+	  i++;
+	  continue;
+	}
+      waiting_for_child = 1;
+      got_pid = WAITPID (-1, &status, 0);
+      waiting_for_child = 0;
+      if (got_pid > 0)
+	set_pid_status (got_pid, status);
+      else if (errno != EINTR)
+	pl->p[i].status = 0;		/* somebody has waited for it */
+      CHECK_TERMSIG;
+      CHECK_WAIT_INTR;
+    }
+
+  v = (int *)xmalloc ((pl->n + 1) * sizeof (int));
+  for (i = fail = 0; i < pl->n; i++)
+    {
+      v[i] = pl->p[i].status;
+      if (v[i] != EXECUTION_SUCCESS)
+	fail = v[i];
+    }
+  v[i] = -1;
+  result = pipefail_opt ? fail : v[pl->n - 1];
+#if defined (ARRAY_VARS)
+  set_pipestatus_array (v, pl->n);
+#endif
+  free (v);
+  drop_pipeline (pl);
+  return (result);
+}
+
+/* Wait for pid (one of our children) to terminate, and for its pipeline if
+   it is the last process of one.  This is called only by the execution code
+   in execute_cmd.c. */
 int
 wait_for (pid_t pid, int flags)
+{
+  struct pipeline *pl;
+  int result;
+
+  pl = current_pipeline;
+  if (pl == 0 || already_making_children || pl->p[pl->n - 1].pid != pid)
+    return (wait_for_process (pid, flags));
+
+  current_pipeline = 0;
+  result = wait_for_process (pid, flags);
+  if (pl->p[pl->n - 1].status == -1)
+    pl->p[pl->n - 1].status = result;
+  return (finish_pipeline (pl, -1));
+}
+
+static int
+wait_for_process (pid_t pid, int flags)
 {
   int return_val, pstatus;
   pid_t got_pid;
@@ -1007,6 +1164,8 @@ stop_pipeline (int async, COMMAND *ignore)
 void
 start_pipeline (void)
 {
+  if (already_making_children == 0 && current_pipeline)
+    drop_pipeline (current_pipeline);	/* one that nobody waited for */
   already_making_children = 1;
 }
 

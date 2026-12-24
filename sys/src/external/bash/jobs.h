@@ -249,6 +249,10 @@ extern void save_pipeline (int);
 extern PROCESS *restore_pipeline (int);
 extern void start_pipeline (void);
 extern int stop_pipeline (int, COMMAND *);
+#if !defined (JOB_CONTROL)
+extern void *detach_pipeline (void);
+extern int finish_pipeline (void *, int);
+#endif
 extern PROCESS *alloc_process (char *, pid_t);
 extern void dispose_process (PROCESS *);
 extern int discard_pipeline (PROCESS *);

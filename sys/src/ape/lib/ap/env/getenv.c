@@ -8,6 +8,8 @@ getenv(const char *name)
 	char **p = environ;
 	char *s1, *s2;
 
+	if(p == NULL)		/* after clearenv() */
+		return NULL;
 	while (*p != NULL){
 		for(s1 = (char *)name, s2 = *p++; *s1 == *s2; s1++, s2++)
 			continue;

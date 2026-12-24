@@ -15,5 +15,10 @@ for(I in $SYS) {
 	n=`{sed -n '/[ 	]'$I'[ 	]/s/.*	//p' $SYSH}
 	./gencall
 }
+# _NSEC is left out above, with everything else that begins with `_'.
+# plan9/9nsec.c calls it as _SYSNSEC.
+i=_SYSNSEC
+n=`{sed -n '/[ 	]_NSEC[ 	]/s/.*	//p' $SYSH}
+./gencall
 ar vu $APEXPROOT/$objtype/lib/ape/libap.a *.$O
 rm -f *.$O *.s
