@@ -1521,6 +1521,25 @@ Tcl_OpenTcpClient(
 	}
 	return NULL;
     }
+#ifdef PLAN9
+    /*
+     * APExp's getaddrinfo() gives only the IPv4 "any" to a listener, as
+     * Plan 9's takes IPv6 calls too. TcpConnect() wants a local address of
+     * the family of the remote one.
+     */
+
+    if (myaddr == NULL && myaddrlist != NULL) {
+	struct addrinfo *lastPtr = myaddrlist;
+
+	while (lastPtr->ai_next != NULL) {
+	    lastPtr = lastPtr->ai_next;
+	}
+	if (!TclCreateSocketAddress(NULL, &lastPtr->ai_next, "::", myport, 1,
+		&errorMsg)) {
+	    lastPtr->ai_next = NULL;
+	}
+    }
+#endif /* PLAN9 */
 
     /*
      * Allocate a new TcpState for this socket.

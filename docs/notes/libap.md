@@ -4846,4 +4846,15 @@ It found two more by not compiling and by faulting:
 `announce *` on Plan 9 takes calls of both kinds. A program that listens with
 `AF_INET` therefore gets IPv6 callers, and `accept` said 0.0.0.0. It says who
 it was now, in a `sockaddr_in6`; the family of that connection is `AF_INET6`.
-`inet_ntop` shortens (`::1`). `inet6-test`.
+`inet_ntop` shortens (`::1`). `inet6-test`. Without a host name `getaddrinfo` gives a
+loopback address of each family (but one `any`: Plan 9's `*` is both, and Tcl's
+server, given two, found its own port in use), and it no longer writes the 28 bytes of a
+`sockaddr_in6` into the 16 of a `sockaddr` on its stack. Tcl's IPv6 socket
+tests (`socket_inet6-*`, `socket-15.1.*`) wanted all of these, and
+`tclUnixSock.c` adds the IPv6 `any` that a client binds before it calls.
+
+### The first non-blocking read
+
+A read with `O_NONBLOCK` starts the copy process and said `EAGAIN` before that
+had run, though the data was there. It waits up to 10 ms once, as `select()`
+does. That was Tcl's `socket-2.11`, in the baseline for years. `nbread-test`.

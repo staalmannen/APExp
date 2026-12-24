@@ -2073,6 +2073,19 @@ passes there; the head of each file says which bug it came from.  In short:
 | `getcbuf-test` | does `getc()` read ahead, and give back what was not used |
 | `select-race-test` | does `select()` miss a writer that leaves at the same moment (argument: rounds) |
 | `sigmask-test` | do blocked signals wait, and do `sigpending`, `sigsuspend`, `sigwait` see them |
+| `pthread-fd-test` | does a descriptor that one thread opens or closes exist, or not, in the others |
+| `fdleak-test` | does any of 26 kinds of call leave a descriptor open |
 
 `helperproc-test` and `select-race-test` find races, so run several copies
 at once: that is how the faults behind them were first seen.
+
+Others of 0.7:
+
+| test | the question |
+|---|---|
+| `inet6-test` | IPv6 callers of an IPv4 listener, `inet_ntop`'s short form, `getaddrinfo` without a host |
+| `vla-test` | has a variable-length array storage of its own; also with `pcc -N` |
+| `inline-test` | does an expanded `static inline` do what the call did (cases 22-25: a discarded result, `alloca`) |
+| `zstd-lzip-test` | does what zstd and lzip compress come back |
+| `chicken-test.scm` | compiled with `csc` and interpreted by `csi` |
+| `ocaml-ladder`, `ocaml-suite` | eight rungs, and upstream's own tests |

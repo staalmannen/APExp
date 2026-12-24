@@ -3673,3 +3673,10 @@ A function that uses `alloca` or has a VLA is not expanded (`dynamic()`). Its
 space goes when it returns, and expanded in a loop it never does; and the size
 of a VLA is a variable that the type points to, where `relocate()` does not
 look. `inline-test`, 22 to 24.
+
+**A discarded result lost its side effects.** `counter();` with
+`return ++c;` inlined became `USED(++c)`, and `USED` evaluates nothing. It is
+an expression statement now, if `side()` finds effects. Cases 18 and 25.
+
+And of the instrument: `hostkencc.sh --probe` does not refresh `out/bin`. The
+`*-mirror.sh` scripts use that, so run `hostkencc.sh 6c` before them.

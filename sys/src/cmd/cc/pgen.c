@@ -760,8 +760,12 @@ igen(Node *n, Node *nn)
 			}
 			sub = new(OLIST, new(OAS, new(ODOTDOT, nn, Z), val), sub);
 		}
-		else if(val != Z)
-			sub = new(OLIST, new(OUSED, val, Z), sub);
+		else if(val != Z) {
+			/* the result is not wanted, but USED evaluates nothing */
+			if(!side(val))
+				val = new(OUSED, val, Z);
+			sub = new(OLIST, val, sub);
+		}
 
 		*ret = *sub;
 	}

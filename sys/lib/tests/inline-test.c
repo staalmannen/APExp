@@ -230,6 +230,12 @@ vsumsq(int n)
 	return t + sizeof v/sizeof v[0];
 }
 
+static inline int bumpa(int *p) { return (*p)++; }
+static inline int bumpb(int *p) { return *p += 10; }
+static inline int bumpc(int *p) { if(*p > 1<<20) return 0; return 1 + (*p = *p + 100); }
+static inline int bumpd1(int *p) { *p += 500; return 1; }
+static inline int bumpd(int *p) { return bumpd1(p) ? 1 : 2; }
+
 static int
 invla(int n)
 {
@@ -318,6 +324,16 @@ main(void)
 	while(more(&x))
 		n++;
 	check(21, "call in a loop condition", n == 3 && x == -1);
+
+	/* and with every kind of thing that a `return' can do */
+	n = 0;
+	norder = 0;
+	bumpa(&n);
+	bumpb(&n);
+	bumpc(&n);
+	(void)bumpc(&n);
+	bumpd(&n), bumpd(&n);
+	check(25, "effects of a result that is thrown away", n == 1 + 10 + 200 + 1000 && norder == 0);
 
 	n = 0;
 	for(x = 0; x < 20000; x++)
