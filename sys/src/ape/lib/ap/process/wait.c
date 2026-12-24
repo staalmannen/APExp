@@ -61,7 +61,7 @@ _waitsave(Waitmsg *msg)
  * exec'd does not know of children it had before.
  */
 int	_nkids;
-extern int _nokids;	/* rfork.c: this pid has none, for certain */
+extern int _nokids;	/* rfork.c: this pid has no others, for certain */
 
 /* what /proc/n/wait holds: 1 a message, 0 none, -1 cannot tell */
 static int

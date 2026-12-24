@@ -72,7 +72,7 @@ if not {
 	cp $src/stdlib/format.ml $src/stdlib/format.mli .
 	mkdir -p a b
 	for(x in a b) cp format.ml format.mli $x
-	@{cd a; ocamlrun $src/boot/ocamlc -w -a -c format.mli format.ml} >o8 >[2=1]
+	@{cd a; ocamlrun $src/boot/ocamlc -nostdlib -I /sys/lib/ocaml -w -a -c format.mli format.ml} >o8 >[2=1]
 	@{cd b; ocamlc -w -a -c format.mli format.ml} >>o8 >[2=1]
 	if(~ `{wc -c <o8} 0) cmp a/format.cmo b/format.cmo >>o8 >[2=1]
 	>w

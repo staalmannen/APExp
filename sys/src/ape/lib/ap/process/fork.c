@@ -49,7 +49,6 @@ fork(void)
 	sigprocmask(SIG_BLOCK, NULL, &mask);
 	for(i = nprepare-1; i >= 0; i--)
 		preparehdlr[i]();
-	_nokids = 0;
 	n = _RFORK(RFENVG|RFFDG|RFPROC);
 	if(n < 0)
 		_syserrno();
@@ -60,6 +59,7 @@ fork(void)
 		_sigforked(mask);
 		_sessleader = 0;
 		_nkids = 0;
+		_nokids = getpid();
 		for(i = 0; i < nchild; i++)
 			childhdlr[i]();
 		return 0;
