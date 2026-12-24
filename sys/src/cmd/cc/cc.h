@@ -152,6 +152,7 @@ struct	Sym
 	Type*	tenum;
 	char*	macro;
 	long	varlineno;
+	short	alignas_req;	/* _Alignas() of a static or global object */
 	long	offset;
 	vlong	vconst;
 	double	fconst;
@@ -981,6 +982,7 @@ void	xcom(Node*);
 long	exreg(Type*);
 long	align(long, Type*, int);
 long	maxround(long, long);
+long	globwidth(Sym*);
 void	gvlalloc(Type*, Node*);	/* emit runtime stack alloc for a VLA */
 void	gvla_prologue(void);	/* save frame pointer before first VLA */
 void	gvla_epilogue(void);	/* restore SP from frame pointer */

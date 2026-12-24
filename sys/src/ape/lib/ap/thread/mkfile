@@ -38,6 +38,7 @@ OFILES=\
 	spinlock.$O\
 	pthread_kill.$O\
 	pthread_cancel.$O\
+	c11threads.$O\
 
 
 HFILES=../include/lib.h

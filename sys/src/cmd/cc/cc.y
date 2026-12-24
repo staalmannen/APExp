@@ -1568,9 +1568,9 @@ gname:	/* garbage words */
 			diag($3, "_Alignas: not a constant expression");
 		else {
 			long a = $3->vconst;
-			if(a <= 0 || (a & (a-1)) != 0)
-				diag($3, "_Alignas: argument must be a positive power of 2");
-			else
+			if(a < 0 || (a & (a-1)) != 0)
+				diag($3, "_Alignas: argument must be a power of 2");
+			else if(a > 0)	/* 0 is allowed and does nothing */
 				alignasval = a;
 		}
 		$$ = (Spec){0, 0};

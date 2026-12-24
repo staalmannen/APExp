@@ -136,7 +136,7 @@ gclean(void)
 			continue;
 		if(s->type == types[TENUM])
 			continue;
-		gpseudo(AGLOBL, s, nodconst(s->type->width));
+		gpseudo(AGLOBL, s, nodconst(globwidth(s)));
 	}
 	nextpc();
 	p->as = AEND;

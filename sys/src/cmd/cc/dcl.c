@@ -2144,6 +2144,14 @@ adecl(int c, Type *t, Sym *s)
 		s->class = c;
 		s->aused = 0;
 	}
+	if(s != S && c == CLOCAL && alignasval > 0) {
+		/* for the object that mkstatic() will make of it */
+		snprint(symb, NSYMB, "%s$%d", s->name, s->block);
+		lookup()->alignas_req = alignasval;
+		if(alignasval > 8)
+			warn(Z, "_Alignas(%d) of %s: aligned by 8", alignasval, s->name);
+		alignasval = 0;
+	}
 	switch(c) {
 	case CAUTO:
 		autoffset = align(autoffset, t, Aaut3);
@@ -2259,7 +2267,26 @@ xdecl(int c, Type *t, Sym *s)
 	s->class = c;
 	s->block = 0;
 	s->offset = o;
-	alignasval = 0;	/* _Alignas on globals not yet supported; discard */
+	/*
+	 * _Alignas on a static or global object.  The linkers align by size
+	 * (a long word from 8 bytes on), so gclean() rounds the size: globwidth().
+	 */
+	if(alignasval > 8)
+		warn(Z, "_Alignas(%d) of %s: aligned by 8", alignasval, s->name);
+	if(alignasval > s->alignas_req)
+		s->alignas_req = alignasval;
+	alignasval = 0;
+}
+
+long
+globwidth(Sym *s)
+{
+	long w;
+
+	w = s->type->width;
+	if(s->alignas_req > 1)
+		w = round(w, s->alignas_req > 8? 8: s->alignas_req);
+	return w;
 }
 
 void

@@ -468,6 +468,7 @@ syminit(Sym *s)
 	s->lexical = LNAME;
 	s->block = 0;
 	s->offset = 0;
+	s->alignas_req = 0;
 	s->type = T;
 	s->suetag = T;
 	s->class = CXXX;
