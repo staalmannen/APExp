@@ -2750,9 +2750,8 @@ silent:
   what is not done (redirects, ES-module packages, `stream`). `npm run`/
   `test`/`start` run package.json scripts through `/bin/sh`, with
   `sys/lib/qpm/shim/node` as `node` inside a script and nowhere else.
-- **muon** — builds and prints its own usage. *A port that builds and
-  prints a usage is not a port*: `muon setup` on a real `meson.build` is
-  the next thing that would say anything.
+- **muon** — configures, builds and tests a project on 9front
+  (`sys/lib/tests/muon`).
 - **chicken** — both compiler bugs it found are fixed and measured
   (`longconst-test`, `switchcase-test`, both 0). What remains is running
   `chickenword-probe` with chicken's own flags.
