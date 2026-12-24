@@ -33,6 +33,10 @@ sys/src/ape/cmd/**/lib*.a[01256789kqtv]
 sys/src/cmd/*c/enam.c
 sys/src/external/f2c/lib/arithchk
 
+# ocaml's library and build products
+sys/lib/ocaml/
+sys/src/ape/cmd/ocaml/**/*.cm*
+
 # vts's host test binaries, built by sys/src/cmd2/vts/test/run_tests.sh
 sys/src/cmd2/vts/test/bin/
 

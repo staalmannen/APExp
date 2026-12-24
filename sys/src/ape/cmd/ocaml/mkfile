@@ -197,7 +197,13 @@ utils/config.cmo parsing/parser.cmi parsing/parser.cmo parsing/lexer.cmi parsing
 utils/config.ml: $OCSRC/utils/config.mlp
 	sed -e 's|%%CC%%|pcc|g' -e 's|%%LD%%|pcc|g' -e 's|%%CFLAGS%%|-I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%AFL_INSTRUMENT%%|false|g' -e 's|%%ARCH%%|'^$objtype^'|g' -e 's|%%ARCMD%%|ar|g' -e 's|%%ASM_CFI_SUPPORTED%%|false|g' -e 's|%%BINDIR%%|/bin|g' -e 's|%%BYTERUN%%|/bin/ocamlrun|g' -e 's|%%CCOMPTYPE%%|pcc|g' -e 's|%%CC_PROFILE%%|-p|g' -e 's|%%OUTPUTOBJ%%|-o|g' -e 's|%%EXT_LIB%%|.a|g' -e 's|%%EXT_OBJ%%|.'^$O^'|g' -e 's|%%FLAMBDA%%|false|g' -e 's|%%HOST%%|plan9-'^$objtype^'|g' -e 's|%%LIBDIR%%|/sys/lib/ocaml|g' -e 's|%%LIBUNWIND_AVAILABLE%%|false|g' -e 's|%%MKEXE%%|pcc -I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%MODEL%%|default|g' -e 's|%%OCAMLC_CFLAGS%%|-I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%PROFILING%%|false|g' -e 's|%%PROFINFO_WIDTH%%|0|g' -e 's|%%FORCE_SAFE_STRING%%|false|g' -e 's|%%DEFAULT_SAFE_STRING%%|true|g' -e 's|%%WINDOWS_UNICODE%%|0|g' -e 's|%%RPATH%%||g' -e 's|%%MKSHAREDLIBRPATH%%||g' -e 's|%%TOOLPREF%%||g' -e 's|%%SUPPORTS_SHARED_LIBRARIES%%|false|g' -e 's|%%SYSTEM%%|unknown|g' -e 's|%%SYSTHREAD_SUPPORT%%|false|g' -e 's|%%TARGET%%|plan9-'^$objtype^'|g' -e 's|%%WITH_FRAME_POINTERS%%|false|g' -e 's|%%WITH_PROFINFO%%|false|g' -e 's|%%WITH_SPACETIME%%|false|g' -e 's|%%ENABLE_CALL_COUNTS%%|false|g' -e 's|%%FLAT_FLOAT_ARRAY%%|true|g' -e 's|%%ASM%%||g' -e 's|%%BYTECCLIBS%%||g' -e 's|%%EXE%%||g' -e 's|%%EXT_ASM%%||g' -e 's|%%EXT_DLL%%||g' -e 's|%%FLEXDLL_DIR%%||g' -e 's|%%FLEXLINK_FLAGS%%||g' -e 's|%%FLEXLINK_LDFLAGS%%||g' -e 's|%%LIBUNWIND_LINK_FLAGS%%||g' -e 's|%%NATIVECCLIBS%%||g' -e 's|%%OCAMLC_CPPFLAGS%%||g' -e 's|%%OCAMLOPT_CFLAGS%%||g' -e 's|%%OCAMLOPT_CPPFLAGS%%||g' -e 's|%%PACKLD%%||g' -e 's|%%RANLIBCMD%%||g' -e 's|%%MKDLL%%||g' -e 's|%%MKMAINDLL%%||g' $prereq > $target
 
-utils/config.cmo: utils/config.ml utils/config.cmi
+# ocamlc looks for x.mli beside x.ml, and where there is none it writes x.cmi
+# itself, over the one made from the .mli: "inconsistent assumptions over
+# interface".  So a generated .ml gets its .mli beside it.
+utils/config.mli: $OCSRC/utils/config.mli
+	cp $OCSRC/utils/config.mli $target
+
+utils/config.cmo: utils/config.ml utils/config.mli utils/config.cmi
 	$OCAMLC $OCAMLFLAGS -o $target utils/config.ml
 
 parsing/parser.ml parsing/parser.mli: $OCSRC/parsing/parser.mly $OCAMLYACC
@@ -212,17 +218,20 @@ parsing/parser.cmo: parsing/parser.ml parsing/parser.cmi
 parsing/lexer.ml: $OCSRC/parsing/lexer.mll $OCAMLRUN
 	$OCAMLLEX -o $target $OCSRC/parsing/lexer.mll
 
-parsing/lexer.cmi: $OCSRC/parsing/lexer.mli
-	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/parsing/lexer.mli
+parsing/lexer.mli: $OCSRC/parsing/lexer.mli
+	cp $OCSRC/parsing/lexer.mli $target
 
-parsing/lexer.cmo: parsing/lexer.ml parsing/lexer.cmi
+parsing/lexer.cmi: parsing/lexer.mli
+	$OCAMLC $OCAMLFLAGS -o $target parsing/lexer.mli
+
+parsing/lexer.cmo: parsing/lexer.ml parsing/lexer.mli parsing/lexer.cmi
 	$OCAMLC $OCAMLFLAGS -o $target parsing/lexer.ml
 
 bytecomp/opcodes.ml: tools/make_opcodes
 	$OCAMLRUN tools/make_opcodes -opcodes <$OCSRC/byterun/caml/instruct.h >$target
 
 bytecomp/opcodes.cmi bytecomp/opcodes.cmo: bytecomp/opcodes.ml
-	$OCAMLC $OCAMLFLAGS -o $target bytecomp/opcodes.ml
+	$OCAMLC $OCAMLFLAGS -o bytecomp/opcodes.cmo bytecomp/opcodes.ml
 
 # ***TWO FAULTS IN ONE SED, FROM TWO DIFFERENT PLACES, AND NEITHER IS
 # WHAT IT LOOKS LIKE.***
@@ -268,10 +277,13 @@ bytecomp/runtimedef.ml: byterun/primitives $OCSRC/byterun/caml/fail.h
 		echo '|]'
 	}
 
-bytecomp/runtimedef.cmi: $OCSRC/bytecomp/runtimedef.mli
-	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/bytecomp/runtimedef.mli
+bytecomp/runtimedef.mli: $OCSRC/bytecomp/runtimedef.mli
+	cp $OCSRC/bytecomp/runtimedef.mli $target
 
-bytecomp/runtimedef.cmo: bytecomp/runtimedef.ml bytecomp/runtimedef.cmi
+bytecomp/runtimedef.cmi: bytecomp/runtimedef.mli
+	$OCAMLC $OCAMLFLAGS -o $target bytecomp/runtimedef.mli
+
+bytecomp/runtimedef.cmo: bytecomp/runtimedef.ml bytecomp/runtimedef.mli bytecomp/runtimedef.cmi
 	$OCAMLC $OCAMLFLAGS -o $target bytecomp/runtimedef.ml
 
 driver/compdynlink.mli: $OCSRC/otherlibs/dynlink/dynlink.mli
@@ -297,6 +309,14 @@ ocamlc: compilerlibs/ocamlbytecomp.cma $BYTESTART $OCAMLRUN $STDLIB
 ocaml: $TOPLEVEL compilerlibs/ocamlbytecomp.cma $OCAMLRUN
 	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $TOPLEVEL
 
+otherlibs/unix/unix.cma:
+	cd otherlibs/unix
+	mk unix.cma
+
+otherlibs/str/str.cma:
+	cd otherlibs/str
+	mk str.cma
+
 # ***EVERY DESTINATION HERE WAS AN ABSOLUTE PATH, AND APExp DOES NOT
 # INSTALL TO THE FILESYSTEM ROOT.***  `cp ... /$objtype/bin/ocamlrun'
 # writes to the HOST's `/amd64/bin', outside the repository: nothing
@@ -313,31 +333,20 @@ ocaml: $TOPLEVEL compilerlibs/ocamlbytecomp.cma $OCAMLRUN
 # `mount-include' rather than assumed from the shape of the path*,
 # since the two that were wrong look exactly like the one that was
 # right.
+#
+# The bytecode programs begin with `#!/bin/ocamlrun' (boot/camlheader) and go
+# where the other programs do; they used to go to rc/bin/ape, which git tracks.
 BIN=$APEXPROOT/$objtype/bin/ape
-RCBIN=$APEXPROOT/rc/bin/ape
 OCLIB=$APEXPROOT/sys/lib/ocaml
 
+# ocamlc without the .cmi files and camlheader of its library can compile and
+# link nothing, so they are part of it.
 install:V: all
-	mkdir -p $BIN $RCBIN $OCLIB
-	cp $OCAMLRUN $BIN/ocamlrun
-	cp ocamlc $RCBIN/ocamlc
-	cp ocaml $RCBIN/ocaml
-	cp $OCBLD/boot/ocamlyacc $BIN/ocamlyacc
-	cp lex/ocamllex $RCBIN/ocamllex
-	cp tools/ocamldep $RCBIN/ocamldep
-	cp tools/ocamlmklib $BIN/ocamlmklib
-	cp $STDLIB $OCLIB/stdlib.cma
-	cp boot/std_exit.cmo $OCLIB/std_exit.cmo
-	cp boot/camlheader $OCLIB/camlheader
-	cp boot/camlheader_ur $OCLIB/camlheader_ur
-	cp boot/*.cmi $OCLIB
-	cp otherlibs/unix/unix.cma otherlibs/unix/unix.cmi $OCLIB
-	cp otherlibs/str/str.cma otherlibs/str/str.cmi $OCLIB
-
-otherlibs/unix/unix.cma:
-	cd otherlibs/unix
-	mk unix.cma
-
-otherlibs/str/str.cma:
-	cd otherlibs/str
-	mk str.cma
+	mkdir -p $BIN $OCLIB/caml
+	cp $OCAMLRUN $OCAMLYACC ocamlc ocaml lex/ocamllex tools/ocamldep tools/ocamlmklib $BIN
+	cp boot/stdlib.cma boot/std_exit.cmo boot/camlheader boot/camlheader_ur boot/*.cmi $OCLIB
+	cp otherlibs/unix/unix.cma otherlibs/unix/unix.cmi otherlibs/unix/libunix.a $OCLIB
+	cp otherlibs/str/str.cma otherlibs/str/str.cmi otherlibs/str/libstr.a $OCLIB
+	cp byterun/libcamlrun.a toplevel/topdirs.cmi $OCLIB
+	cp $OCSRC/byterun/caml/*.h byterun/caml/*.h $OCLIB/caml
+	cp $OCPLAN9/byterun/caml/s.h $OCPLAN9/byterun/$objtype/m.h $OCLIB/caml

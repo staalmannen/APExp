@@ -138,6 +138,7 @@ X
 
 # the binds of apexp-sh, without its shell and fontsrv
 apenv() {
+	echo NPROC=${SMP:-4}	# termrc sets it on a real 9front
 	cat <<'X'
 cd /usr/glenda/APExp
 rfork en

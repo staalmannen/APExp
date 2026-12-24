@@ -1,0 +1,83 @@
+#!/bin/rc
+# ocaml-ladder -- how far does the installed ocaml get?
+#
+# WHERE IT CAME FROM.  The first complete build of ocaml 4.06.1 here.  A
+# build that ends says that the compiler could run, not that what it makes is
+# right, so the rungs go from the runtime alone to programs that check
+# themselves.  It does not gate: the first FAIL is the one to read.
+#
+# The integers matter most.  OCaml's int is 63 bits and kencc's long 32, which
+# is where every fault of this port has come from so far.
+#
+#	mk install in cmd/ocaml, then in apexp-sh:	ocaml-ladder
+#
+# The programs are in ocaml/ beside this file ($OCTESTS), and rung 8 wants
+# the vendored sources ($OCSRC).
+
+rfork en
+d=/tmp/ocaml-ladder.$pid
+mkdir -p $d
+src=/usr/glenda/APExp/sys/lib/tests/ocaml
+if(! ~ $#OCTESTS 0) src=$OCTESTS
+cp $src/* $d || exit sources
+cd $d || exit cd
+
+fn want{
+	# want name expected-file got-file
+	if(cmp -s $2 $3) echo ok $1
+	if not {
+		echo FAIL $1
+		sed 5q $3
+	}
+}
+
+echo 4.06.1 >v
+ocamlrun -version >o1 >[2=1]
+sed 's/.*version //' o1 >o1a
+want '1 ocamlrun -version' v o1a
+ocamlc -version >o2 >[2=1]
+want '2 ocamlc -version' v o2
+
+echo hello >w
+ocamlc -o hello hello.ml >o3 >[2=1]
+./hello >>o3 >[2=1]
+want '3 compile, link and run' w o3
+
+echo 0 failures >w
+ocamlc -o self self.ml >o4 >[2=1]
+./self >>o4 >[2=1]
+want '4 a program that checks itself' w o4
+
+{echo str true; echo unix child true; echo stat true; echo enoent true} >w
+ocamlc -o lib unix.cma str.cma lib.ml >o5 >[2=1]
+./lib >>o5 >[2=1]
+want '5 the Str and Unix libraries' w o5
+
+echo 'val x : int = 42' >w
+ocaml -noprompt <top.in >o6a >[2=1]
+grep '^val' o6a >o6
+want '6 the toplevel' w o6
+
+echo 14 >w
+{ocamllex -q lexer.mll; ocamlyacc calc.mly} >o7 >[2=1]
+ocamlc -o calc calc.mli calc.ml lexer.ml >>o7 >[2=1]
+./calc >>o7 >[2=1]
+want '7 ocamllex and ocamlyacc' w o7
+
+# the compiler of the tarball and the one it made must agree on every byte
+src=/usr/glenda/APExp/sys/src/external/ocaml/ocaml-4.06.1
+if(! ~ $#OCSRC 0) src=$OCSRC
+if(! test -f $src/boot/ocamlc) echo '-- 8 not run: no '$src
+if not {
+	cp $src/stdlib/format.ml $src/stdlib/format.mli .
+	mkdir -p a b
+	for(x in a b) cp format.ml format.mli $x
+	@{cd a; ocamlrun $src/boot/ocamlc -w -a -c format.mli format.ml} >o8 >[2=1]
+	@{cd b; ocamlc -w -a -c format.mli format.ml} >>o8 >[2=1]
+	if(~ `{wc -c <o8} 0) cmp a/format.cmo b/format.cmo >>o8 >[2=1]
+	>w
+	want '8 boot/ocamlc and ocamlc make the same bytecode' w o8
+}
+cd /
+rm -rf $d
+echo ocaml-ladder: end
