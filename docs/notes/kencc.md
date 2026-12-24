@@ -3661,3 +3661,15 @@ things to know:
 `sys/lib/tests/vla-test.c`, 12 cases, the same on gcc; also with `pcc -N`.
 Not there: `goto` out of a block does not give the space back before the
 function returns, and a VLA cannot be initialised (nor can it in C99).
+
+### Inline expansion and `alloca`
+
+Two branches met on 24 December: inline expansion (`inl.c`) and stack `alloca`.
+Each had its own `copytree`, one static and one in `cc.h`, and `6c` refused
+`inl.c`; git had seen nothing to merge. The one in `inl.c` copies types too and
+is `copyall` now.
+
+A function that uses `alloca` or has a VLA is not expanded (`dynamic()`). Its
+space goes when it returns, and expanded in a loop it never does; and the size
+of a VLA is a variable that the type points to, where `relocate()` does not
+look. `inline-test`, 22 to 24.

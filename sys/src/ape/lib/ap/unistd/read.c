@@ -191,6 +191,8 @@ pread(int d, void *buf, size_t nbytes, off_t offset)
 				errno = EIO;
 				return -1;
 			}
+			if(noblock)
+				_bufwaitfresh(d);
 		}
 		n = _readbuf(d, buf, nbytes, noblock);
 		if(_apdbgon())

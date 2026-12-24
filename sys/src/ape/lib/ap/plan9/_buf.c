@@ -556,6 +556,17 @@ waitfresh(fd_set *fresh, int nfds)
 	}
 }
 
+/* the same for a first read that may not block: what has come is there for it */
+void
+_bufwaitfresh(int fd)
+{
+	fd_set fresh;
+
+	FD_ZERO(&fresh);
+	FD_SET(fd, &fresh);
+	waitfresh(&fresh, fd+1);
+}
+
 int
 select(int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds, struct timeval *timeout)
 {

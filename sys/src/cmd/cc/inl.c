@@ -17,7 +17,8 @@ struct	Ifunc
 
 static Node*	argsubst(Node*, Node*, Node*, int);
 static Node*	copynode(Node*);
-static Node*	copytree(Node*);
+static int	dynamic(Node*);
+static Node*	copyall(Node*);
 static Node*	doinline(Node*, int);
 static Node*	findall(Node*, int);
 static void	fixlabel(Node*, int);
@@ -70,8 +71,31 @@ markinl(Node *fn, Node *body)
 
 	if(i == nil)
 		return;
-	i->args = copytree(fn->right);
-	i->body = copytree(body);
+	if(dynamic(body)){
+		fn->left->sym->ifunc = nil;	/* an ordinary call */
+		return;
+	}
+	i->args = copyall(fn->right);
+	i->body = copyall(body);
+}
+
+/*
+ * does the function use alloca or have a VLA?  Expanded in a loop, it would
+ * take more stack in every turn, as nothing returns; and the size of a VLA
+ * is a variable that its type points to, which relocate() does not see.
+ */
+static int
+dynamic(Node *n)
+{
+	for(; n != Z; n = n->right){
+		if(n->op == OALLOCA)
+			return 1;
+		if(n->op == ONAME && n->sym != S)
+			return strncmp(n->sym->name, ".vla", 4) == 0 || strcmp(n->sym->name, "alloca") == 0;
+		if(dynamic(n->left))
+			return 1;
+	}
+	return 0;
 }
 
 /* the declared return type of the inline function n calls */
@@ -161,8 +185,8 @@ doinline(Node *n, int done)
 	Node *body, *args;
 
 	i = n->left->sym->ifunc;
-	body = copytree(i->body);
-	args = copytree(n->right);
+	body = copyall(i->body);
+	args = copyall(n->right);
 
 	body = argsubst(body, i->args, args, done);
 	if(debug['_'] && debug['v'])
@@ -235,7 +259,7 @@ argsubst(Node *body, Node *proto, Node *args, int done)
 }
 
 /* restore the shared Node in goto <n> and <n>: that is lost
-   during copytree() */
+   during copyall() */
 static void
 fixlabel(Node *n, int block)
 {
@@ -442,13 +466,13 @@ copynode(Node *n)
 }
 
 static Node *
-copytree(Node *n)
+copyall(Node *n)
 {
 	if(n == Z)
 		return Z;
 	n = copynode(n);
-	n->left = copytree(n->left);
-	n->right = copytree(n->right);
+	n->left = copyall(n->left);
+	n->right = copyall(n->right);
 	return n;
 }
 
