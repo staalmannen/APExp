@@ -54,6 +54,10 @@ gives a second guest: one to build in and one to test in.
 - A signal that kills the process shows as a Linux signal in the kernel log
   as well as a note.
 
+File permissions count, although everything runs as root there: `nodac` drops
+the two capabilities that let root ignore them. (Without it Tcl's `fCmd`
+tests of "permission denied" fail, and bash's `redir12`.)
+
 ## What it found the first time
 
 In linux-abiemu: /env groups were not copied as rfork asks; `/fd/N` could

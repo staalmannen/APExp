@@ -4840,3 +4840,10 @@ It found two more by not compiling and by faulting:
 - `<sys/time.h>` did not declare `select()`, as POSIX has it do. Without a
   prototype `select(0, 0, 0, 0, &tv)` passed 32-bit zeros, and died reading
   the other half. No diagnostic; unace has that call.
+
+### Who called: IPv6 and `AF_INET` listeners
+
+`announce *` on Plan 9 takes calls of both kinds. A program that listens with
+`AF_INET` therefore gets IPv6 callers, and `accept` said 0.0.0.0. It says who
+it was now, in a `sockaddr_in6`; the family of that connection is `AF_INET6`.
+`inet_ntop` shortens (`::1`). `inet6-test`.

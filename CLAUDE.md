@@ -316,7 +316,7 @@ paid once and not on every import.
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
-**libap** — `fdleak-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
+**libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
 `asyncconnect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,

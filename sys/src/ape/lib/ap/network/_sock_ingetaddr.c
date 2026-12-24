@@ -115,6 +115,10 @@ _sock_ingetaddr(Rock *r, void *a, int *alen, char *file)
 			p = strchr(name, '!');
 			if(p){
 				*p++ = 0;
+				/* `*' takes calls of both kinds, whatever the
+				 * listener is; no sockaddr_in holds this one */
+				if(strcmp(file, "remote") == 0 && strchr(name, ':') != 0)
+					r->domain = PF_INET6;
 				_sock_inaddr(r->domain, name, p, a, alen);
 			}
 		}

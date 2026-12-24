@@ -70,6 +70,13 @@ initrd() {
 		echo $n >> "$I/kmod/order"
 	done
 	cp "$ABI"/*/*.ko "$I/mod/"; cp "$ABI/scripts/abiemu-chroot" "$I/bin/"
+	# we are root, but file permissions are to count as they do for glenda:
+	# without CAP_DAC_OVERRIDE and CAP_DAC_READ_SEARCH
+	gcc -static -O -o "$I/bin/nodac" -x c - <<'X' || die nodac
+#include <sys/prctl.h>
+#include <unistd.h>
+int main(int c, char **v) { (void)c; prctl(PR_CAPBSET_DROP, 1); prctl(PR_CAPBSET_DROP, 2); execvp(v[1], v + 1); return 127; }
+X
 	cat > "$I/init" <<'X'
 #!/bin/busybox sh
 /bin/busybox --install -s /bin
@@ -132,7 +139,7 @@ rc() {	# [secs]
 	cat > "$LAB/share/$n.rc"
 	guest <<X
 cp /host/$n.rc /r/usr/glenda/$n.rc; rm /host/$n.rc
-timeout -s KILL ${1:-50} abiemu-chroot plan9 /r /bin/rc /usr/glenda/$n.rc </dev/null 2>&1; echo "[exit \$?]"
+timeout -s KILL ${1:-50} nodac abiemu-chroot plan9 /r /bin/rc /usr/glenda/$n.rc </dev/null 2>&1; echo "[exit \$?]"
 rm -f /r/usr/glenda/$n.rc
 X
 }
