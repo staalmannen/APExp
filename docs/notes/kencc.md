@@ -3698,6 +3698,15 @@ an array or to a function, cases 30 and 31):
   and a call in a loop body wrote over that body's variables. It starts at
   `stkoff`, and a call inside an expansion starts below all of that expansion.
 
+**And a fifth, found by re2c** (case 32): an effect in a comma expression, as the
+argument of an expanded call, was done twice. `complex()` begins by moving the
+left side of every comma in front of the statement (`commas()` in `cc/com.c`),
+from a call's arguments too; an expanded call has its own copy of them. EDG
+writes `*--it` in that way, so re2c walked past its first rule and read a null
+pointer, on every input. `re2c --version` worked all the time: **run a program
+on real input before calling it good.** What found it in minutes: a driver for
+the one function, and one build per inline function with only that one expanded.
+
 One symptom to know: a `bison` built by the old compiler loops for ever in
 `resolve_sr_conflict` on objc's `yacc.ym`.
 
@@ -3718,3 +3727,10 @@ without it.
 for every register move. It marks with a new number instead: 36 s to 1.4 s for
 re2c's `main`, with the same bytes out for it and for all 75 files of cpfe. The
 other backends still clear.
+
+**And three in `6l`**, all of them linear searches that only C++ makes long:
+`patch()` looked for a branch's target from the start of the program (a table by
+pc now), `zaddr()` looked for a variable among all of the function's (the symbol
+remembers it), and the hash table of symbols had 10007 chains (100003). The
+output is the same to the byte for `6c`, `tclsh`, re2c and a C++ test. The other
+linkers still have all three.

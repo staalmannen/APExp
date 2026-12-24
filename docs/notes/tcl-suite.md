@@ -8060,3 +8060,19 @@ open `/dev/mouse`, so the Tk freeze does not touch it -- but the next
 Tcl run is still the one that says whether the narrowing moved anything
 here. *A clean number measured on a tree is not a prediction about the
 next tree.*
+
+## The suite in the lab, 0.7
+
+On linux-abiemu under QEMU's emulation (`local-9front.md`), everything built with
+the compiler that has the limit on inline expansion:
+`Total 68193 Passed 62235 Skipped 5916 Failed 42`, 167 files, to the end. A run
+the day before had 39. What the lab adds to the list of the VM:
+
+- 8 `httpProxy`: there is no network.
+- `io-6.56`, `chan-io-6.56`, `chan-io-13.6`, `io-13.6`: 500 ms are allowed for a
+  second `tcltest` to start and answer, and starting it takes 470 to 750 ms
+  there. The order is wrong, the data right.
+- `unixFCmd-16.1`; `socket_inet6`: the IPv6 twins of three that fail for IPv4.
+
+`exec-19.1` (25 bytes for 26, two times in three) is the append race, on the
+VM's list too.

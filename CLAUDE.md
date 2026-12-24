@@ -4003,6 +4003,8 @@ and still unattributed, since nothing this round was aimed at it. Both
 lists are BY NAME in `docs/notes/tcl-suite.md` with the extraction
 command; the log is `tmp/tcl-all.out`. *That a change of this size moved
 exactly one test is the result the re-run existed to get.*
+**With 0.7 in the lab: 42 of 68193**, by name the VM's list, the emulator's
+500 ms deadlines, and tests that want a network or IPv6 (`tcl-suite.md`, end).
 
 **Tk's suite** (*the retired `plan9/` backend's; Tk is on xshim now
 and this needs re-measuring*): 97 files, `Total 10027 Passed 8926 Skipped 924 Failed
