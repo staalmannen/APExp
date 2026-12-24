@@ -345,7 +345,7 @@ loop:
 				 *
 				 * t->width stays 0 (unknown at compile time).
 				 */
-				Node *countvar, *sizevar;
+				Node *countvar, *sizevar, *typed;
 
 				t->vla = 1;
 				t->vlasizevar = Z;
@@ -361,8 +361,11 @@ loop:
 					diag(n, "variable-length array of variable-length arrays");
 					goto loop;
 				}
+				/* complex() has typed it, and tcom() must not again */
+				typed = new(ODOTDOT, vlacopy(n1), Z);
+				typed->type = n1->type;
 				countvar = vlaauto(types[TIND]->width == 8?
-					types[TUVLONG]: types[TULONG], n1, ".vla");
+					types[TUVLONG]: types[TULONG], typed, ".vla");
 				sizevar = countvar;
 				if(t->link->width > 1) {
 					n1 = new(OCONST, Z, Z);
