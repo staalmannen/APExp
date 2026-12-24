@@ -108,7 +108,7 @@ dirs:V:
 # mkfiles (stdlib, lex, otherlibs/*) that must survive.
 clean:V:
 	for (i in $DIRS byterun) rm -f $i/*.cm* $i/*.$O $i/*.a $i/*.c $i/*.ml $i/*.mli $i/*.h $i/*.output
-	rm -f ocaml ocamlc boot/ocamlrun boot/ocamlyacc boot/camlheader boot/camlheader_ur tools/ocamldep tools/ocamlmklib lex/ocamllex byterun/primitives
+	rm -f ocaml ocaml.tmp expunge ocamlc boot/ocamlrun boot/ocamlyacc boot/camlheader boot/camlheader_ur tools/ocamldep tools/ocamlmklib lex/ocamllex byterun/primitives
 
 # ---- lex: ocamllex, built by its own mkfile ----
 
@@ -277,8 +277,18 @@ compilerlibs/ocamlbytecomp.cma: $OFILES
 ocamlc: compilerlibs/ocamlbytecomp.cma $BYTESTART
 	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $BYTESTART
 
-ocaml: $TOPLEVEL compilerlibs/ocamlbytecomp.cma
-	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $TOPLEVEL
+# -linkall: a session may use any module of the library, and `class' uses
+# CamlinternalOO.  expunge then hides the compiler's own modules from it.
+ocaml.tmp: $TOPLEVEL compilerlibs/ocamlbytecomp.cma
+	$OCAMLC -compat-32 -linkall -o $target compilerlibs/ocamlbytecomp.cma $TOPLEVEL
+
+expunge: toplevel/expunge.cmo compilerlibs/ocamlbytecomp.cma
+	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma toplevel/expunge.cmo
+
+STDMODS=`{sed -n '/^STDLIB_MODULES/,/[^\\]$/s/^  \([a-zA-Z0-9]*\).*/\1/p' $OCSRC/stdlib/StdlibModules}
+
+ocaml: expunge ocaml.tmp
+	$OCAMLRUN expunge ocaml.tmp $target $STDMODS outcometree topdirs toploop
 
 otherlibs/unix/unix.cma:
 	cd otherlibs/unix
