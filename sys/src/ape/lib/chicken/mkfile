@@ -103,3 +103,10 @@ clean:V:
 
 nuke:V:
 	rm -f $LIB
+
+# One chicken.h and one chicken-config.h: a program must see the words the
+# library was built with. They had drifted.
+install:V:	headers
+
+headers:V:
+	cp $CHCSRC/chicken.h $CHCSRC/chicken-config.h $APEXPROOT/sys/include/ape

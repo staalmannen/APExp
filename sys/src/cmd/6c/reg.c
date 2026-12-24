@@ -55,6 +55,8 @@ regopt(Prog *p)
 	regbits = RtoB(D_SP) | RtoB(D_AX) | RtoB(D_X0);
 	if(REGEXT)
 		regbits |= RtoB(REGEXT) | RtoB(REGEXT-1);
+	if(dynstack)
+		regbits |= RtoB(D_R13);		/* see 6c_vla.c */
 	for(z=0; z<BITS; z++) {
 		externs.b[z] = 0;
 		params.b[z] = 0;

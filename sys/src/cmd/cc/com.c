@@ -1150,6 +1150,12 @@ tcomo(Node *n, int f)
 		n->type = types[TULONG];
 		break;
 
+	case OALLOCA:
+		if(tcom(l))
+			goto bad;
+		n->type = typ(TIND, types[TVOID]);
+		break;
+
 	case OFUNC:
 		o = tcomo(l, 0);
 		if(o)

@@ -21,7 +21,7 @@ inet_ntop(int af, void *src, char *dst, int size)
 
 	unsigned char *p;
 	char *t;
-	int i;
+	int i, j, best, bestn;
 
 	if(af == AF_INET){
 		p = (unsigned char*)&(((struct in_addr*)src)->s_addr);
@@ -50,15 +50,30 @@ Dot4:
 		return 0;
 	}
 
+	/* RFC 5952: `::' for the longest run of zeros, if of two or more */
+	best = -1;
+	bestn = 1;
+	for(i = 0; i < 8; i = j+1){
+		for(j = i; j < 8 && p[2*j] == 0 && p[2*j+1] == 0; j++)
+			;
+		if(j-i > bestn){
+			best = i;
+			bestn = j-i;
+		}
+	}
 	t = dst;
-	for(i=0; i<16; i += 2){
-		unsigned int w;
-
+	for(i = 0; i < 8; i++){
+		if(i == best){
+			*t++ = ':';
+			i += bestn-1;
+			if(i == 7)
+				*t++ = ':';
+			continue;
+		}
 		if(i > 0)
 			*t++ = ':';
-		w = p[i]<<8 | p[i+1];
-		sprintf(t, "%x", w);
-		t += strlen(t);
+		t += sprintf(t, "%x", p[2*i]<<8 | p[2*i+1]);
 	}
+	*t = '\0';
 	return dst;
 }

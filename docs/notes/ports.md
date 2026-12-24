@@ -4189,6 +4189,33 @@ which is the `mcontext.$O` trap — but `cmd/ocaml/mkfile`'s `clean`
 removes `*.a` in every `$DIRS` entry, so `mk clean` there is enough and
 this directory needs no `nuke`.
 
+### ocaml builds, installs and runs (measured on 9front, 0.7)
+
+`sys/lib/tests/ocaml-ladder` is 8 of 8 on 9front. Between the fault below and
+that:
+
+- **mk never started compiling.** mk walks every *path* of the graph, not every
+  node. With `ocamlrun`, its 48 objects and their headers below each `.cmo`,
+  that is about 10^9 steps. The build is three stages now, each a mk of its own:
+  the runtime (`mkfile.runtime`), the standard library, the rest.
+- **It rebuilt everything each time.** mk takes equal times for out of date, and
+  9front's are whole seconds: a runtime linked in the second of its last object
+  was linked again, and all of ocaml after it. The stages end that too.
+- **`$prereq` in a compile rule** held every `.cmi` from `.depend`. Each rule
+  names its source.
+- **`ocamlc` overwrote a finished `.cmi`** when a generated `.ml` had no `.mli`
+  beside it: `inconsistent assumptions over interface Lexer`. The `.mli` is
+  copied beside it.
+- **`Unix.waitpid not implemented`.** The overlay's `s.h` answered ten of
+  upstream's questions; no answer is a no. The others are answered from libap,
+  function by function. What libap has only as a function that fails
+  (`symlink`, `getgroups`) stays unanswered, so that ocaml says so itself.
+- **`caml_abs_float` unknown**: an empty `byterun/primitives` from an earlier
+  build with Plan 9's sed. Remove the build directory's files after changing how
+  a file is generated.
+
+Not there: `ocamlopt`, threads, `ocamldoc`, `ocamldebug`.
+
 ### ocaml: the fault address was the whole diagnosis
 
 `ocamlrun` links and runs now, loads `boot/ocamlc` and dies:
@@ -4465,3 +4492,38 @@ plain sources has this**, and says nothing about it.
 To do it again: copy `external/go1.4` out of the tree, `make.bash` there with
 `CC="gcc -w -fcommon -std=gnu89"`, then `GOOS=plan9 go_bootstrap install std
 cmd/go`. The link to `linux/amd64` may fail; the plan9 half does not need it.
+
+## chicken runs
+
+`chicken-test.scm`: 15 cases, 0 failures, compiled with `csc` and interpreted
+with `csi`. Four things were between the build and that:
+
+- **The stack.** Chicken's generated C never returns; it allocates on the C
+  stack and collects when `C_stack_pointer`, which is `alloca(0)`, passes a
+  limit. libap's `alloca` is `malloc`: the check compared heap addresses, never
+  fired, and the stack ran off its end. `alloca` is 6c's now
+  (`docs/notes/kencc.md`).
+- **Two `chicken.h`.** `sys/include/ape` had one and `external/chicken` another,
+  and they had drifted: only the second had the `C_uword` fix. Neither told a
+  user's program that `C_word` is 64 bits, which the library's mkfile says with
+  `-D`; that program looped for ever. `lib/chicken`'s install copies the one.
+- **`csi` and `csc` were not built**, nor `types.db` and the `*.import.scm`
+  files installed, without which `chicken` refuses every program.
+- **`/$M/lib/ape`** as the library directory: only `#pragma lib` knows `$M`.
+  The mkfile gives the real one.
+
+`csi` cannot `(import srfi-4)`: it is not linked in, and there is no dlopen.
+Eggs are untried.
+
+## zstd and lzip
+
+`zstd` compressed nothing: `error 11 : Unsupported parameter`. `cmd/zstd` was
+built with `ZSTD_MULTITHREAD` and `lib/zstd` without, so the program asked for
+workers the library refuses to know of. With that right it was `Read error` on
+every named file, which was libap's (`docs/notes/libap.md`, *Threads share
+descriptors*). `zstd-lzip-test`: round trips at six settings, three threads
+among them, zstd's own golden files, damaged files refused, and lzip's.
+
+*A trap on the way:* `rm 6.zstd; mk install` does not relink when `/bin/zstd`
+is newer than the objects, because mk pretends the missing file is there and
+the library is not a prerequisite it checks. Remove the installed program too.

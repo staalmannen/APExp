@@ -35,6 +35,7 @@ sys/src/external/f2c/lib/arithchk
 
 # ocaml's library and build products
 sys/lib/ocaml/
+sys/lib/chicken/
 sys/src/ape/cmd/ocaml/**/*.cm*
 
 # vts's host test binaries, built by sys/src/cmd2/vts/test/run_tests.sh

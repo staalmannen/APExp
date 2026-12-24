@@ -108,5 +108,9 @@ int setitimer(int, const struct itimerval *, struct itimerval *);
 int utimes(const char *, const struct timeval [2]);
 int futimes(int, const struct timeval [2]);
 
+/* POSIX: this header declares select() too. Undeclared, its null pointers
+ * went out as 32-bit zeros beside 32 bits of anything. */
+#include <sys/select.h>
+
 
 #endif /* __SYSTIME_H */

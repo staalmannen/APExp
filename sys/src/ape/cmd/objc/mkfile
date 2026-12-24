@@ -48,13 +48,18 @@
 # on it. mk would find the object up to date and link stage 1's code
 # into the stage 2 compiler, silently. Stage 1's programs are already in
 # $BIN by then, so nothing is lost by removing the local objects.
+#
+# The clean before stage 1 is for the same reason, the other way round:
+# stage 2 leaves its objects, and the next "mk install" gave them to stage 1
+# (objcrt.$O defines _objcInit there and oc_objcInit here: "undefined:
+# oc_objcInit").
 
-install:V:
+install:V: clean
 	mk $MKFLAGS -f mkfile.bootstrap install
 	mk $MKFLAGS -f mkfile.bootstrap clean
 	mk $MKFLAGS -f mkfile.rebuild install
 
-installall:V:
+installall:V: clean
 	mk $MKFLAGS -f mkfile.bootstrap installall
 	mk $MKFLAGS -f mkfile.bootstrap clean
 	mk $MKFLAGS -f mkfile.rebuild installall
@@ -70,6 +75,6 @@ nuke:V:
 
 # Stage 1 alone, for when stage 2 is what is being debugged and the
 # bootstrap compiler is known good.
-bootstrap:V:
+bootstrap:V: clean
 	mk $MKFLAGS -f mkfile.bootstrap install
 	mk $MKFLAGS -f mkfile.bootstrap clean

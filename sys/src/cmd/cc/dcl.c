@@ -1,6 +1,7 @@
 #include "cc.h"
 
-static Node*	mkvlasym(Node*);
+static Node*	vlaauto(Type*, Node*, char*);
+static Node*	vlacopy(Node*);
 /* defined beside contig(), ~2200 lines down, and used by clitzero() here */
 static Node*	initz(Node*, Type*, long, Node*);
 
@@ -334,38 +335,46 @@ loop:
 				 * "a[*]" (unspecified VLA in a prototype); no
 				 * runtime size variable is needed.
 				 *
-				 * Otherwise we create two hidden CAUTO variables:
-				 *   _vlaN   stores the element count at runtime
-				 *   _vlaN+1 stores the byte count (= count *
-				 *           sizeof element) so that sizeof(arr)
-				 *           can be lowered to a plain load.
+				 * Otherwise, for something declared in a function,
+				 * the count and the byte count (what sizeof gives)
+				 * go into hidden autos; vlaauto() leaves the
+				 * assignments in vlapend for the grammar to put
+				 * where the declaration stands. For a parameter
+				 * only the element type is of any interest, and
+				 * elsewhere there cannot be one.
 				 *
 				 * t->width stays 0 (unknown at compile time).
 				 */
-				Node *countvar, *sizevar, *mul;
-				long ewidth;
+				Node *countvar, *sizevar, *typed;
 
 				t->vla = 1;
-				vlanest++;
-
-				if(n1->op == OVLAVAR) {
-					/* prototype-only [*]: no storage */
-					t->vlasizevar = Z;
-				} else {
-					countvar = mkvlasym(n1);
-					ewidth = t->link->width;
-					if(ewidth <= 1) {
-						sizevar = countvar;
-					} else {
-						mul = new(OMUL, countvar,
-							new(OCONST, Z, Z));
-						mul->right->vconst = ewidth;
-						mul->right->type   = types[TLONG];
-						mul->right->etype  = TLONG;
-						sizevar = mkvlasym(mul);
-					}
-					t->vlasizevar = sizevar;
+				t->vlasizevar = Z;
+				if(n1->op == OVLAVAR || f == pdecl)
+					goto loop;
+				if(f == NODECL && !vlaexpr)
+					goto loop;
+				if(f != adecl && f != NODECL || c == CSTATIC) {
+					diag(n, "array size must be a constant");
+					goto loop;
 				}
+				if(t->link->width <= 0) {
+					diag(n, "variable-length array of variable-length arrays");
+					goto loop;
+				}
+				/* complex() has typed it, and tcom() must not again */
+				typed = new(ODOTDOT, vlacopy(n1), Z);
+				typed->type = n1->type;
+				countvar = vlaauto(types[TIND]->width == 8?
+					types[TUVLONG]: types[TULONG], typed, ".vla");
+				sizevar = countvar;
+				if(t->link->width > 1) {
+					n1 = new(OCONST, Z, Z);
+					n1->vconst = t->link->width;
+					n1->type = countvar->type;
+					sizevar = vlaauto(countvar->type,
+						new(OMUL, vlacopy(countvar), n1), ".vla");
+				}
+				t->vlasizevar = sizevar;
 			}
 		}
 		goto loop;
@@ -443,54 +452,90 @@ loop:
 }
 
 /*
- * mkvlasym – create a hidden CAUTO variable of type long to cache
- * a VLA dimension or byte-count expression at runtime.
- *
- * The symbol is named _vla<N> (N from vlaseq).  It is pushed onto
- * dclstack so that revertdcl() restores it at scope exit.
- *
- * If e is already a reference to a _vla* symbol it is returned as-is
- * (avoids double-wrapping when element width is 1).
+ * a node of its own for a hidden variable: complex() writes on them
  */
 static Node*
-mkvlasym(Node *e)
+vlacopy(Node *v)
 {
-	char name[32];
-	Sym *s;
 	Node *n;
-	Decl *d;
-
-	if(e != Z && e->op == ONAME &&
-	   e->sym != S && strncmp(e->sym->name, "_vla", 4) == 0)
-		return e;
-
-	snprint(name, sizeof name, "_vla%ld", vlaseq++);
-	s = slookup(name);
-
-	/* save current sym state onto dclstack (mirrors push1) */
-	d = push();
-	d->sym       = s;
-	d->val       = DAUTO;
-	d->type      = s->type;
-	d->class     = s->class;
-	d->offset    = s->offset;
-	d->block     = s->block;
-	d->varlineno = s->varlineno;
-	d->aused     = s->aused;
-
-	s->class  = CAUTO;
-	s->type   = types[TLONG];
-	s->block  = autobn;
-	s->offset = 0;		/* adecl() will assign the real frame offset */
-	s->aused  = 1;		/* suppress "declared and not used" warning */
 
 	n = new(ONAME, Z, Z);
-	n->sym     = s;
-	n->type    = types[TLONG];
-	n->etype   = TLONG;
-	n->class   = CAUTO;
-	n->addable = 1;
+	*n = *v;
 	return n;
+}
+
+/*
+ * a hidden auto of type t, to be set to e where the declaration stands
+ */
+static Node*
+vlaauto(Type *t, Node *e, char *pfx)
+{
+	Node *n, *a;
+	Sym *s;
+
+	snprint(symb, NSYMB, "%s%ld", pfx, vlaseq++);
+	s = lookup();
+	adecl(CAUTO, t, s);
+	s->aused = 1;
+	n = new(ONAME, Z, Z);
+	n->sym = s;
+	n->type = t;
+	n->etype = t->etype;
+	n->xoffset = s->offset;
+	n->class = CAUTO;
+	a = new(OAS, vlacopy(n), e);
+	vlapend = vlapend == Z? a: new(OCOMMA, vlapend, a);
+	return n;
+}
+
+/*
+ * alloca(e): stack, if this compiler can, or else libap's function.
+ * The function that contains it must be known for one before its code is
+ * generated, so this is for the grammar to call.
+ */
+Node*
+allocanode(Node *e)
+{
+	Node *n;
+	Sym *s;
+	Type *t;
+
+	if(gdynstk != nil) {
+		dynstack = 1;
+		/* here, not in tcom(): that must not see the size twice */
+		e = new(OCAST, e, Z);
+		e->type = types[TUVLONG];
+		return new(OALLOCA, e, Z);
+	}
+	s = slookup("alloca");
+	t = s->type;
+	if(t == T || t->etype != TFUNC) {
+		t = typ(TFUNC, typ(TIND, types[TVOID]));
+		t->down = types[TIND]->width == 8? types[TUVLONG]: types[TULONG];
+	}
+	n = new(ONAME, Z, Z);
+	n->sym = s;
+	n->type = t;
+	n->etype = TFUNC;
+	n->class = CEXTERN;
+	return new(OFUNC, n, e);
+}
+
+/*
+ * what declaring VLAs has to do at run time, before n
+ */
+Node*
+vlainit(Node *n)
+{
+	Node *p;
+
+	p = vlapend;
+	vlapend = Z;
+	if(p == Z)
+		return n;
+	if(n == Z)
+		return p;
+	return new(OLIST, p, n);
 }
 
 Sym*
@@ -2145,6 +2190,24 @@ adecl(int c, Type *t, Sym *s)
 		s->class = c;
 		s->aused = 0;
 	}
+	if(s != S && c == CLOCAL && alignasval > 0) {
+		/* for the object that mkstatic() will make of it */
+		snprint(symb, NSYMB, "%s$%d", s->name, s->block);
+		lookup()->alignas_req = alignasval;
+		if(alignasval > 8)
+			warn(Z, "_Alignas(%d) of %s: aligned by 8", alignasval, s->name);
+		alignasval = 0;
+	}
+	if(c == CAUTO && s != S && t->etype == TARRAY && t->vla && t->vlasizevar != Z) {
+		/*
+		 * the variable has no storage, it is *(pointer to array);
+		 * see `name' in cc.y. typeof can give two of them one type.
+		 */
+		t = s->type = copytyp(t);
+		t->vlaptr = vlaauto(typ(TIND, t),
+			allocanode(vlacopy(t->vlasizevar)), ".vlap");
+		return;
+	}
 	switch(c) {
 	case CAUTO:
 		autoffset = align(autoffset, t, Aaut3);
@@ -2260,7 +2323,26 @@ xdecl(int c, Type *t, Sym *s)
 	s->class = c;
 	s->block = 0;
 	s->offset = o;
-	alignasval = 0;	/* _Alignas on globals not yet supported; discard */
+	/*
+	 * _Alignas on a static or global object.  The linkers align by size
+	 * (a long word from 8 bytes on), so gclean() rounds the size: globwidth().
+	 */
+	if(alignasval > 8)
+		warn(Z, "_Alignas(%d) of %s: aligned by 8", alignasval, s->name);
+	if(alignasval > s->alignas_req)
+		s->alignas_req = alignasval;
+	alignasval = 0;
+}
+
+long
+globwidth(Sym *s)
+{
+	long w;
+
+	w = s->type->width;
+	if(s->alignas_req > 1)
+		w = round(w, s->alignas_req > 8? 8: s->alignas_req);
+	return w;
 }
 
 void

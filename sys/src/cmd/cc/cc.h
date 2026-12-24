@@ -154,6 +154,7 @@ struct	Sym
 	char*	macro;
 	void*	ifunc;
 	long	varlineno;
+	short	alignas_req;	/* _Alignas() of a static or global object */
 	long	offset;
 	vlong	vconst;
 	double	fconst;
@@ -208,6 +209,7 @@ struct	Type
 	char	vla;		/* 1 = variable-length array */
 	char	isbool;		/* declared bool/_Bool; see typebool */
 	Node*	vlasizevar;	/* hidden auto holding runtime byte count (VLA only) */
+	Node*	vlaptr;		/* hidden auto: where the VLA is */
 	short	alignas_req;	/* _Alignas() override; 0 = use type's natural alignment */
 	short	talign;		/* struct/union natural alignment; 0 = not computed. See -P. */
 };
@@ -720,7 +722,17 @@ EXTERN	int	newvlongcode;
 EXTERN	int	canreach;
 EXTERN	int	warnreach;
 EXTERN	Bits	zbits;
-EXTERN	int	vlanest;	/* depth of VLA scopes in current function */
+EXTERN	int	vlanest;	/* unused; always 0 (it is in old txt.c's) */
+EXTERN	int	dynstack;	/* this function allocates stack at run time */
+EXTERN	int	vlaexpr;	/* sizeof(int[n]) in a function */
+EXTERN	Node*	vlapend;	/* sizes and allocations of VLAs just declared */
+/*
+ * run-time stack allocation, of a compiler that has it (6c); otherwise nil,
+ * and alloca() is a function of libap that VLAs call as well.
+ */
+EXTERN	void	(*gspsave)(Node*);	/* SP into an auto */
+EXTERN	void	(*gsprestore)(Node*);	/* and back */
+EXTERN	void	(*gdynstk)(void*);	/* a finished function */
 EXTERN	long	vlaseq;		/* counter for unique _vla<N> hidden variable names */
 
 extern	char	*onames[], *tnames[], *gnames[];
@@ -1007,7 +1019,10 @@ void	xcom(Node*);
 long	exreg(Type*);
 long	align(long, Type*, int);
 long	maxround(long, long);
+long	globwidth(Sym*);
 void	gvlalloc(Type*, Node*);	/* emit runtime stack alloc for a VLA */
+Node*	allocanode(Node*);
+Node*	vlainit(Node*);
 void	gvla_prologue(void);	/* save frame pointer before first VLA */
 void	gvla_epilogue(void);	/* restore SP from frame pointer */
 void	gret(void);		/* emit RET, restoring VLA frame first */

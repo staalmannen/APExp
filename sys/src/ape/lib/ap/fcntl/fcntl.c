@@ -184,7 +184,7 @@ fcntl(int fd, int cmd, ...)
 			 * to it, so the scan called that slot free and the
 			 * `_DUP` SILENTLY CLOSED A LIVE FILE.
 			 *
-			 * `plan9/9nsec.c` is the one that matters: it opens
+			 * `plan9/9nsec.c` was the one that mattered: it opened
 			 * `/dev/bintime` with `_OPEN` and caches the descriptor
 			 * in a static for the life of the process, because every
 			 * `gettimeofday()` reads it. `listen()` opens with

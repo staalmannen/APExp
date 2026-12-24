@@ -4805,3 +4805,45 @@ fault that is blocked ends the process, as on Linux. **Nobody sends SIGCHLD.**
 A program in `sigsuspend` with children gets one every 100 ms, so that a
 handler that calls `waitpid(WNOHANG)` sees what there is; without it such a
 program, which used to spin, would now sleep for ever.
+
+### Three found by bash's suite
+
+- **`gettimeofday()` owned a descriptor.** `_NSEC` opened `/dev/bintime` and
+  kept it, in the first free slot -- fd 3, which is the one that scripts use.
+  9front has `nsec(2)`, and `plan9/9nsec.c` calls it (`_SYSNSEC`, `_nsecmark`).
+- **`putenv`/`setenv` on an `environ` that is not ours.** A program may point
+  `environ` at its own array (`env -i` does); it is copied before it is grown.
+- **`getenv` with `environ` NULL** faulted.
+
+### Threads share descriptors
+
+`pthread_create` rforked with `RFFDG`, so a thread had a copy of the table as
+it was then, while `_fdinfo`, being data, was shared: a file opened later was
+"open" for `read()` and not for the kernel. zstd makes its pool of readers
+first and opens the file after: "Read error" for every file, and only for
+files, a pipe being fd 0. Without `RFFDG` the table is the process's, as POSIX
+has it. `pthread-fd-test`; `_pthreadmark()` is 4.
+
+### `getpwuid` kept `/adm/users` open, and `fdleak-test`
+
+The same as `/dev/bintime`, one function along: `_getpw` never closed it, so
+bash, which asks who it is, had it on fd 3 or 4 for good, and `echo >&4` or
+`BASH_XTRACEFD=4` found something there. It showed in the lab only when the
+lab got an `/adm/users`, which every real 9front has. `fdleak-test` makes 26
+kinds of call twice and compares the free descriptors: 0 now.
+
+It found two more by not compiling and by faulting:
+
+- `sysconf` did not know `_SC_NPROCESSORS_ONLN` or `_CONF` (lines of
+  `/dev/sysstat`, else `$NPROC`), `_SC_PHYS_PAGES` or `_SC_AVPHYS_PAGES`
+  (`/dev/swap`), nor its own `_SC_STREAM_MAX` and `_SC_TZNAME_MAX`.
+- `<sys/time.h>` did not declare `select()`, as POSIX has it do. Without a
+  prototype `select(0, 0, 0, 0, &tv)` passed 32-bit zeros, and died reading
+  the other half. No diagnostic; unace has that call.
+
+### Who called: IPv6 and `AF_INET` listeners
+
+`announce *` on Plan 9 takes calls of both kinds. A program that listens with
+`AF_INET` therefore gets IPv6 callers, and `accept` said 0.0.0.0. It says who
+it was now, in a `sockaddr_in6`; the family of that connection is `AF_INET6`.
+`inet_ntop` shortens (`::1`). `inet6-test`.

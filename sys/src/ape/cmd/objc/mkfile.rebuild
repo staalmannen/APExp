@@ -406,6 +406,10 @@ lex.$O: $OBJCSRC/src/objc/lex.lm yacc.$O
 	$OBJC $MFLAGS $OBJCFLAGS lex.m -o $target
 	rm -f lex.yy.c lex.m
 
+# it includes yacc.h too, and with two jobs it came first
+lexfiltr.$O: $OBJCSRC/src/objc/lexfiltr.m yacc.$O
+	$OBJC $MFLAGS $OBJCFLAGS $OBJCSRC/src/objc/lexfiltr.m -o $target
+
 objcrt.a$O: $CRT_OBJS
 	ar vu $target $prereq
 	cp $target $OBJCRT

@@ -387,7 +387,7 @@ PARSE_SUBBRACKET (CHAR *p, int flags)
   type = *p;
 
   /* POSIX allows a right bracket to appear in a collating symbol. */
-  while (*++p != (int) L('\0') && SLASH_PATHNAME (*p) == 0 && type != (int) L('.') && *p == (int) L(']') == 0)
+  while (*++p != (int) L('\0') && SLASH_PATHNAME (*p) == 0 && (type != (int) L('.') && *p == (int) L(']')) == 0)
     if (*p == type && p[1] == (int) L(']'))
       return p;
   return NULL;

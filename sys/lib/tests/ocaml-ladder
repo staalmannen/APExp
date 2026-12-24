@@ -53,7 +53,7 @@ ocamlc -o lib unix.cma str.cma lib.ml >o5 >[2=1]
 ./lib >>o5 >[2=1]
 want '5 the Str and Unix libraries' w o5
 
-echo 'val x : int = 42' >w
+{echo 'val x : int = 42'; echo 'val y : int = 7'} >w
 ocaml -noprompt <top.in >o6a >[2=1]
 grep '^val' o6a >o6
 want '6 the toplevel' w o6

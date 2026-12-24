@@ -68,12 +68,13 @@ typedef struct Hashchain
 
 		/* constants and flags */
 char	*man =		"mrxtdpq";
-char	*opt =		"uvnbailo";
+char	*opt =		"uvnbailosSDU";
 char	artemp[] =	"/tmp/vXXXXX";
 char	movtemp[] =	"/tmp/v1XXXXX";
 char	tailtemp[] =	"/tmp/v2XXXXX";
 char	symdef[] =	"__.SYMDEF";
 
+int	sflag;
 int	aflag;				/* command line flags */
 int	bflag;
 int	cflag;
@@ -145,8 +146,19 @@ main(int argc, char *argv[])
 	Binit(&bout, 1, OWRITE);
 	if(argc < 3)
 		usage();
-	for (cp = argv[1]; *cp; cp++) {
+	cp = argv[1];
+	if(*cp == '-')
+		cp++;
+	for (; *cp; cp++) {
 		switch(*cp) {
+		/*
+		 * GNU's and POSIX's: write the symbol table, which this ar
+		 * always does; and what to put into the headers.
+		 */
+		case 's':	sflag = 1;	break;
+		case 'S':
+		case 'D':
+		case 'U':	break;
 		case 'a':	aflag = 1;	break;
 		case 'b':	bflag = 1;	break;
 		case 'c':	cflag = 1;	break;
@@ -183,6 +195,8 @@ main(int argc, char *argv[])
 			usage();
 	}
 	if(comfun == 0) {
+		if(sflag && !uflag)	/* ranlib */
+			exits(access(argv[2], AREAD) < 0? "access": nil);
 		if(uflag == 0) {
 			fprint(2, "ar: one of [%s] must be specified\n", man);
 			usage();

@@ -316,12 +316,13 @@ paid once and not on every import.
 
 **Added with 0.7, all 0 on APExp and gcc**: `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
-`-DHOST`), `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
-`pthread-join-test`, `fork-thread-test`, `pthread-exit-test`,
+`-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
+`posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
+`pthread-join-test`, `pthread-fd-test` (threads SHARE descriptors), `fork-thread-test`, `pthread-exit-test`,
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
-**libap** — `locale-test`, `sigset-test`, `posix-spawn-test`,
+**libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
 `asyncconnect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
@@ -917,7 +918,8 @@ reports a lie shaped like the platform's answer), and
 `mkrecipe-probe/`, which is a whole mk DIRECTORY because the question is
 what `mk` hands `rc` (`mk -k all`; `-k` is not optional).
 
-**Shell and Tcl** — `bash-fdloop-test.sh`, `bash-comsub-test.sh` (a
+**Shell and Tcl** — `bash-pipestatus-test.sh`, `chicken-test.scm`, `zstd-lzip-test`, `ocaml-ladder`, `ocaml-suite`,
+`re2c-test.re`, `muon`, `bash-fdloop-test.sh`, `bash-comsub-test.sh` (a
 BISECT, not a test: read `/tmp/comsub.log`, not the exit status),
 `execfd-test.sh`; `bacon-test.bac` (the first BASIC test, because BaCon
 ships none — and its exit status is NOT the failure count); the 25
@@ -2756,12 +2758,15 @@ silent:
   what is not done (redirects, ES-module packages, `stream`). `npm run`/
   `test`/`start` run package.json scripts through `/bin/sh`, with
   `sys/lib/qpm/shim/node` as `node` inside a script and nowhere else.
-- **muon** — builds and prints its own usage. *A port that builds and
-  prints a usage is not a port*: `muon setup` on a real `meson.build` is
-  the next thing that would say anything.
-- **chicken** — both compiler bugs it found are fixed and measured
-  (`longconst-test`, `switchcase-test`, both 0). What remains is running
-  `chickenword-probe` with chicken's own flags.
+- **muon** — configures, builds and tests a project on 9front
+  (`sys/lib/tests/muon`).
+- **chicken** — ***WORKS***: `csc` compiles programs that run and `csi`
+  interprets, `chicken-test.scm` 0 failures both ways on 9front. What it
+  needed: `alloca` on the stack (it measures its stack with `alloca(0)`; see
+  `vla-test`), one `chicken.h` instead of two that had drifted, `csi`/`csc`
+  built at all, and `types.db` and the import files installed
+  (`sys/lib/chicken`, build output). `csi` cannot load units that are not
+  linked into it (`srfi-4`): there is no dlopen.
 - **bacon** — **IT SELF-HOSTS, AND THE FIXPOINT IS PROVEN AT THE
   SOURCE.** `bacon -p -n -q bacon.bac` and then `./bacon -p -n -q
   bacon.bac` produce **identical C**: the compiled converter reproduces
@@ -3026,7 +3031,7 @@ silent:
   to call it a fault is GNU xz refusing an APExp stream, and nothing
   on the VM can ask that — **the direction that IS measured is
   foreign → APExp, and it now works.** `unarj` lists a 1MB archive
-  correctly; unace, zstd and clzip untried.
+  correctly; zstd and lzip pass `zstd-lzip-test`; unace untried.
   **`pcc -9` is NOT available as an A/B**: one package rebuilt under
   the old layout rule against a `-J` libap is the silent ABI split, so
   it cannot separate "`-J` broke it" from "it never worked".
@@ -3037,106 +3042,14 @@ silent:
   the pid are what worked.
 - **itcl** — done. 10 failures, all upstream or Tcl 9's, two settled at
   source, none ours.
-- **ocaml 4.06.1** — ***has NEVER completed a build***, and this round
-  fixed five things, four of them certain and one measured. (1) The
-  `boot/ocamlrun: file does not exist` the VM reported is **mk's
-  parallelism**: fifteen targets have EXPLICIT rules and so do not
-  inherit the `%.cmi`/`%.cmo` pattern rules' `$OCAMLRUN` prerequisite,
-  and `$NPROC` jobs meant another branch reached a stage-0 compile
-  before the link finished -- *a missing prerequisite is invisible until
-  something runs in parallel*. (2) `jumptbl.h` carried three labels that
-  are not opcodes (`lbl_FIRST_UNIMPLEMENTED_OP` and the
-  `CAML_INTERNALS`/`CAML_INSTRUCT_H` of two `#endif` comments), because
-  the rule here took every uppercase token in the enum's range;
-  **upstream's own sed anchors on two leading spaces** and is in
-  `byterun/Makefile:167` — *the version here was written from the enum's
-  shape and upstream's from the file's*. (3) `make-prims.rc` read a
-  LITERAL `primitives` rather than `$1`, so every `extern value X();`
-  was absent from `prims.c`. (4) `install:V:` wrote to `/$objtype/bin`,
-  `/rc/bin` and `/sys/lib/ocaml` — **outside the repository**, which
-  APExp never does — and the same edit took the hardcoded `amd64` out of
-  the `utils/config.ml`/`ocamlmklibconfig.ml` generation so this is not
-  an eleventh cross blocker later. (5) **`HAS_STDINT_H`, the
-  hand-answered-capability family a SIXTH time and the first where the
-  fault is an answer that is MISSING** — see `ocaml-mirror.sh` above.
-  ***AND THE SIXTH WAS A BRE GROUP, WHICH IS THE SECOND TIME IN THIS
-  OVERLAY.*** `bytecomp/runtimedef.ml`'s sed answered `invalid
-  reference \1 on 's' command's RHS`: a group in POSIX BRE is `\(` `\)`
-  and a bare `(` is a LITERAL, which is what `fail.h` has round each
-  name -- so nothing was captured. **It came verbatim from cat-v's
-  `plan9/mkfile:199`, checked rather than assumed**, so it is INHERITED;
-  *the likely reason is that Plan 9's own sed groups with bare parens*
-  (egrep-style, `regexp(6)`), which would make it right for the sed
-  cat-v ran and wrong for the one `apexp-sh` resolves -- **that half is
-  a READING**, Plan 9's sed not being in this tree, and the measured
-  part is only that GNU sed refuses one form and accepts the other.
-  *`basename -d` again: a command inside apexp-sh is whatever the union
-  resolves it to.* **Beside it `tr -d '\r'` had become `tr -d ''`**, and
-  the mechanism is the keeper: the source it was copied from holds a
-  **literal CR byte** there, which works, is invisible, and makes `grep`
-  render the quotes as empty because the CR returns the cursor.
-  **The audit around it found NOTHING ELSE and that is why there is no
-  sweep**: 342 build files, 145 `sed` invocations, 16 lines with a
-  `\N`, 8 with too few groups -- six dead copies, one dormant
-  (f2c's `tokdefs.h` is tracked and nothing reads that makefile), and
-  **`libc/9syscall/mkfile:5`, which is in the build's path and is never
-  EXECUTED**: `ap/syscall/mkfile` reads that mkfile as TEXT and lifts
-  only the `/switch/,/$AS /` range, which carries no backreference.
-  *Those last two corroborate the Plan 9-sed reading from outside the
-  ocaml tree.* **Two of the six dead copies are a trap worth knowing**:
-  `ocaml-4.06.1/tools/make-version-header.rc` and `make-prims.rc` are
-  the PRE-FIX copies of files already fixed in `plan9/tools/`, so each
-  bug exists twice with one copy repaired; `$OCPLAN9` is the authority.
-  ***AND THE SEVENTH WAS A COMPAT SHIM THAT OUTLIVED ITS GAP, WHERE THE
-  ERROR IS WHAT SAVED THE PORT.*** `6l` answered `redefinition:
-  getprotobynumber`: cat-v's `plan9/otherlibs/unix/libc/` is six lines
-  returning NULL, needed because APE had none, and libap has had musl's
-  real protocol table in `network/proto.c` for some time. *Had the link
-  resolved the other way ocaml would have built clean with
-  `Unix.getprotobynumber` answering `Not_found` for ever* -- **the loud
-  case is the lucky one**, and it was loud only because BOTH are archive
-  members; a shim compiled into an object on the link line would simply
-  have won. **The stub-that-answers-nothing family seen from the PORT's
-  side**, second after f2c's own `malloc`: *a port's own compat shims
-  are worth re-reading whenever libap grows*, the opposite direction
-  from a hand-answered `config.h`. **No sweep, audited instead**: five
-  such directories under `external/`, and the other four are the stale
-  ocaml duplicate, `tk/compat` (no `.c`), `quickts/compat` (one) and
-  libressl's 36, which are upstream's own portability layer in a port
-  that links and runs.
-  ***AND `ocamlrun` RUNS NOW AND THE FAULT ADDRESS NAMED THE NEXT BUG BY
-  ITSELF.*** It loads `boot/ocamlc` and dies at
-  `fault read addr=0x100b77bc8`: `mlvalues.h:174`'s `Tag_val` is
-  `p[-sizeof(value)]`, and `0xb77bd0 + 0xfffffff8 == 0x100b77bc8` to the
-  digit -- see the `sizeof` invariant above, third symptom of one root.
-  **The big-endian arm is `[-1]` and never had it**, which is why no
-  upstream platform has. *No debugger was needed and none would have
-  been better*: the low 32 bits of the bad address were the address.
-  ***AND THE NEXT ONE IS THE SAME ROOT THROUGH A SPELLING NO GREP FOR
-  `-sizeof` CAN MATCH.*** With `Tag_val` fixed it faults at
-  `addr=0x10065a3a8 pc=0x210d24`, and **`acid: src(0x210d24)` names
-  `interp.c:445`, `pc = Code_val(accu)`** -- whose macro is `[0]`, so
-  the fault address IS `accu` and the pc not moving across the rebuild
-  is exactly what a `Tag_val` fix does to a line that never used it.
-  *The worry about a stale build was answered by the datum that named
-  the site.* The bad value comes from `interp.c:591`, `OFFSETCLOSURE`:
-  `accu = env + *pc++ * sizeof(value)`, where `opcode_t` is `int32_t`
-  and the operand is NEGATIVE for a closure pointing back at an earlier
-  infix block -- so the product is 32-bit, `-1 * 8` is `0xFFFFFFF8`,
-  and it zero-extends. **The arithmetic lands on the fault twice**:
-  `0x10065a3a8 - 0xFFFFFFF8` is `0x65a3b0`, 8-aligned, which is `env`,
-  and the intended `env-8` is `0x65a3a8`, the fault's own low 32 bits.
-  Fixed as `(intnat) sizeof(value)`; `sizeofneg-test`'s 6b/6c are the
-  instrument and the re-sweep on the wider shape is **still one site,
-  measured**. *Not in the default build and no VM stage has completed*,
-  so everything else here is a compile-time result.
-  **byterun is 48 of 48 on the host**; the OCaml half cannot be mirrored
-  at all, since it needs the runtime -- and the mirror cannot see either
-  `sizeof` bug, its `long` being 64 bits.
-  **On upgrading**: the Plan 9 overlay (`plan9/byterun/caml/s.h`, the
-  three `m.h`, the mkfiles) exists for 4.06.1 and nothing else, and 5.x
-  is a different (multicore) runtime — *finish the baseline before
-  moving it*, or two unknowns get debugged at once.
+- **ocaml 4.06.1** — ***BUILDS, INSTALLS AND RUNS ON 9front***:
+  `sys/lib/tests/ocaml-ladder` is 8 of 8 (compile and run, Str and Unix,
+  the toplevel, ocamllex/ocamlyacc, and `boot/ocamlc` and the new `ocamlc`
+  making identical bytecode). Upstream's own tests: `ocaml-suite`.
+  `mk install` in `sys/src/ape/cmd/ocaml`; **not in the default build**.
+  What it took -- two `sizeof` addresses, mk walking every PATH of the graph,
+  an `s.h` whose missing answers are noes -- is in `docs/notes/ports.md`.
+  Bytecode only: no `ocamlopt`, no threads. Stay on 4.06.1 for the overlay.
 - **Xaw and Motif on xshim** — both run HEADLESS on the host (xawdemo,
   xmdemo); the libraries are in the default build, the demos are not,
   and **xmdemo runs on 9front** after two crashes (libap's `wcstombs`; an
@@ -4103,21 +4016,16 @@ grep's "am I writing to the file I am reading" check (`SAME_INODE`
 against stdout) now actually RUNS against the terminal instead of being
 skipped as a non-regular file. Recorded, not measured.
 
-**bash's suite**: `PASS 49 / REAL 36 / WARNONLY 1` of 86 files, from 0
-passing. ~950 of the 1015 remaining differing lines are platform limits —
+**bash's suite**: 57 of 86 files clean, 898 differing lines, on 9front
+in the lab (`docs/notes/bash.md`; the numbers below are the run before). ~950 of the 1015 remaining differing lines are platform limits —
 JOB_CONTROL (no `tcsetpgrp`/`tcgetpgrp`, no foreground process group),
 process substitution (`/dev/fd` absent and `/fd` has the wrong semantics
 for a child), no dlopen, `/etc` absent, whole-second mtimes, `/dev/tty`,
 `mkfifo`, symlinks, hard links, and a `/bin/p` name collision.
-**What is NOT attributed is about seven files and ~65 lines**, and that
-list is the place for the next bash round to start rather than
-re-deriving: `run-invocation` 6 (almost certainly `TRANSLATABLE_STRINGS`,
-the capability-present-and-not-declared shape a seventh time),
-`run-intl` 5 (`LC_NUMERIC` not taking effect — possibly ours),
-`run-posixpat` 15 (every line is expected output ABSENT, which is what a
-missing capability looks like), `run-nquote` 16, `run-lastpipe` 14,
-`run-heredoc` 8, `run-attr` 2 (a variable marked exported that should not
-be), and `wait: usage` in two files.
+**All of it is attributed now**: five of the seven files that were not
+were real bugs, in bash's `nojobs.c` and `sm_loop.c`, in its `config.h` and in
+libap; what is left needs job control, `<( )`, `/dev/fd`, dlopen, links, another
+locale, `ulimit -n`, or a file of `/etc`.
 
 **vts**: the session works end to end — bash on a real `cons`, raw mode,
 readline, tab completion, arrow keys, `$TERM=vt100`, LNM for the `\n`

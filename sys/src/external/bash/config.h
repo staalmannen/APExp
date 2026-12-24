@@ -1422,7 +1422,7 @@
 /* #undef ALT_ARRAY_IMPLEMENTATION */
 
 /* Support for $"..." translatable strings. */
-/* #undef TRANSLATABLE_STRINGS */
+#define TRANSLATABLE_STRINGS 1
 
 /* Additional defines for configuring lib/intl, maintained by autoscan/autoheader */
 
