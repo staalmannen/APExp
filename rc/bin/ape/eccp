@@ -491,6 +491,7 @@ for(s in $sources) {
 	run $CPFE $cpfeopts '--gen_c_file_name='^$gen $s
 	st = $status
 	generated = ($generated $gen)
+	if(~ $st '' && ! test -f $gen) st = 'no error reported, and no output'
 	if(! ~ $st '') die cpfe $s
 	if(~ $fflag '') {
 		# ***`-C' IS WHY A MULTI-FILE C++ PROGRAM LINKS AT ALL, AND
@@ -525,7 +526,10 @@ for(s in $sources) {
 		# bug and the diagnostic is the point.
 		run $CC -c -C -o $obj $ccopts $iflags $gen
 		st = $status
-		if(! ~ $st '') die $CC $gen
+		if(! ~ $st '') {
+			rm -f $obj	# a stub, that mk would take for done
+			die $CC $gen
+		}
 		objs = ($objs $obj)
 	}
 }
