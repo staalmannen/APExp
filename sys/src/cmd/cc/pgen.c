@@ -12,7 +12,6 @@ codgen(Node *n, Node *nn)
 	curarg = 0;
 	maxargsafe = 0;
 	hasdoubled = 0;
-	vlanest = 0;		/* reset VLA scope depth for this function */
 
 	/*
 	 * no point in giving invalid code to the backend.
@@ -31,6 +30,8 @@ codgen(Node *n, Node *nn)
 			break;
 	}
 	nearln = nn->lineno;
+	if(dynstack)
+		(*gdynstk)(nil);
 	frame = stkoff;
 	gpseudo(ATEXT, n1->sym, nodconst(stkoff));
 	sp = p;
@@ -115,7 +116,37 @@ codgen(Node *n, Node *nn)
 	if(thechar=='6' || thechar=='7' || thechar=='9' || hasdoubled)	/* [sic] */
 		maxargsafe = round(maxargsafe, 8);
 	sp->to.offset += maxargsafe + stkoff - frame;	/* and tmpauto() */
+	if(dynstack)
+		(*gdynstk)(sp);
+	dynstack = 0;
 	dwtypes_emit_func(n1->sym);
+}
+
+/*
+ * does this declare a VLA?  Its storage lasts to the end of the block; what
+ * is done about that is to give it back in every turn of a loop and after it.
+ */
+static int
+hasvla(Node *n)
+{
+	for(; n != Z; n = n->right) {
+		switch(n->op) {
+		case ONAME:
+		case OCONST:
+		case OSTRING:
+		case OLSTRING:
+		case OREGISTER:
+			return 0;
+		case OAS:
+			if(n->left != Z && n->left->op == ONAME && n->left->sym != S
+			&& strncmp(n->left->sym->name, ".vlap", 5) == 0)
+				return 1;
+			break;
+		}
+		if(hasvla(n->left))
+			return 1;
+	}
+	return 0;
 }
 
 void
@@ -153,7 +184,9 @@ uncomma(Node *n)
 void
 gen(Node *n)
 {
-	Node *l, *r, nod, rn;
+	Node *l, *r, nod, rn, nsp;
+	int vla;
+	long scs;
 	Prog *sp, *spc, *spb;
 	Case *cn;
 	long sbc, scc;
@@ -402,6 +435,10 @@ loop:
 	case OWHILE:
 	case ODWHILE:
 		l = n->left;
+		vla = dynstack && hasvla(n->right);
+		scs = cursafe;
+		if(vla)
+			(*gspsave)(&nsp);
 		gbranch(OGOTO);		/* entry */
 		sp = p;
 
@@ -418,6 +455,8 @@ loop:
 		spb = p;
 
 		patch(spc, pc);
+		if(vla)
+			(*gsprestore)(&nsp);
 		if(n->op == OWHILE)
 			patch(sp, pc);
 		bcomplex(l, Z);		/* test */
@@ -432,6 +471,9 @@ loop:
 		patch(p, continpc);
 
 		patch(spb, pc);
+		if(vla)
+			(*gsprestore)(&nsp);
+		cursafe = scs;
 		continpc = scc;
 		breakpc = sbc;
 		canreach = nbreak!=0;
@@ -447,6 +489,10 @@ loop:
 			warnreach = 0;
 		}
 		gen(l->right->left);	/* init */
+		vla = dynstack && hasvla(n->right);
+		scs = cursafe;
+		if(vla)
+			(*gspsave)(&nsp);
 		gbranch(OGOTO);		/* entry */
 		sp = p;
 
@@ -474,6 +520,8 @@ loop:
 		spb = p;
 
 		patch(spc, pc);
+		if(vla)
+			(*gsprestore)(&nsp);
 		gen(l->right->right);	/* inc */
 		patch(sp, pc);	
 		if(l->left != Z) {	/* test */
@@ -495,6 +543,9 @@ loop:
 		}
 
 		patch(spb, pc);
+		if(vla)
+			(*gsprestore)(&nsp);
+		cursafe = scs;
 		continpc = scc;
 		breakpc = sbc;
 		canreach = nbreak!=0;

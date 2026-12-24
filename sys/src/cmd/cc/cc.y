@@ -193,11 +193,13 @@ adlist:
 	xdecor
 	{
 		dodecl(adecl, lastclass, lasttype, $1);
-		$$ = Z;
+		$$ = vlainit(Z);
 	}
 |	xdecor
 	{
 		$1 = dodecl(adecl, lastclass, lasttype, $1);
+		if($1->type->etype == TARRAY && $1->type->vla)
+			diag($1, "variable-length array cannot be initialised");
 	}
 	'=' init
 	{
@@ -205,7 +207,7 @@ adlist:
 
 		w = $1->sym->type->width;
 		$$ = doinit($1->sym, $1->type, 0L, $4);
-		$$ = contig($1->sym, $$, w);
+		$$ = vlainit(contig($1->sym, $$, w));
 	}
 |	adlist ',' adlist
 	{
@@ -959,9 +961,18 @@ pexpr:
 	}
 |	LSIZEOF '(' tlist abdecor ')'
 	{
+		Node *vp;
+
+		vp = vlapend;
+		vlapend = Z;
+		vlaexpr = 1;
 		$$ = new(OSIZE, Z, Z);
 		dodecl(NODECL, CXXX, $3, $4);
 		$$->type = lastdcl;
+		vlaexpr = 0;
+		if(vlapend != Z)
+			$$ = new(OCOMMA, vlapend, $$);
+		vlapend = vp;
 	}
 |	LSIGNOF '(' tlist abdecor ')'
 	{
@@ -994,11 +1005,16 @@ pexpr:
 	}
 |	pexpr '(' zelist ')'
 	{
-		$$ = new(OFUNC, $1, Z);
-		if($1->op == ONAME)
-		if($1->type == T)
-			dodecl(xdecl, CXXX, types[TINT], $$);
-		$$->right = invert($3);
+		if($1->op == ONAME && $1->class == CEXTERN && $3 != Z
+		&& gdynstk != nil && strcmp($1->sym->name, "alloca") == 0) {
+			$$ = allocanode($3);
+		} else {
+			$$ = new(OFUNC, $1, Z);
+			if($1->op == ONAME)
+			if($1->type == T)
+				dodecl(xdecl, CXXX, types[TINT], $$);
+			$$->right = invert($3);
+		}
 	}
 |	pexpr '[' cexpr ']'
 	{
@@ -1598,6 +1614,11 @@ name:
 		$$->xoffset = $1->offset;
 		$$->class = $1->class;
 		$1->aused = 1;
+		if($1->class == CAUTO && $1->type != T && $1->type->etype == TARRAY
+		&& $1->type->vlaptr != Z) {
+			*$$ = *$1->type->vlaptr;
+			$$ = new(OIND, $$, Z);
+		}
 	}
 tag:
 	ltag

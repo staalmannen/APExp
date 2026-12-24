@@ -232,6 +232,10 @@ void	testv(Node*, int);
  */
 void	ginit(void);
 void	gclean(void);
+void	cgalloca(Node*, Node*);
+void	dynstkfix(void*);
+void	spsave(Node*);
+void	sprestore(Node*);
 void	nextpc(void);
 void	gargs(Node*, Node*, Node*);
 void	garg1(Node*, Node*, Node*, int, Node**);

@@ -1150,6 +1150,20 @@ tcomo(Node *n, int f)
 		n->type = types[TULONG];
 		break;
 
+	case OALLOCA:
+		if(tcom(l))
+			goto bad;
+		if(!typechl[l->type->etype] && !typev[l->type->etype]) {
+			diag(n, "alloca of a %T", l->type);
+			goto bad;
+		}
+		n->left = new1(OCAST, l, Z);
+		n->left->type = types[TUVLONG];
+		if(tcom(n->left))
+			goto bad;
+		n->type = typ(TIND, types[TVOID]);
+		break;
+
 	case OFUNC:
 		o = tcomo(l, 0);
 		if(o)

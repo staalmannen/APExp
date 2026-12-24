@@ -321,6 +321,7 @@ brk:
 
 	switch(n->op) {
 
+	case OALLOCA:		/* changes what an argument's place is */
 	case OFUNC:
 		n->complex = FNX;
 		break;
