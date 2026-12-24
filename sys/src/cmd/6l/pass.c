@@ -299,6 +299,52 @@ doinit(void)
 	}
 }
 
+/*
+ * the instruction with a given pc.  The list is in order of pc, which counts
+ * instructions here; pctab has one of every 2^PCSHIFT to start from.  There
+ * was a chain of longer and longer steps, the longest 3125, always from the
+ * first instruction: minutes for a program with millions.
+ */
+enum { PCSHIFT = 6 };
+
+static Prog	**pctab;
+static long	npctab;
+
+static void
+mkpctab(void)
+{
+	Prog *p, *q;
+	long k;
+
+	npctab = (lastp->pc >> PCSHIFT) + 1;
+	pctab = malloc(npctab * sizeof(pctab[0]));
+	if(pctab == nil){
+		diag("out of memory");
+		errorexit();
+	}
+	q = firstp;
+	k = 0;
+	for(p = firstp; p != P; p = p->link){
+		for(; k < npctab && (k << PCSHIFT) < p->pc; k++)
+			pctab[k] = q;
+		q = p;
+	}
+	for(; k < npctab; k++)
+		pctab[k] = q;
+}
+
+static Prog*
+findpc(long c)
+{
+	Prog *p;
+
+	if(c < 0 || (c >> PCSHIFT) >= npctab)
+		return P;
+	for(p = pctab[c >> PCSHIFT]; p != P && p->pc < c; p = p->link)
+		;
+	return p != P && p->pc == c ? p : P;
+}
+
 void
 patch(void)
 {
@@ -308,9 +354,9 @@ patch(void)
 	long vexit;
 
 	if(debug['v'])
-		Bprint(&bso, "%5.2f mkfwd\n", cputime());
+		Bprint(&bso, "%5.2f mkpctab\n", cputime());
 	Bflush(&bso);
-	mkfwd();
+	mkpctab();
 	if(debug['v'])
 		Bprint(&bso, "%5.2f patch\n", cputime());
 	Bflush(&bso);
@@ -344,16 +390,7 @@ patch(void)
 		if(p->to.type != D_BRANCH || p->pcond == UP)
 			continue;
 		c = p->to.offset;
-		for(q = firstp; q != P;) {
-			if(q->forwd != P)
-			if(c >= q->forwd->pc) {
-				q = q->forwd;
-				continue;
-			}
-			if(c == q->pc)
-				break;
-			q = q->link;
-		}
+		q = findpc(c);
 		if(q == P) {
 			diag("branch out of range in %s\n%P", TNAME, p);
 			p->to.type = D_NONE;
@@ -370,40 +407,6 @@ patch(void)
 			if(p->pcond != P)
 			if(p->to.type == D_BRANCH)
 				p->to.offset = p->pcond->pc;
-		}
-	}
-}
-
-#define	LOG	5
-void
-mkfwd(void)
-{
-	Prog *p;
-	int i;
-	long dwn[LOG], cnt[LOG];
-	Prog *lst[LOG];
-
-	for(i=0; i<LOG; i++) {
-		if(i == 0)
-			cnt[i] = 1; else
-			cnt[i] = LOG * cnt[i-1];
-		dwn[i] = 1;
-		lst[i] = P;
-	}
-	i = 0;
-	for(p = firstp; p != P; p = p->link) {
-		if(p->as == ATEXT)
-			curtext = p;
-		i--;
-		if(i < 0)
-			i = LOG-1;
-		p->forwd = P;
-		dwn[i]--;
-		if(dwn[i] <= 0) {
-			dwn[i] = cnt[i];
-			if(lst[i] != P)
-				lst[i]->forwd = p;
-			lst[i] = p;
 		}
 	}
 }

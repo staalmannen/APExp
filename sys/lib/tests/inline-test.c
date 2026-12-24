@@ -350,6 +350,14 @@ nested(char *b, int k)
 	return r;
 }
 
+/*
+ * case 32: a comma expression as an argument.  Its left side was moved in
+ * front of the statement and done there AND in the expansion.  EDG writes
+ * `*--it' that way, and re2c walked past its first rule: a null pointer.
+ */
+static inline int same(int v) { return v; }
+static inline int *samep(int *const v) { return v; }
+
 /* cases 30, 31: what is returned is a pointer to an array, or to a function */
 static int rows[3][4] = { {0, 1, 2, 3}, {10, 11, 12, 13}, {20, 21, 22, 23} };
 
@@ -480,6 +488,18 @@ main(void)
 
 	check(30, "returns a pointer to an array", (*row(2))[3] == 23 && row(1)[1][0] == 20);
 	check(31, "returns a pointer to a function", pick(2)(7) == 14 && (*pick(3))(7) == 21);
+
+	{
+		static int arr[4] = {10, 20, 30, 40};
+		int *ip = arr + 3;
+
+		n = 0;
+		x = same((n++, n));
+		x += 7*same((n++, n*10));
+		same((n++, n));
+		check(32, "an effect in a comma argument is done once",
+			n == 3 && x == 141 && *samep((--ip, ip)) == 30 && ip == arr + 2);
+	}
 
 	printf("inline-test: %d failure(s)\n", fails);
 	return fails;

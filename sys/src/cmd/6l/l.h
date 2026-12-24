@@ -100,7 +100,9 @@ struct	Sym
 	vlong	value;
 	long	sig;
 	Sym*	link;
-	
+	Auto*	symauto[2];/* D_AUTO, D_PARAM of this name in the function read, */
+	int	autogen;	/* if this is ::autogen */
+
 	/* Go-specific additions */
 	char	reachable;
 	Sym*	gotype;
@@ -147,7 +149,7 @@ enum
 	SIMPORT,
 	SEXPORT,
 
-	NHASH		= 10007,
+	NHASH		= 100003,	/* a C++ program has very many symbols */
 	NHUNK		= 100000,
 	MINSIZ		= 8,
 	STRINGSZ	= 200,
@@ -291,6 +293,7 @@ EXTERN	char*	cbp;
 EXTERN	char*	pcstr;
 EXTERN	int	cout;
 EXTERN	Auto*	curauto;
+EXTERN	int	autogen;
 EXTERN	Auto*	curhist;
 EXTERN	Prog*	curp;
 EXTERN	Prog*	curtext;
@@ -406,7 +409,6 @@ void	wputl(ushort);
 #define AUTO_HAS_ASYM
 #define ADR_HAS_U1
 void	main(int, char*[]);
-void	mkfwd(void);
 void	nuxiinit(void);
 void	objfile(char*);
 int	opsize(Prog*);

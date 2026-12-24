@@ -559,19 +559,23 @@ zaddr(uchar *p, Adr *a, Sym *h[])
 	if(t != D_AUTO && t != D_PARAM)
 		return c;
 	l = a->offset;
-	for(u=curauto; u; u=u->link) {
-		if(u->asym == s)
-		if(u->type == t) {
-			if(u->aoffset > l)
-				u->aoffset = l;
-			return c;
-		}
+	/* a function from a C++ compiler can have thousands */
+	if(s->autogen != autogen) {
+		s->autogen = autogen;
+		s->symauto[0] = s->symauto[1] = nil;
+	}
+	u = s->symauto[t == D_PARAM];
+	if(u != nil) {
+		if(u->aoffset > l)
+			u->aoffset = l;
+		return c;
 	}
 
 	u = malloc(sizeof(Auto));
 	memset(u, 0, sizeof(Auto));
 	u->link = curauto;
 	curauto = u;
+	s->symauto[t == D_PARAM] = u;
 	u->asym = s;
 	u->aoffset = l;
 	u->type = t;
@@ -897,6 +901,7 @@ loop:
 		if(curtext != P)
 			curtext->to.autom = curauto;
 		curauto = 0;
+		autogen++;
 		curtext = P;
 		if(c)
 			goto newloop;
@@ -982,6 +987,7 @@ loop:
 			histtoauto();
 			curtext->to.autom = curauto;
 			curauto = 0;
+			autogen++;
 		}
 		skip = 0;
 		curtext = p;
