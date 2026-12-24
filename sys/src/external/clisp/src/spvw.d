@@ -1005,12 +1005,12 @@ modexp void* clisp_realloc (void* ptr, size_t size)
   error(storage_condition,GETTEXT("~S: realloc() failed"));
 }
 
-#if (int_bitsize < long_bitsize) && !defined(MULTITHREAD)
+#if (int_bitsize < long_bitsize || int_bitsize < pointer_bitsize) && !defined(MULTITHREAD)
 /* passing value from longjmpl() to setjmpl()  : */
 #if DYNAMIC_TABLES && defined(export_unwind_protect_macros)
 modexp
 #endif
-long jmpl_value;
+jmpl_t jmpl_value;
 #endif
 
 #ifdef NEED_OWN_GETSP

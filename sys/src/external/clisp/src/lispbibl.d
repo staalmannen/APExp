@@ -1457,14 +1457,22 @@ typedef signed int  signean;
 #endif
 /* A longjmp() can only be called using an `int'.
  But if we want to use a `long' and if sizeof(int) < sizeof(long),
- we'll need a global variable: */
-#if (int_bitsize == long_bitsize)
+ we'll need a global variable.
+ What is passed is an address (longjmpspl(*returner,(aint)returner)), so on
+ a platform where long is not wide enough for one, as with Plan 9's
+ compilers, int_bitsize == long_bitsize is not reason enough to do without. */
+#if (int_bitsize == long_bitsize) && (int_bitsize >= pointer_bitsize)
   #define setjmpl(x)  setjmp(x)
   #define longjmpl(x,y)  longjmp(x,y)
 #else /* (int_bitsize < long_bitsize) */
+  #if (long_bitsize < pointer_bitsize)
+    typedef long long jmpl_t;
+  #else
+    typedef long jmpl_t;
+  #endif
   #ifndef MULTITHREAD
    /* MT: following is per thread in MT builds */
-    extern long jmpl_value;
+    extern jmpl_t jmpl_value;
   #endif
   #define setjmpl(x)  (setjmp(x) ? jmpl_value : 0)
   #define longjmpl(x,y)  (jmpl_value = (y), longjmp(x,1))
