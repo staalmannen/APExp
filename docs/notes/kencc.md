@@ -3680,3 +3680,21 @@ an expression statement now, if `side()` finds effects. Cases 18 and 25.
 
 And of the instrument: `hostkencc.sh --probe` does not refresh `out/bin`. The
 `*-mirror.sh` scripts use that, so run `hostkencc.sh 6c` before them.
+
+### Three more, found by QuickTS (`inline-test` 26-29)
+
+All in `cc/inl.c`, all silent, all from names and places of variables:
+
+- **An argument was taken for a local of the function.** `replaydcl()` moves
+  the nodes of a local to its new place and knows them by name and offset. In
+  `find(&pr)` the caller's `pr` can have both in common with a `pr` of `find`,
+  so `*pp = x` was stored elsewhere. The arguments join the body after that step.
+- **A local with a parameter's name**, in an inner block, was renamed with the
+  parameter and read its value. `rename()` takes only `CPARAM` nodes.
+- **Expanded variables lay on the caller's.** `iexpand()` runs when the
+  caller's blocks are closed, so `autoffset` was past the outermost block only,
+  and a call in a loop body wrote over that body's variables. It starts at
+  `stkoff`, and a call inside an expansion starts below all of that expansion.
+
+**What was built with inline expansion before this has to be built again**;
+`mk` does not know that the compiler changed, so `mk distclean` first.

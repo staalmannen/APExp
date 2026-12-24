@@ -246,6 +246,106 @@ invla(int n)
 	return v[n-1];
 }
 
+/*
+ * case 26: the argument names a variable that has the name of a local of the
+ * function, and its place in the frame (QuickTS's find_own_property)
+ */
+typedef struct Prop Prop;
+struct Prop { long long a, b; };
+
+static inline int *
+find(Prop **pp, Prop *tab, int *key, int k)
+{
+	int *pr;
+	int i;
+
+	for(i = 0; i < 3; i++){
+		pr = &key[i];
+		if(*pr == k){
+			*pp = &tab[i];
+			return pr;
+		}
+	}
+	*pp = 0;
+	return 0;
+}
+
+static long long
+lookup(Prop *tab, int *key, int k)
+{
+	Prop *pr;
+	int *r;
+
+	r = find(&pr, tab, key, k);
+	if(r == 0)
+		return pr == 0 ? -1 : -2;
+	return pr->a * 10 + pr->b;
+}
+
+/* case 27: a block of the function has a variable with a parameter's name */
+static inline int
+shadow(int x, int y)
+{
+	int r;
+
+	r = x;
+	{
+		int x = y * 100;
+		r += x;
+		x++;
+		r += x;
+	}
+	return r + x;
+}
+
+/*
+ * cases 28, 29: what is expanded in an inner block, of the caller or of
+ * another inline function, must not lie on the variables of that block
+ * (QuickTS's resolve_labels lost its loop pointer)
+ */
+static inline void
+put(char *t, char v)
+{
+	*t = v;
+}
+
+static long long
+inner(char *b, int k)
+{
+	long long out[2];
+
+	out[0] = out[1] = 0;
+	if(k){
+		long long *p;
+		int j;
+
+		for(j = 0, p = out; j < 2; j++, p++){
+			int d = k + j;
+			put(b + j, d);
+			*p = d;
+		}
+	}
+	return out[0] * 100 + out[1] + b[0] + b[1];
+}
+
+static inline int
+nested(char *b, int k)
+{
+	int r;
+
+	r = 0;
+	if(k){
+		char *e = b + k;
+		char *p;
+
+		for(p = b; p < e; p++){
+			put(p, 0x55);
+			r += *p;
+		}
+	}
+	return r;
+}
+
 int
 main(void)
 {
@@ -341,6 +441,20 @@ main(void)
 	check(22, "alloca in a loop, 200 MB in all", n == 20000*45);
 	check(23, "VLA in an inline function", vsumsq(4) == 18);
 	check(24, "inline calls beside a VLA", invla(5) == 24);
+
+	{
+		static Prop tab[3] = {{1, 2}, {3, 4}, {5, 6}};
+		static int key[3] = {7, 8, 9};
+
+		check(26, "an argument with a local's name and place",
+			lookup(tab, key, 7) == 12 && lookup(tab, key, 9) == 56 &&
+			lookup(tab, key, 1) == -1);
+	}
+	x = 5;
+	check(27, "a parameter's name used again inside", shadow(x, 2) == 5+200+201+5);
+
+	check(28, "expanded in an inner block", inner(buf, 3) == 304 + 7);
+	check(29, "expanded in an inner block of an expansion", nested(buf, 4) == 4*0x55);
 
 	printf("inline-test: %d failure(s)\n", fails);
 	return fails;
