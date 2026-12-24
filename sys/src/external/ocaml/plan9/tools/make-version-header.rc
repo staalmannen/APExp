@@ -50,9 +50,9 @@ suffix=`{echo $version | sed -n -e '1s/^[^+]*+\(.*\)/\1/p'}
 
 echo '#define OCAML_VERSION_MAJOR '^$major
 awk 'BEGIN{printf("#define OCAML_VERSION_MINOR %d\n", '$minor')}'
-if(~ $patchlvl '') patchlvl=0
+if(~ $#patchlvl 0) patchlvl=0
 echo '#define OCAML_VERSION_PATCHLEVEL '^$patchlvl
-if(~  $suffix '') echo '#undef OCAML_VERSION_ADDITIONAL'
-if not echo '#define OCAML_VERSION_ADDITIONAL '^"^$suffix^"
+if(~ $#suffix 0) echo '#undef OCAML_VERSION_ADDITIONAL'
+if not echo '#define OCAML_VERSION_ADDITIONAL "'^$suffix^'"'
 awk 'BEGIN{printf("#define OCAML_VERSION %d%02d%02d\n", '$major', '$minor', '$patchlvl')}'
-echo '#define OCAML_VERSION_STRING '^"^$version^"
+echo '#define OCAML_VERSION_STRING "'^$version^'"'

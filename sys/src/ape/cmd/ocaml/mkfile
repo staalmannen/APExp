@@ -86,38 +86,15 @@ DIRS=\
 	utils\
 	yacc\
 
-BYTEOBJS=\
-	byterun/alloc.$O byterun/array.$O byterun/compare.$O byterun/extern.$O\
-	byterun/floats.$O byterun/gc_ctrl.$O byterun/hash.$O byterun/intern.$O\
-	byterun/interp.$O byterun/ints.$O byterun/io.$O byterun/lexing.$O\
-	byterun/md5.$O byterun/meta.$O byterun/obj.$O byterun/parsing.$O\
-	byterun/signals.$O byterun/str.$O byterun/sys.$O byterun/terminfo.$O\
-	byterun/callback.$O byterun/weak.$O byterun/finalise.$O\
-	byterun/stacks.$O byterun/dynlink.$O byterun/backtrace_prim.$O\
-	byterun/backtrace.$O byterun/spacetime.$O byterun/afl.$O\
-	byterun/unix.$O byterun/bigarray.$O byterun/startup.$O\
-	byterun/startup_aux.$O byterun/freelist.$O byterun/major_gc.$O\
-	byterun/minor_gc.$O byterun/memory.$O byterun/roots.$O\
-	byterun/globroots.$O byterun/fail.$O byterun/signals_byt.$O\
-	byterun/printexc.$O byterun/fix_code.$O byterun/custom.$O\
-	byterun/compact.$O byterun/debugger.$O byterun/misc.$O\
-	byterun/prims.$O
+# The runtime first, in a mk of its own (mkfile.runtime).  mk walks every PATH
+# of the graph and not every node: with ocamlrun's 48 objects and their
+# headers below each of the .cmo files, that was 10^9 steps before the first
+# compile.  Here ocamlrun is a file that exists.
+all:V: dirs
+	mk $MKFLAGS -f mkfile.runtime
+	mk $MKFLAGS bytecode
 
-YACCOBJS=\
-	yacc/closure.$O\
-	yacc/error.$O\
-	yacc/lalr.$O\
-	yacc/lr0.$O\
-	yacc/main.$O\
-	yacc/mkpar.$O\
-	yacc/output.$O\
-	yacc/reader.$O\
-	yacc/skeleton.$O\
-	yacc/symtab.$O\
-	yacc/verbose.$O\
-	yacc/warshall.$O
-
-all:V: dirs $OCAMLRUN $STDLIB $OCAMLYACC lex/ocamllex tools/ocamldep tools/ocamlmklib ocamlc ocaml otherlibs/unix/unix.cma otherlibs/str/str.cma
+bytecode:V: $STDLIB lex/ocamllex tools/ocamldep tools/ocamlmklib ocamlc ocaml otherlibs/unix/unix.cma otherlibs/str/str.cma
 
 dirs:V:
 	for (i in $DIRS) mkdir -p $i
@@ -129,90 +106,6 @@ dirs:V:
 clean:V:
 	for (i in $DIRS byterun) rm -f $i/*.cm* $i/*.$O $i/*.a $i/*.c $i/*.ml $i/*.mli $i/*.h $i/*.output
 	rm -f ocaml ocamlc boot/ocamlrun boot/ocamlyacc boot/camlheader boot/camlheader_ur tools/ocamldep tools/ocamlmklib lex/ocamllex byterun/primitives
-
-# ---- the runtime: byterun, ocamlrun, and the unix/str stubs it links ----
-
-$OCAMLRUN: byterun/main.$O byterun/libcamlrun.a otherlibs/unix/libunix.a otherlibs/str/libstr.a
-	$LD -o $target $prereq
-
-byterun/libcamlrun.a: $BYTEOBJS
-	$AR vu $target $newprereq
-	$RANLIB $target
-
-byterun/%.$O: $OCSRC/byterun/%.c
-	$CC -c -o $target $RUNCFLAGS $OCSRC/byterun/$stem.c
-
-byterun/main.$O: $OCPLAN9/byterun/main.c
-	$CC -c -o $target $RUNCFLAGS $prereq
-
-byterun/prims.$O: byterun/prims.c
-	$CC -c -o $target $RUNCFLAGS $prereq
-
-byterun/prims.c: byterun/primitives
-	$OCPLAN9/tools/make-prims.rc byterun/primitives > $target
-
-byterun/primitives: $OCSRC/byterun/alloc.c $OCSRC/byterun/array.c $OCSRC/byterun/compare.c $OCSRC/byterun/extern.c $OCSRC/byterun/floats.c $OCSRC/byterun/gc_ctrl.c $OCSRC/byterun/hash.c $OCSRC/byterun/intern.c $OCSRC/byterun/interp.c $OCSRC/byterun/ints.c $OCSRC/byterun/io.c $OCSRC/byterun/lexing.c $OCSRC/byterun/md5.c $OCSRC/byterun/meta.c $OCSRC/byterun/obj.c $OCSRC/byterun/parsing.c $OCSRC/byterun/signals.c $OCSRC/byterun/str.c $OCSRC/byterun/sys.c $OCSRC/byterun/terminfo.c $OCSRC/byterun/callback.c $OCSRC/byterun/weak.c $OCSRC/byterun/finalise.c $OCSRC/byterun/stacks.c $OCSRC/byterun/dynlink.c $OCSRC/byterun/backtrace_prim.c $OCSRC/byterun/backtrace.c $OCSRC/byterun/spacetime.c $OCSRC/byterun/afl.c
-	sed -n -e 's/CAMLprim value \([a-z_][a-z0-9_]*\).*/\1/p' -e 's/^#define [A-Z_]* \(caml_unix_[a-z0-9_]*\).*/\1/p' $prereq $OCSRC/otherlibs/unix/*.c $OCSRC/otherlibs/str/*.c | sort | uniq > $target
-
-byterun/caml/version.h: $OCSRC/VERSION
-	$OCPLAN9/tools/make-version-header.rc $prereq > $target
-
-# ***UPSTREAM'S OWN sed, AND THE ONE HERE BEFORE IT WAS WRONG.***
-# `byterun/Makefile:167' is
-#
-#	sed -n -e '/^  /s/ \([A-Z]\)/ \&\&lbl_\1/gp' -e '/^}/q' caml/instruct.h
-#
-# which takes only lines INDENTED BY TWO SPACES -- the enumerators --
-# and the version here took every uppercase token between
-# `enum instructions {' and `};'.  That picks up three more: the
-# sentinel `FIRST_UNIMPLEMENTED_OP' (column 0, on the closing line) and
-# the `CAML_INTERNALS' and `CAML_INSTRUCT_H' of the `#endif' comments,
-# so `interp.c' answered
-#
-#	label 'lbl_FIRST_UNIMPLEMENTED_OP' used but not defined
-#
-# for each.  *Measured on the build host* by compiling byterun with gcc
-# -- `sys/lib/tests/hostkencc' territory, and a question a host compile
-# can answer soundly because it is about which labels the file names.
-# **Derive from the authority**: this is upstream's line, not a
-# reimplementation of it.
-byterun/caml/jumptbl.h: $OCSRC/byterun/caml/instruct.h
-	sed -n -e '/^  /s/ \([A-Z]\)/ \&\&lbl_\1/gp' -e '/^}/q' $prereq > $target
-
-# the generated headers and primitives must exist before any byterun object:
-# sys.c, interp.c and the rest include caml/version.h and caml/jumptbl.h, not
-# only prims.c, so every object takes them as prerequisites
-byterun/prims.$O: byterun/caml/version.h byterun/caml/jumptbl.h
-$BYTEOBJS: byterun/caml/version.h byterun/caml/jumptbl.h
-
-# ***AND THE UPSTREAM HEADERS TOO, WHICH COST A WHOLE VM ROUND.***  The two
-# lines above name only the GENERATED headers, so editing
-# `$OCSRC/byterun/caml/mlvalues.h' -- which every one of these objects
-# includes -- rebuilt NOTHING.  The run after that edit re-archived exactly
-# three objects, for unrelated reasons, and then reported the SAME crash,
-# which read as "the fix did not work" and was "the fix was not in the
-# build": this tree's own first rule about believing a result, through its
-# own `HFILES' trap.  *The tell was in the transcript* -- `a - byterun/
-# debugger.6', `misc.6', `prims.6' and nothing else after a header change.
-#
-# The list is taken from the directory at parse time rather than
-# transcribed, so it cannot go stale: 52 files today, and a header added
-# upstream is covered without an edit.
-CAMLHDRS=`{ls $OCSRC/byterun/caml/*.h}
-$BYTEOBJS: $CAMLHDRS
-
-RUNCFLAGS=-I$OCBLD/byterun -I$OCBLD/byterun/caml -I$OCSRC/byterun -I$OCSRC/byterun/caml -I$OCPLAN9/byterun/$objtype -I$OCPLAN9/byterun/caml -D_PLAN9_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -D_POSIX_SOURCE -DCAML_NAME_SPACE -Bc
-
-# ---- stage 0: ocamlyacc (C), installed into boot/ ----
-
-$OCAMLYACC: $YACCOBJS
-	$LD -o $target $prereq
-
-yacc/%.$O: $OCSRC/yacc/%.c yacc/version.h
-	$CC -c -o $target -I$OCBLD/yacc -I$OCPLAN9/byterun -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -D_POSIX_SOURCE -DCAML_NAME_SPACE -Bc $OCSRC/yacc/$stem.c
-
-yacc/version.h: $OCSRC/VERSION
-	echo '#define OCAML_VERSION "'^`{sed -e 1q $prereq | tr -d '\r'}^'"' > $target
 
 # ---- the stdlib, built by its own mkfile, then installed into boot/ ----
 
@@ -441,17 +334,9 @@ install:V: all
 	cp otherlibs/unix/unix.cma otherlibs/unix/unix.cmi $OCLIB
 	cp otherlibs/str/str.cma otherlibs/str/str.cmi $OCLIB
 
-otherlibs/unix/libunix.a:
-	cd otherlibs/unix
-	mk libunix.a
-
 otherlibs/unix/unix.cma:
 	cd otherlibs/unix
 	mk unix.cma
-
-otherlibs/str/libstr.a:
-	cd otherlibs/str
-	mk libstr.a
 
 otherlibs/str/str.cma:
 	cd otherlibs/str
