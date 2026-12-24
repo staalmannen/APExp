@@ -231,6 +231,10 @@ loop:
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z){
+			igen(n, Z);
+			break;
+		}
 		complex(n);
 		cgen(n, Z);
 		if(n->type == nil || (n->type->garb & GNORET) == 0)
@@ -707,4 +711,66 @@ bcomplex(Node *n, Node *c)
 	bool64(n);
 	boolgen(n, 1, Z);
 	return 0;
+}
+
+/* generate an inline block. return is converted to 
+   { .ret = val; goto End; } */
+void
+igen(Node *n, Node *nn)
+{
+	int r;
+	Type *rt;
+	Node *p, *ret, *val, *sub;
+	Node jmp, end, label;
+
+	jmp = end = label = znode;
+	end.complex = 1;
+
+	jmp.op = OGOTO;
+	jmp.left = &end;
+
+	label.op = OLABEL;
+	label.left = &end;
+
+	for(p = n->iblock->right; p != Z; p = p->right){
+		ret = p->left;
+		val = ret->left;
+
+		sub = &jmp;
+		if(nn != Z && val != Z) {
+			/*
+			 * `return v' becomes `nn = v', and nn need not have
+			 * the function's return type: tcom folds a cast of
+			 * the call into the call node, and `p += f()' hands
+			 * over a register typed like p.  A real call only
+			 * moves bits, so make both conversions explicit:
+			 * v to the declared return type (what the return
+			 * itself does), then to nn's type.  Each `return'
+			 * was type-checked as written when the backup copy
+			 * of the function was compiled.
+			 */
+			rt = iretype(n);
+			if(rt != T && !typesu[rt->etype]) {
+				val = new(OCAST, val, Z);
+				val->type = rt;
+				if(nn->type != T && !sametype(rt, nn->type)) {
+					val = new(OCAST, val, Z);
+					val->type = nn->type;
+				}
+			}
+			sub = new(OLIST, new(OAS, new(ODOTDOT, nn, Z), val), sub);
+		}
+		else if(val != Z)
+			sub = new(OLIST, new(OUSED, val, Z), sub);
+
+		*ret = *sub;
+	}
+	if(debug['_'] && debug['v'])
+		prtree(n->iblock->left, "igen");
+
+	r = canreach;
+	canreach = 1;
+	gen(n->iblock->left);
+	gen(&label);
+	canreach = r;
 }

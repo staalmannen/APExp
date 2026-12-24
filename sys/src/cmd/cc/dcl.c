@@ -1706,6 +1706,7 @@ revertdcl(void)
 		}
 		dclstack = d->link;
 		s = d->sym;
+		idecl(thisfnnode, d);
 		switch(d->val) {
 		case DMARK:
 			autoffset = d->offset;
