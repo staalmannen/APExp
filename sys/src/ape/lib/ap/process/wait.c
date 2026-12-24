@@ -100,6 +100,17 @@ ischild(const char *pid)
 }
 
 /*
+ * bash asks after every command, so this must not need a system call:
+ * with a stat each time, that was most of the time of a loop, and looking
+ * through /proc each time made one of 5000 commands take minutes.
+ */
+static int
+nokids(void)
+{
+	return _nkids <= 0 && _nokids == getpid();
+}
+
+/*
  * Can wait4(wpid) still get something, now or later?  await() knows,
  * but it says so only by blocking or not.
  */
@@ -117,12 +128,6 @@ haskids(pid_t wpid)
 	}
 	if(_nkids > 0)
 		return 1;
-	/*
-	 * bash asks after every command.  To look through /proc each time made
-	 * a loop of 5000 commands take minutes.
-	 */
-	if(_nokids == getpid())
-		return 0;
 	if((dp = opendir("/proc")) == NULL)
 		return 1;
 	r = 0;
@@ -212,8 +217,8 @@ wait4(pid_t wpid, int *status, int options, struct rusage *res)
 			 * child leaves its message before it disappears.
 			 */
 			if((options & WNOHANG) || wpid > 0)
-			if(pending() == 0){
-				if(!haskids(wpid) && pending() == 0){
+			if(nokids() || pending() == 0){
+				if(nokids() || !haskids(wpid) && pending() == 0){
 					errno = ECHILD;
 					return -1;
 				}
