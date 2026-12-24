@@ -38,6 +38,7 @@
  * fp -- the recursive, variadic and address-taken cases.
  */
 #include <stdio.h>
+#include <alloca.h>
 #include <string.h>
 #include <stdarg.h>
 
@@ -202,6 +203,43 @@ static inline void bump(int *p) { (*p)++; }
 /* 21: in a loop condition */
 static inline int more(int *p) { return (*p)-- > 0; }
 
+/* 22-24: space on the stack goes when the function returns, so a function
+ * that takes some is not expanded; a VLA in one that is not, beside one that is */
+static inline int
+stk(int n)
+{
+	char *p = alloca(n);
+	int i, t = 0;
+
+	for(i = 0; i < n; i += 1000)
+		p[i] = i/1000;
+	for(i = 0; i < n; i += 1000)
+		t += p[i];
+	return t;
+}
+
+static inline int
+vsumsq(int n)
+{
+	int v[n], i, t = 0;
+
+	for(i = 0; i < n; i++)
+		v[i] = sq(i);
+	for(i = 0; i < n; i++)
+		t += v[i];
+	return t + sizeof v/sizeof v[0];
+}
+
+static int
+invla(int n)
+{
+	int v[n], i;
+
+	for(i = 0; i < n; i++)
+		v[i] = sq(i) + vsumsq(3);
+	return v[n-1];
+}
+
 int
 main(void)
 {
@@ -280,6 +318,13 @@ main(void)
 	while(more(&x))
 		n++;
 	check(21, "call in a loop condition", n == 3 && x == -1);
+
+	n = 0;
+	for(x = 0; x < 20000; x++)
+		n += stk(10000);
+	check(22, "alloca in a loop, 200 MB in all", n == 20000*45);
+	check(23, "VLA in an inline function", vsumsq(4) == 18);
+	check(24, "inline calls beside a VLA", invla(5) == 24);
 
 	printf("inline-test: %d failure(s)\n", fails);
 	return fails;
