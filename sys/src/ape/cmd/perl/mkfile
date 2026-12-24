@@ -3,7 +3,13 @@ APE=$APEXPROOT/sys/src/ape
 <$APE/config
 TARG=perl
 
-OFILES=perlmain.$O op.$O perl.$O universal.$O
+# The extensions, linked in: there is no dlopen. mkext.pl has the same list
+# with their directories, and says so if the two differ.
+EXTS=DynaLoader attributes B Cwd DataDumper DigestMD5 DigestSHA Fcntl\
+	FileGlob HashUtil IO ListUtil MIMEBase64 mro Opcode POSIX Socket\
+	Storable SysHostname TimeHiRes TimePiece
+
+OFILES=perlmain.$O op.$O perl.$O universal.$O ${EXTS:%=ext-%.$O}
 
 LIB=$APEXPROOT/$objtype/lib/ape/libperl.a
 BIN=$APEXPROOT/$objtype/bin/ape
@@ -19,7 +25,7 @@ HFILES=../../../external/perl/config.h
 PERLSRC=../../../external/perl
 CFLAGS=-c -I$PERLSRC -D_POSIX_SOURCE -DHAVE_CONFIG_H -D_PLAN9_SOURCE -D_BSD_EXTENSION -DPERL_CORE
 
-CLEANFILES = *.c
+CLEANFILES = *.c miniperl ext
 
 %.$O: $PERLSRC/%.c
 	$CC $CFLAGS $prereq -o $target
@@ -36,63 +42,19 @@ perlmini.$O: $PERLSRC/perl.c
 universalmini.$O: $PERLSRC/universal.c
 	$CC $CFLAGS -DPERL_IS_MINIPERL -DPERL_EXTERNAL_GLOB $PERLSRC/universal.c -o $target
 
-# pm_to_blib is a MakeMaker marker file (records that .pm files were
-# copied to blib/). We skip the MakeMaker step: miniperl finds
-# ExtUtils::Miniperl directly via -I below, so just touch the marker.
-$PERLSRC/ext/ExtUtils-Miniperl/pm_to_blib: miniperl
-	touch $PERLSRC/ext/ExtUtils-Miniperl/pm_to_blib
+# Everything that perl's own build makes with miniperl: see mkext.pl.
+ext/made: miniperl mkext.pl
+	rm -rf ext
+	mkdir ext
+	./miniperl mkext.pl make $PERLSRC
+	touch $target
 
-# Generate perlmain.c via miniperl.
-# No DynaLoader: Plan9 has no dlopen; all extensions are linked statically
-# or omitted -- so writemain gets no extension arguments at all, and the
-# xs_init it produces has an empty body.
-#
-# Note the backslash: writemain's first argument is a *reference* to the
-# output file name (Miniperl.pm:21), and it writes perlmain.new and
-# renames it only after a clean close, so a failure leaves no truncated
-# file behind. A plain string there is not a file name -- it is an
-# extension to register, and the output goes to stdout. That is what
-# writemain("perlmain.c") did: it printed the whole file to the terminal
-# and emitted
-#
-#	newXS("perlmain.c::bootstrap", boot_perlmain.c, file);
-#
-# leaving cpp with "Can't open input file perlmain.c".
-#
-# -I paths explained:
-#   ExtUtils-Miniperl/lib  — ExtUtils::Miniperl (writemain)
-#   $PERLSRC/lib           — strict.pm, ExtUtils/Embed.pm, Config.pm stub, etc.
-#   dist/Exporter/lib      — Exporter.pm (used by ExtUtils::Miniperl)
-#   dist/PathTools/lib     — File::Spec (used by ExtUtils::Embed)
-#   dist/PathTools         — Cwd.pm, which File::Spec::Unix loads at its
-#                            line 4. It sits beside that dist's lib/
-#                            rather than in it, because a full build
-#                            copies it into lib/ instead. Safe under
-#                            miniperl: Cwd.pm:80 guards the XSLoader
-#                            call with defined &DynaLoader::boot_DynaLoader
-#                            and falls back to its pure-perl getcwd.
-#   dist/Carp/lib          — Carp.pm (used by warnings/strict chain)
-#   dist/constant/lib      — constant.pm, which File::Spec::Unix uses at
-#                            its line 115 ("use constant _fn_curdir").
-#
-# That is the whole closure. Following every use and require from
-# ExtUtils::Miniperl reaches four more names, and none of them loads
-# here: Scalar::Util is inside "if ($taint)" at File/Spec/Unix.pm:169,
-# XSLoader is behind the DynaLoader guard at Cwd.pm:80, and Errno and
-# ExtUtils::MakeMaker are in runtime error paths and POD examples. The
-# rest -- strict, warnings, vars, overload, re -- are built into the
-# interpreter and need no file.
-perlmain.c: miniperl $PERLSRC/ext/ExtUtils-Miniperl/pm_to_blib
-	./miniperl \
-		-I$PERLSRC/ext/ExtUtils-Miniperl/lib \
-		-I$PERLSRC/lib \
-		-I$PERLSRC/dist/Exporter/lib \
-		-I$PERLSRC/dist/PathTools/lib \
-		-I$PERLSRC/dist/PathTools \
-		-I$PERLSRC/dist/Carp/lib \
-		-I$PERLSRC/dist/constant/lib \
-		-MExtUtils::Miniperl \
-		-e 'writemain(\"perlmain.c")'
+# no -Iext/$stem: IO has a poll.h that includes <poll.h>
+ext-%.$O: ext/made
+	$CC -c -I$PERLSRC -D_POSIX_SOURCE -DHAVE_CONFIG_H -D_PLAN9_SOURCE -D_BSD_EXTENSION ext/$stem/$stem.c -o $target
+
+perlmain.c: miniperl mkext.pl
+	./miniperl mkext.pl main $PERLSRC $"EXTS
 
 # ---------------------------------------------------------------------
 # The module library.
@@ -109,19 +71,12 @@ perlmain.c: miniperl $PERLSRC/ext/ExtUtils-Miniperl/pm_to_blib
 # product now.
 PERLLIB=$APEXPROOT/sys/lib/perl
 
-# The dist/ and cpan/ trees that contain no .xs, so they need no
-# extension built. The fourteen that do -- ExtUtils-ParseXS, IO,
-# PathTools, Storable, threads, threads-shared, Compress-Raw-Bzip2,
-# Compress-Raw-Zlib, Digest-SHA, Encode, IPC-SysV, MIME-Base64,
-# Math-BigInt-FastCalc and Scalar-List-Utils -- are left out. Plan 9 has
-# no dlopen, so there would be nothing for XSLoader to load, and a .pm
-# that dies at bootstrap is worse than one that is simply absent: code
-# that probes with "eval { require X }" gets a truthful no either way,
-# and code that does not probe gets a clearer error.
-#
-# PathTools is the exception, handled separately below: File::Spec is
-# pure perl, and Cwd.pm has a pure-perl path it takes when DynaLoader is
-# absent (Cwd.pm:80). Both are needed by anything that touches paths.
+# The dist/ and cpan/ trees that have no C. mkext.pl installs the ones that
+# have, for the extensions that are linked in, and a few more from ext/.
+# The .pm of an extension that is not linked in stays out: one that dies in
+# XSLoader is worse than one that is not there. Those are Encode, threads,
+# threads-shared, Compress-Raw-*, IPC-SysV, Math-BigInt-FastCalc,
+# Unicode-*, re's debugger and the *DBM_Files.
 PUREDIST=\
 	cpan/Archive-Tar\
 	cpan/AutoLoader\
@@ -223,13 +178,12 @@ P9TAR=/$cputype/bin/tar
 
 # The trees overlay one another, which is what a real perl install does
 # too: every dist and cpan module ends up in the same privlib.
-perllib:V:	$BIN/$TARG
+perllib:V:	$BIN/$TARG miniperl ext/made
 	mkdir -p $PERLLIB
 	@{cd $PERLSRC/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
 	for(d in $PUREDIST)
 		@{cd $PERLSRC/$d/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
-	@{cd $PERLSRC/dist/PathTools/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
-	cp $PERLSRC/dist/PathTools/Cwd.pm $PERLLIB/Cwd.pm
+	./miniperl mkext.pl install $PERLSRC $PERLLIB
 	cp Config.pm $PERLLIB/Config.pm
 	# $PERLSRC/lib carries its own tests -- 84 .t files and four
 	# directories named t. Nothing else copied above has any. Depth
