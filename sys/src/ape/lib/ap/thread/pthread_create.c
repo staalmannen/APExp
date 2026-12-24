@@ -83,7 +83,12 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 	sigprocmask(SIG_BLOCK, NULL, &priv->sigset);
 	priv->detached = attr != NULL && *attr == PTHREAD_CREATE_DETACHED;
 	tag = (void *)priv;
-	pid = _RFORK(RFFDG|RFPROC|RFMEM|RFNOWAIT);
+	/*
+	 * No RFFDG: descriptors belong to the process. With a copy a file
+	 * opened after the thread began was not open in it, though _fdinfo,
+	 * which is shared, said so: zstd's readers got "Read error".
+	 */
+	pid = _RFORK(RFPROC|RFMEM|RFNOWAIT);
 	switch(pid){
 	case -1:
 		_syserrno();
@@ -125,9 +130,10 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
  * _getcwdmark, _printfmark, _dupmark, _dotdirmark, _tempmark,
  * _fdinfomark, _umaskmark, _bufmark, _rdevmark and _selregmark.
  * 2: detached threads, and pthread_join from any thread.
+ * 4: descriptors are shared.
  */
 int
 _pthreadmark(void)
 {
-	return 3;
+	return 4;
 }

@@ -50,7 +50,9 @@ OFILES=\
 
 ZSTDSOURCE=../../../external/zstd
 
-DEFS=-DZSTD_DISABLE_ASM -DZSTD_NO_INLINE -DPlan9
+# ZSTD_MULTITHREAD must be what cmd/zstd has: that sets the number of workers,
+# which a library without it refuses, and then nothing is compressed
+DEFS=-DZSTD_MULTITHREAD -DZSTD_DISABLE_ASM -DZSTD_NO_INLINE -DPlan9
 
 # EXCLUDE=
 

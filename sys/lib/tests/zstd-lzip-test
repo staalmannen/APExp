@@ -1,0 +1,71 @@
+#!/bin/rc
+# zstd-lzip-test: zstd and lzip, round trips and the refusal of damaged files.
+# zstd's program asked its library for threads that it was built without
+# ("error 11 : Unsupported parameter"), and so compressed nothing at all.
+# Prints PASS or FAIL for each; the exit status is the number of failures.
+rfork ne
+tests=`{pwd}
+golden=$tests/../../src/external/zstd/tests/golden-decompression
+xzfiles=$tests/../../src/external/xz/tests/files
+fail=()
+dir=/tmp/zstd-lzip.$pid
+mkdir -p $dir
+cd $dir
+fn ok {	# status name...
+	if(~ $1 '')
+		echo PASS $*(2-)
+	if not {
+		echo FAIL $*(2-) '('^$1^')'
+		fail=($fail x)
+	}
+}
+fn refused {	# status name...
+	if(~ $1 '')
+		ok accepted $*(2-)
+	if not
+		ok '' $*(2-)
+}
+cat $tests/*.c >a
+for(o in -1 -9 -19 -T1 -T3 --long){
+	rm -f a.zst b
+	zstd -q -f $o a -o a.zst && zstd -q -d -f a.zst -o b && cmp a b
+	r=$"status
+	ok $r zstd $o
+}
+zstd -q <a | zstd -q -d >b
+cmp a b
+r=$"status
+ok $r zstd in a pipe
+dd 'if=a.zst' 'of=cut' 'bs=1000' 'count=3' >[2]/dev/null
+zstd -q -t cut >[2]/dev/null
+r=$"status
+refused $r zstd: a cut file is refused
+for(f in $golden/*.zst){
+	zstd -q -t $f
+	r=$"status
+	ok $r zstd: `{basename $f}
+}
+for(f in $golden^-errors/*.zst){
+	zstd -q -t $f >[2]/dev/null
+	r=$"status
+	refused $r zstd: `{basename $f} is refused
+}
+for(o in -0 -6 -9){
+	rm -f a.lz b
+	lzip $o -c <a >a.lz && lzip -d -c <a.lz >b && cmp a b
+	r=$"status
+	ok $r lzip $o
+}
+lzip -t $xzfiles/good-1-v1.lz
+r=$"status
+ok $r lzip: good-1-v1.lz
+for(f in $xzfiles/bad-1-v1*.lz){
+	lzip -t $f >[2]/dev/null
+	r=$"status
+	refused $r lzip: `{basename $f} is refused
+}
+cd $tests
+rm -rf $dir
+echo $#fail failures
+if(~ $#fail 0) exit ''
+exit $#fail

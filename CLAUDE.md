@@ -312,7 +312,7 @@ paid once and not on every import.
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
 `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
-`pthread-join-test`, `fork-thread-test`, `pthread-exit-test`,
+`pthread-join-test`, `pthread-fd-test` (threads SHARE descriptors), `fork-thread-test`, `pthread-exit-test`,
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
@@ -912,7 +912,7 @@ reports a lie shaped like the platform's answer), and
 `mkrecipe-probe/`, which is a whole mk DIRECTORY because the question is
 what `mk` hands `rc` (`mk -k all`; `-k` is not optional).
 
-**Shell and Tcl** — `bash-pipestatus-test.sh`, `chicken-test.scm`, `ocaml-ladder`, `ocaml-suite`,
+**Shell and Tcl** — `bash-pipestatus-test.sh`, `chicken-test.scm`, `zstd-lzip-test`, `ocaml-ladder`, `ocaml-suite`,
 `re2c-test.re`, `muon`, `bash-fdloop-test.sh`, `bash-comsub-test.sh` (a
 BISECT, not a test: read `/tmp/comsub.log`, not the exit status),
 `execfd-test.sh`; `bacon-test.bac` (the first BASIC test, because BaCon
@@ -3025,7 +3025,7 @@ silent:
   to call it a fault is GNU xz refusing an APExp stream, and nothing
   on the VM can ask that — **the direction that IS measured is
   foreign → APExp, and it now works.** `unarj` lists a 1MB archive
-  correctly; unace, zstd and clzip untried.
+  correctly; zstd and lzip pass `zstd-lzip-test`; unace untried.
   **`pcc -9` is NOT available as an A/B**: one package rebuilt under
   the old layout rule against a `-J` libap is the silent ABI split, so
   it cannot separate "`-J` broke it" from "it never worked".

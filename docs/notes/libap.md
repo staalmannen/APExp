@@ -4814,3 +4814,12 @@ program, which used to spin, would now sleep for ever.
 - **`putenv`/`setenv` on an `environ` that is not ours.** A program may point
   `environ` at its own array (`env -i` does); it is copied before it is grown.
 - **`getenv` with `environ` NULL** faulted.
+
+### Threads share descriptors
+
+`pthread_create` rforked with `RFFDG`, so a thread had a copy of the table as
+it was then, while `_fdinfo`, being data, was shared: a file opened later was
+"open" for `read()` and not for the kernel. zstd makes its pool of readers
+first and opens the file after: "Read error" for every file, and only for
+files, a pipe being fd 0. Without `RFFDG` the table is the process's, as POSIX
+has it. `pthread-fd-test`; `_pthreadmark()` is 4.
