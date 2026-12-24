@@ -1,0 +1,21 @@
+APEXPROOT=../../../../..
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+# gzip with GNU's options, over zlib. Plan 9's own has no -d.
+LIB=$APEXPROOT/$objtype/lib/ape/libz.a
+TARG=gzip
+OFILES=gzip.$O
+
+BIN=$APEXPROOT/$objtype/bin/ape
+<$APEXPROOT/sys/src/cmd/mkone
+
+CC=pcc
+LD=pcc
+CFLAGS=-c
+
+install:V:	names
+
+# the program goes by the name it is called with
+names:V:	$BIN/$TARG
+	for(i in gunzip zcat) cp $BIN/$TARG $BIN/$i

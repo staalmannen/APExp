@@ -37,6 +37,7 @@ TARG= \
 		chroot\
 		cols\
 		dc\
+		find\
 		kill\
 		rev\
 		setsid\
@@ -50,7 +51,7 @@ TARG= \
 		xargs\
 		xinstall
 
-# Off, and sbase's own: bc, cron, ed, find, flock, getconf, hostname,
+# Off, and sbase's own: bc, cron, ed, flock, getconf, hostname,
 # logger, nice, renice. No trailing backslashes here -- these are past
 # the end of TARG, and a comment line ending in one continues onto the
 # next line.

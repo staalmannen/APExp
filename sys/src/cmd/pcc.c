@@ -111,7 +111,17 @@ main(int argc, char *argv[])
 		case 's':
 			break;
 		case 'g':
-			gflag = 1;
+			/*
+			 * -g is what every configure compiles with, so it has to
+			 * link a program that runs; the symbols acid reads are
+			 * always there.  -gdwarf, -gdwarf-4: ELF with DWARF, for
+			 * tools elsewhere.  -g3, -ggdb: as -g.
+			 */
+			if(*_args){
+				if(strncmp(_args, "dwarf", 5) == 0)
+					gflag = 1;
+				_args = "";
+			}
 			break;
 		case 'L':
 			lib = ARGF();
@@ -409,12 +419,12 @@ main(int argc, char *argv[])
 	if(objs.n == 0)
 		fatal("no files to compile or load");
 	/*
-	 * -g asks for debugging output, which now means ELF64 with DWARF
+	 * -gdwarf asks for debugging output, which now means ELF64 with DWARF
 	 * straight from the linker. It used to mean something else: the
 	 * compiler wrote a .dwtypes type-info sidecar per object and a
 	 * post-link pass, dw2elf, folded a.out plus sidecars into ELF64.
 	 * dw2elf was removed once the linkers could emit ELF themselves,
-	 * but pcc kept exec'ing it, so -g failed outright.
+	 * but pcc kept exec'ing it, so it failed outright.
 	 *
 	 * Only 6l reads -H5 as ELF64. Every other linker already had a
 	 * meaning for that number -- ipaq on 5l, sgi elf on vl, blue gene
@@ -426,7 +436,7 @@ main(int argc, char *argv[])
 		if(strcmp(ot->ld, "6l") == 0)
 			append(&ldargs, "-H5");
 		else
-			fprint(2, "cc: -g: no ELF output for %s; "
+			fprint(2, "cc: -gdwarf: no ELF output for %s; "
 				"linking normally\n", ot->name);
 	}
 	ccpath = smprint("/bin/%s", ot->cc);

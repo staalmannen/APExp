@@ -807,6 +807,8 @@ writelines(void)
 			Prog *q;
 			for(q = cursym; q != P; q = q->link) {
 				if(q != cursym && q->as == ATEXT) break;
+				if(q->line == 0)
+					continue;	/* no line of its own: stays with the one before */
 				lh = searchhist(q->line);
 
 			if (lh == nil) {

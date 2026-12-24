@@ -108,3 +108,8 @@ sys/lib/tests/.makectx-xcheck.d/
 /sys/src/ape/cmd/perl/ext/
 /sys/src/ape/cmd/perl/miniperl
 /sys/src/ape/cmd/perl/perlmain.c
+# made by cmd/autotools
+/sys/src/ape/cmd/autotools/build/
+/sys/lib/ape/autoconf/
+/sys/lib/ape/automake-*/
+/sys/lib/ape/aclocal*/
