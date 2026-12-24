@@ -36,7 +36,7 @@ _ARCHS=	386\
 all:V:
 
 install:V:
-	rm -f $objtype/lib/ape/*
+	rm -rf $objtype/lib/ape/*
 	for (i in $_ARCHS)
 		@{ mkdir -p $i/lib/ape/ ; mkdir -p $i/bin/ape }
 	rfork n
