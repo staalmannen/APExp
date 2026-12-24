@@ -107,20 +107,21 @@ cd $tests
 # 2. the four support programs. Built here rather than by the mkfile
 #    because they belong to the suite, not to the shell.
 built = ()
-for(p in recho zecho printenv xcase){
-	if(! test -f $p){
-		if(pcc -o $p ../support/$p.c >[2]/dev/null)
-			built = ($built $p)
+# not `p': rc exports it, and attr.tests looks at one
+for(helper in recho zecho printenv xcase){
+	if(! test -f $helper){
+		if(pcc -o $helper ../support/$helper.c >[2]/dev/null)
+			built = ($built $helper)
 		if not
-			echo 'bash-runtests: WARNING could not build' $p >[1=2]
+			echo 'bash-runtests: WARNING could not build' $helper >[1=2]
 	}
 }
 if(! ~ $#built 0)
 	echo 'bash-runtests: built' $built
 
-for(p in recho zecho printenv xcase)
-	if(! test -f $p)
-		echo 'bash-runtests: WARNING' $p 'is missing; some tests will misreport' >[1=2]
+for(helper in recho zecho printenv xcase)
+	if(! test -f $helper)
+		echo 'bash-runtests: WARNING' $helper 'is missing; some tests will misreport' >[1=2]
 
 # 3. PATH must name this directory ABSOLUTELY, and that is a fourth
 #    silently-failing precondition rather than a refinement.

@@ -1005,7 +1005,9 @@ pexpr:
 	}
 |	pexpr '(' zelist ')'
 	{
-		if($1->op == ONAME && $1->class == CEXTERN && $3 != Z
+		/* as with gcc: any `alloca' but a static one is the compiler's */
+		if($1->op == ONAME && $3 != Z
+		&& ($1->class == CEXTERN || $1->class == CGLOBL)
 		&& gdynstk != nil && strcmp($1->sym->name, "alloca") == 0) {
 			$$ = allocanode($3);
 		} else {
