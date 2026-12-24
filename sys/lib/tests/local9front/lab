@@ -86,6 +86,7 @@ mkdir -p /dev/pts; mount -t devpts -o ptmxmode=666 devpts /dev/pts
 for k in $(cat /kmod/order); do insmod /kmod/$k.ko; done
 mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 host /host
 mount -t ext4 -o noatime /dev/vda /r
+[ -e /r/.ours ] || { chown -R 0:0 /r; touch /r/.ours; }	# the image has the uids of the host
 hostname cirno
 ifconfig lo 127.0.0.1 up; ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up; route add default gw 10.0.2.2
 echo "=== up $(uname -r) ==="
