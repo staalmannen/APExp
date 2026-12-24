@@ -316,7 +316,7 @@ paid once and not on every import.
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
-**libap** — `locale-test`, `sigset-test`, `posix-spawn-test`,
+**libap** — `fdleak-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
 `asyncconnect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
@@ -4010,21 +4010,16 @@ grep's "am I writing to the file I am reading" check (`SAME_INODE`
 against stdout) now actually RUNS against the terminal instead of being
 skipped as a non-regular file. Recorded, not measured.
 
-**bash's suite**: `PASS 49 / REAL 36 / WARNONLY 1` of 86 files, from 0
-passing. ~950 of the 1015 remaining differing lines are platform limits —
+**bash's suite**: 57 of 86 files clean, 898 differing lines, on 9front
+in the lab (`docs/notes/bash.md`; the numbers below are the run before). ~950 of the 1015 remaining differing lines are platform limits —
 JOB_CONTROL (no `tcsetpgrp`/`tcgetpgrp`, no foreground process group),
 process substitution (`/dev/fd` absent and `/fd` has the wrong semantics
 for a child), no dlopen, `/etc` absent, whole-second mtimes, `/dev/tty`,
 `mkfifo`, symlinks, hard links, and a `/bin/p` name collision.
-**What is NOT attributed is about seven files and ~65 lines**, and that
-list is the place for the next bash round to start rather than
-re-deriving: `run-invocation` 6 (almost certainly `TRANSLATABLE_STRINGS`,
-the capability-present-and-not-declared shape a seventh time),
-`run-intl` 5 (`LC_NUMERIC` not taking effect — possibly ours),
-`run-posixpat` 15 (every line is expected output ABSENT, which is what a
-missing capability looks like), `run-nquote` 16, `run-lastpipe` 14,
-`run-heredoc` 8, `run-attr` 2 (a variable marked exported that should not
-be), and `wait: usage` in two files.
+**All of it is attributed now**: five of the seven files that were not
+were real bugs, in bash's `nojobs.c` and `sm_loop.c`, in its `config.h` and in
+libap; what is left needs job control, `<( )`, `/dev/fd`, dlopen, links, another
+locale, `ulimit -n`, or a file of `/etc`.
 
 **vts**: the session works end to end — bash on a real `cons`, raw mode,
 readline, tab completion, arrow keys, `$TERM=vt100`, LNM for the `\n`

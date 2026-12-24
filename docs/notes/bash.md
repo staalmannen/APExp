@@ -2258,3 +2258,11 @@ to be real and cheap.* **The big blocks will not move without
   and there is no de_DE; charsets other than UTF-8 are not there either.
 - **`wait: usage`** in `run-assoc`, `run-array`: `wait -n` and `-p`, which
   bash itself has only with job control.
+- **`run-attr`**: the harness. rc's `for(p in ...)` exports `p`, and the test
+  asks about `p`.
+- **`run-vredir`**: `ulimit -n 6`, which APE accepts and nothing enforces.
+  **`run-nameref`**: a coprocess's descriptor is 62 where Linux gives 63.
+
+57 of 86 files are clean, 898 lines differ, on 9front in the lab. The largest
+(jobs 174, glob-bracket 103, builtins 85, func 70) are job control, loadable
+builtins and `<( )`, one syntax error of which ends a whole script.

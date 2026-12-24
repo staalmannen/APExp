@@ -71,6 +71,11 @@ typedef long ssize_t;
 #define	_SC_VERSION		10	/* this version */
 #define _SC_LOGIN_NAME_MAX	11	/* max length of a login name */
 #define _SC_PAGESIZE		12
+#define _SC_PAGE_SIZE		_SC_PAGESIZE
+#define _SC_NPROCESSORS_CONF	13
+#define _SC_NPROCESSORS_ONLN	14
+#define _SC_PHYS_PAGES		15	/* of _SC_PAGESIZE bytes */
+#define _SC_AVPHYS_PAGES	16
 
 /* pathconf argument */
 #define _PC_LINK_MAX		1

@@ -52,11 +52,18 @@ _getpw(int *pnum, char **pname, char **plist)
 		if((au = (char *)malloc(length+2)) == NULL)
 			return 0;
 		f = open(admusers, O_RDONLY);
-		if(f < 0)
+		if(f < 0){
+			free(au);
+			au = NULL;
 			return 0;
+		}
 		n = read(f, au, length);
-		if(n < 0)
+		close(f);
+		if(n < 0){
+			free(au);
+			au = NULL;
 			return 0;
+		}
 		au[n] = 0;
 	}
 	mem = nil;
