@@ -1574,6 +1574,13 @@ commas(Com *com, Node *n)
 		return commas(com, n->right);
 
 	case OFUNC:
+		/*
+		 * an expanded call has its own copy of the arguments, and
+		 * these are not evaluated: moved in front of the statement,
+		 * the c++ of f((c++, x)) would be done twice.
+		 */
+		if(n->iblock != Z)
+			return n;
 		n->left = commas(com, n->left);
 		n->right = comargs(com, n->right);
 		return n;
