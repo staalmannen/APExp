@@ -17,8 +17,7 @@ HELLSRC=../../../external/auto_hell
 LD=pcc
 CC=pcc
 
-CFLAGS=-Fw -B -c -I$HELLSRC/satan -I$HELLSRC/macros -I$HELLSRC/demiurge\
-	-D_SC_NPROCESSORS_ONLN=1 
+CFLAGS=-Fw -B -c -I$HELLSRC/satan -I$HELLSRC/macros -I$HELLSRC/demiurge
 
 
 satan-%.$O: $HELLSRC/satan/%.c

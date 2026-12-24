@@ -346,6 +346,24 @@ nested(char *b, int k)
 	return r;
 }
 
+/* cases 30, 31: what is returned is a pointer to an array, or to a function */
+static int rows[3][4] = { {0, 1, 2, 3}, {10, 11, 12, 13}, {20, 21, 22, 23} };
+
+static inline int
+(*row(int n))[4]
+{
+	return &rows[n];
+}
+
+static int twice(char c) { return 2 * c; }
+static int thrice(char c) { return 3 * c; }
+
+static inline int
+(*pick(int n))(char)
+{
+	return n == 2 ? twice : thrice;
+}
+
 int
 main(void)
 {
@@ -455,6 +473,9 @@ main(void)
 
 	check(28, "expanded in an inner block", inner(buf, 3) == 304 + 7);
 	check(29, "expanded in an inner block of an expansion", nested(buf, 4) == 4*0x55);
+
+	check(30, "returns a pointer to an array", (*row(2))[3] == 23 && row(1)[1][0] == 20);
+	check(31, "returns a pointer to a function", pick(2)(7) == 14 && (*pick(3))(7) == 21);
 
 	printf("inline-test: %d failure(s)\n", fails);
 	return fails;

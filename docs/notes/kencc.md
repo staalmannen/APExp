@@ -3683,7 +3683,9 @@ And of the instrument: `hostkencc.sh --probe` does not refresh `out/bin`. The
 
 ### Three more, found by QuickTS (`inline-test` 26-29)
 
-All in `cc/inl.c`, all silent, all from names and places of variables:
+All in `cc/inl.c`, all silent, all from names and places of variables (a fourth,
+loud, came from cpfe's C: `markinl` refused a function that returns a pointer to
+an array or to a function, cases 30 and 31):
 
 - **An argument was taken for a local of the function.** `replaydcl()` moves
   the nodes of a local to its new place and knows them by name and offset. In
@@ -3695,6 +3697,9 @@ All in `cc/inl.c`, all silent, all from names and places of variables:
   caller's blocks are closed, so `autoffset` was past the outermost block only,
   and a call in a loop body wrote over that body's variables. It starts at
   `stkoff`, and a call inside an expansion starts below all of that expansion.
+
+One symptom to know: a `bison` built by the old compiler loops for ever in
+`resolve_sr_conflict` on objc's `yacc.ym`.
 
 **What was built with inline expansion before this has to be built again**;
 `mk` does not know that the compiler changed, so `mk distclean` first.
