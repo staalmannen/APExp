@@ -18,7 +18,7 @@ PROGS=autoconf autoheader autom4te autoreconf autoscan autoupdate ifnames\
 all:V:	build/made
 
 build/made:	build.sh
-	sh build.sh $ACSRC $AMSRC build
+	sh build.sh $ACSRC $AMSRC build $APEXPROOT/$cputype/bin/ape
 
 install:V:	build/made
 	mkdir -p $BIN $LIB
