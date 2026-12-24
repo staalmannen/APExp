@@ -915,12 +915,18 @@ CFLAGS=-c $DEFS $INCS
 # name inside `apexp-sh' is whatever the union resolves it to, and
 # Plan 9's own flags are the ones most likely to be missing.
 #
-# So no external command at all: the directory list is known
-# statically, `mkdir -p' is idempotent, and one exec per compile is
-# nothing beside 513 runs of pcc.
-%.$O: $PHPSRC/%.c
+# So the directory list is known statically.  `mkdir -p' stood in every
+# compile until 9front's own, which a plain `mk install' finds first, failed:
+# `can't create Zend: file already exists', another compile having made it a
+# moment before.  The directories are made once now, ahead of all of them.
+$OFILES: objdirs.made
+
+objdirs.made:
 	mkdir -p $OBJDIRS
-	$CC $CFLAGS $prereq -o $target
+	echo >$target
+
+%.$O: $PHPSRC/%.c
+	$CC $CFLAGS $PHPSRC/$stem.c -o $target
 
 %.$O: %.c
 	$CC $CFLAGS $stem.c
@@ -939,8 +945,7 @@ CFLAGS=-c $DEFS $INCS
 # sweep of all 513 objects against the vendored tree found this as the
 # ONLY name that does not resolve.
 ext/json/json_parser.$O: $PHPSRC/ext/json/json_parser.tab.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS -I$PHPSRC/ext/json $prereq -o $target
+	$CC $CFLAGS -I$PHPSRC/ext/json $PHPSRC/ext/json/json_parser.tab.c -o $target
 
 
 # ------------------------------------------------------------------
@@ -991,136 +996,104 @@ KECCAKFLAGS=-DKeccakP200_excluded -DKeccakP400_excluded\
 
 
 ext/pcre/pcre2lib/pcre2_auto_possess.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_auto_possess.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_auto_possess.c -o $target
 
 ext/pcre/pcre2lib/pcre2_chartables.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_chartables.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_chartables.c -o $target
 
 ext/pcre/pcre2lib/pcre2_chkdint.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_chkdint.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_chkdint.c -o $target
 
 ext/pcre/pcre2lib/pcre2_compile.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_compile.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_compile.c -o $target
 
 ext/pcre/pcre2lib/pcre2_config.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_config.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_config.c -o $target
 
 ext/pcre/pcre2lib/pcre2_context.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_context.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_context.c -o $target
 
 ext/pcre/pcre2lib/pcre2_convert.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_convert.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_convert.c -o $target
 
 ext/pcre/pcre2lib/pcre2_dfa_match.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_dfa_match.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_dfa_match.c -o $target
 
 ext/pcre/pcre2lib/pcre2_error.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_error.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_error.c -o $target
 
 ext/pcre/pcre2lib/pcre2_extuni.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_extuni.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_extuni.c -o $target
 
 ext/pcre/pcre2lib/pcre2_find_bracket.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_find_bracket.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_find_bracket.c -o $target
 
 ext/pcre/pcre2lib/pcre2_jit_compile.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_jit_compile.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_jit_compile.c -o $target
 
 ext/pcre/pcre2lib/pcre2_maketables.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_maketables.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_maketables.c -o $target
 
 ext/pcre/pcre2lib/pcre2_match.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_match.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_match.c -o $target
 
 ext/pcre/pcre2lib/pcre2_match_data.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_match_data.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_match_data.c -o $target
 
 ext/pcre/pcre2lib/pcre2_newline.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_newline.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_newline.c -o $target
 
 ext/pcre/pcre2lib/pcre2_ord2utf.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_ord2utf.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_ord2utf.c -o $target
 
 ext/pcre/pcre2lib/pcre2_pattern_info.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_pattern_info.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_pattern_info.c -o $target
 
 ext/pcre/pcre2lib/pcre2_script_run.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_script_run.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_script_run.c -o $target
 
 ext/pcre/pcre2lib/pcre2_serialize.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_serialize.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_serialize.c -o $target
 
 ext/pcre/pcre2lib/pcre2_string_utils.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_string_utils.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_string_utils.c -o $target
 
 ext/pcre/pcre2lib/pcre2_study.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_study.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_study.c -o $target
 
 ext/pcre/pcre2lib/pcre2_substitute.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_substitute.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_substitute.c -o $target
 
 ext/pcre/pcre2lib/pcre2_substring.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_substring.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_substring.c -o $target
 
 ext/pcre/pcre2lib/pcre2_tables.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_tables.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_tables.c -o $target
 
 ext/pcre/pcre2lib/pcre2_ucd.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_ucd.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_ucd.c -o $target
 
 ext/pcre/pcre2lib/pcre2_valid_utf.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_valid_utf.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_valid_utf.c -o $target
 
 ext/pcre/pcre2lib/pcre2_xclass.$O: $PHPSRC/ext/pcre/pcre2lib/pcre2_xclass.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $PCRE2FLAGS $prereq -o $target
+	$CC $CFLAGS $PCRE2FLAGS $PHPSRC/ext/pcre/pcre2lib/pcre2_xclass.c -o $target
 
 ext/hash/hash_sha3.$O: $PHPSRC/ext/hash/hash_sha3.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $KECCAKFLAGS $prereq -o $target
+	$CC $CFLAGS $KECCAKFLAGS $PHPSRC/ext/hash/hash_sha3.c -o $target
 
 ext/hash/sha3/generic64lc/KeccakHash.$O: $PHPSRC/ext/hash/sha3/generic64lc/KeccakHash.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $KECCAKFLAGS $prereq -o $target
+	$CC $CFLAGS $KECCAKFLAGS $PHPSRC/ext/hash/sha3/generic64lc/KeccakHash.c -o $target
 
 ext/hash/sha3/generic64lc/KeccakP-1600-opt64.$O: $PHPSRC/ext/hash/sha3/generic64lc/KeccakP-1600-opt64.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $KECCAKFLAGS $prereq -o $target
+	$CC $CFLAGS $KECCAKFLAGS $PHPSRC/ext/hash/sha3/generic64lc/KeccakP-1600-opt64.c -o $target
 
 ext/hash/sha3/generic64lc/KeccakSponge.$O: $PHPSRC/ext/hash/sha3/generic64lc/KeccakSponge.c
-	mkdir -p $OBJDIRS
-	$CC $CFLAGS $KECCAKFLAGS $prereq -o $target
+	$CC $CFLAGS $KECCAKFLAGS $PHPSRC/ext/hash/sha3/generic64lc/KeccakSponge.c -o $target
 
 # mkone's `clean' is `rm -f *.[$OS] ...', which cannot see an object in
 # a subdirectory -- and 512 of the 513 here are in one.  Overriding it
 # means repeating what it does, the same as `cmd/bash/mkfile'.
 clean:V:
 	rm -rf TSRM Zend ext main sapi
-	rm -f *.[$OS] [$OS].out $TARG
+	rm -f *.[$OS] [$OS].out $TARG objdirs.made
