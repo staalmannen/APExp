@@ -55,7 +55,7 @@ sockproto(char *proto)
 static int
 filladdrinfo(char *s, struct addrinfo *a, struct addrinfo *h)
 {
-	struct sockaddr sa;
+	struct sockaddr_storage sa;	/* a sockaddr_in6 does not fit in a sockaddr */
 	char *p, *q;
 
 	if(*s != '/')
@@ -97,6 +97,37 @@ filladdrinfo(char *s, struct addrinfo *a, struct addrinfo *h)
 	return 0;
 }
 
+/*
+ * The same service at the IPv6 loopback.  With AI_PASSIVE there is only the
+ * IPv4 `any': announced, it takes the calls of IPv6 too, and a program that
+ * was given both would find the port in use by itself.
+ */
+static struct addrinfo*
+also6(struct addrinfo *a)
+{
+	struct addrinfo *b;
+	struct sockaddr_in6 *in6;
+
+	b = malloc(sizeof *b);
+	in6 = malloc(sizeof *in6);
+	if(b == 0 || in6 == 0){
+		free(b);
+		free(in6);
+		return 0;
+	}
+	*b = *a;
+	b->ai_next = 0;
+	b->ai_canonname = 0;
+	b->ai_family = AF_INET6;
+	b->ai_addr = (struct sockaddr*)in6;
+	b->ai_addrlen = sizeof *in6;
+	memset(in6, 0, sizeof *in6);
+	in6->sin6_family = AF_INET6;
+	in6->sin6_port = ((struct sockaddr_in*)a->ai_addr)->sin_port;
+	in6->sin6_addr = in6addr_loopback;
+	return b;
+}
+
 int
 getaddrinfo(const char *node, const char *serv, const struct addrinfo *hints, struct addrinfo **res)
 {
@@ -104,7 +135,7 @@ getaddrinfo(const char *node, const char *serv, const struct addrinfo *hints, st
 	struct addrinfo *a, *head, **tail;
 	char buf[1024];
 	const char *proto;
-	int n, fd, err;
+	int n, fd, err, both;
 
 	if(res != 0)
 		*res = 0;
@@ -142,6 +173,7 @@ getaddrinfo(const char *node, const char *serv, const struct addrinfo *hints, st
 			return EAI_NONAME;
 		serv = "0";
 	}
+	both = node == 0 && hints->ai_family == AF_UNSPEC && (hints->ai_flags & AI_PASSIVE) == 0;
 	if(node == 0){
 		if(hints->ai_flags & AI_PASSIVE)
 			node = "*";
@@ -187,6 +219,20 @@ getaddrinfo(const char *node, const char *serv, const struct addrinfo *hints, st
 		}
 	}
 	close(fd);
+
+	if(both){
+		struct addrinfo *last = 0;
+
+		for(a = head; a != 0 && a->ai_family == AF_INET; a = a->ai_next)
+			last = a;
+		n = a == 0;	/* nothing of IPv6 yet */
+		for(a = head; n && a != 0; a = a->ai_next){
+			if((*tail = also6(a)) != 0)
+				tail = &(*tail)->ai_next;
+			if(a == last)
+				break;
+		}
+	}
 
 	if(head == 0)
 		return EAI_NODATA;

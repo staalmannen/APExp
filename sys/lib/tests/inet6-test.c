@@ -14,6 +14,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <netdb.h>
 
 int nfail;
 
@@ -78,6 +79,30 @@ caller(int server, char *s, int n)
 	return 0;
 }
 
+/* getaddrinfo with no host: an address of each family */
+char*
+nohost(int passive, char *s)
+{
+	struct addrinfo h, *a, *p;
+	int n4 = 0, n6 = 0;
+
+	memset(&h, 0, sizeof h);
+	h.ai_socktype = SOCK_STREAM;
+	if(passive)
+		h.ai_flags = AI_PASSIVE;
+	if(getaddrinfo(0, "80", &h, &a) != 0)
+		return 0;
+	for(p = a; p != 0; p = p->ai_next){
+		if(p->ai_family == AF_INET && ((struct sockaddr_in*)p->ai_addr)->sin_port == htons(80))
+			n4++;
+		if(p->ai_family == AF_INET6 && ((struct sockaddr_in6*)p->ai_addr)->sin6_port == htons(80))
+			n6++;
+	}
+	freeaddrinfo(a);
+	sprintf(s, "%d of IPv4, %d of IPv6", n4, n6);
+	return s;
+}
+
 int
 main(void)
 {
@@ -104,6 +129,8 @@ main(void)
 		printf("SKIP 3 no ::1 here\n");
 	else
 		eq(s, "::1", "3 of an AF_INET6 one");
+	/* with AI_PASSIVE only one on Plan 9, whose `*' is both; see getaddrinfo.c */
+	eq(nohost(0, m), "1 of IPv4, 1 of IPv6", "4 no host");
 	printf("%d failures\n", nfail);
 	return nfail;
 }
