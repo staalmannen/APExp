@@ -1,5 +1,5 @@
 #!/bin/sh
-# build.sh ACSRC AMSRC DIR -- autoconf and automake, ready to copy, in DIR:
+# build.sh ACSRC AMSRC DIR BIN -- autoconf and automake, ready to copy, in DIR:
 #
 #	DIR/bin		the commands
 #	DIR/lib		what goes to /sys/lib/ape
@@ -8,8 +8,15 @@
 # the same on every architecture: scripts with names filled in, and autoconf's
 # macros read once by m4 and dumped ("frozen"), for m4 to start from.
 # Frozen files belong to the m4 that made them: build this again after m4.
+#
+# BIN is where APExp's commands are. `mk install' in a plain 9front window has
+# 9front's own first in /bin, and to its sed `\(' is a bracket and no group.
 set -e
+trap 'test $? = 0 || echo "build.sh: failed after: $step" >&2' EXIT
+step=start
 ac=$1 am=$2 d=$3
+PATH=`cd $4 && pwd`:/bin
+export PATH
 
 lib=/sys/lib/ape
 acver=`sed -n 's/^PACKAGE_VERSION=.\([0-9.]*\).*/\1/p' $ac/configure`
@@ -17,6 +24,7 @@ amver=`sed -n 's/^PACKAGE_VERSION=.\([0-9.]*\).*/\1/p' $am/configure`
 year=`sed -n 's/^ *RELEASE_YEAR=\([0-9]*\).*/\1/p' $ac/configure | sed 1q`
 amyear=`sed -n 's/^ *RELEASE_YEAR=\([0-9]*\).*/\1/p' $am/configure | sed 1q`
 amapi=`echo $amver | sed 's/^\([0-9]*\.[0-9]*\).*/\1/'`
+step="versions: autoconf '$acver' of '$year', automake '$amver' of '$amyear'"
 test -n "$acver" -a -n "$amapi" -a -n "$year" -a -n "$amyear"
 
 rm -rf $d
@@ -57,6 +65,7 @@ s|@am_AUTOM4TE@|autom4te|g
 s|@configure_input@|Made by sys/src/ape/cmd/autotools/build.sh.|g
 EOF
 
+step=versions
 # --- autoconf
 for i in autoconf autoheader autom4te autoreconf autoscan autoupdate ifnames; do
 	sed -f $d/ac.sed $ac/bin/$i.in >$d/bin/$i
@@ -81,7 +90,8 @@ autom4te() {
 for i in m4sugar/m4sugar m4sugar/m4sh autotest/autotest autoconf/autoconf; do
 	lang=${i##*/}
 	test $lang = autoconf && lang=autoconf-without-aclocal-m4
-	echo freeze $i
+	step="freeze $i"
+	echo $step
 	autom4te --cache $d/cache --language=$lang --freeze --output=$l/$i.m4f
 done
 {
@@ -94,6 +104,7 @@ done
 	} | LC_ALL=C sort
 } >$l/autoscan/autoscan.list
 
+step=autoscan.list
 # --- automake; its tests and its manual are not in the tree
 for i in automake aclocal; do
 	sed -f $d/am.sed $am/bin/$i.in >$d/bin/$i
