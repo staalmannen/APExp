@@ -4805,3 +4805,12 @@ fault that is blocked ends the process, as on Linux. **Nobody sends SIGCHLD.**
 A program in `sigsuspend` with children gets one every 100 ms, so that a
 handler that calls `waitpid(WNOHANG)` sees what there is; without it such a
 program, which used to spin, would now sleep for ever.
+
+### Three found by bash's suite
+
+- **`gettimeofday()` owned a descriptor.** `_NSEC` opened `/dev/bintime` and
+  kept it, in the first free slot -- fd 3, which is the one that scripts use.
+  9front has `nsec(2)`, and `plan9/9nsec.c` calls it (`_SYSNSEC`, `_nsecmark`).
+- **`putenv`/`setenv` on an `environ` that is not ours.** A program may point
+  `environ` at its own array (`env -i` does); it is copied before it is grown.
+- **`getenv` with `environ` NULL** faulted.

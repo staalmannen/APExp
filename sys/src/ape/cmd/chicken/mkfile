@@ -5,11 +5,13 @@ APE=$APEXPROOT/sys/src/ape
 CHCSRC=../../../external/chicken
 LIB=$APEXPROOT/$objtype/lib/ape/libchicken.a
 
-TARG=chicken
-
 BIN=$APEXPROOT/$objtype/bin/ape
 
+# chicken translates to C, csc drives it and pcc, csi is the interpreter
 TARG= 	chicken\
+		csi\
+		csc\
+		chicken-profile\
 		chicken-do\
 		chicken-install\
 		chicken-uninstall\
@@ -85,8 +87,10 @@ LD=pcc
 # the tree -- so it is latent rather than live, and upstream carries
 # the same latent bug on MinGW64.  Recorded, not patched.
 WORD64=`{if(~ $objtype amd64 arm64 power64) echo -DC_SIXTY_FOUR -DC_LLP}
+# csc gives this to the linker, and nothing there knows $M
+LIBHOME='-DC_INSTALL_LIB_HOME="/'$objtype'/lib/ape"' '-DC_TARGET_LIB_HOME="/'$objtype'/lib/ape"'
 CFLAGS= -c -D_POSIX_SOURCE -I$CHCSRC -DHAVE_CHICKEN_CONFIG_H -DHAVE_ALLOCA_H -DC_BUILDING_CHICKEN\
-	$WORD64
+	$WORD64 $LIBHOME
 
 %.$O: $CHCSRC/%.c
     $CC $CFLAGS $CHCSRC/$stem.c
@@ -101,12 +105,23 @@ $O.chicken-uninstall: chicken-uninstall.$O
 
 $O.chicken-status: chicken-status.$O
 
+$O.csi: csi.$O
 
+$O.csc: csc.$O
 
+$O.chicken-profile: chicken-profile.$O
 
+# What `chicken' and `csi' read when they run: C_INSTALL_EGG_HOME.
+# 11 is the binary version, and csi looks for the import files there.
+EGGHOME=$APEXPROOT/sys/lib/chicken/chicken/11
 
+install:V:	egghome
 
+egghome:V:
+	mkdir -p $EGGHOME
+	cp $CHCSRC/types.db $CHCSRC/*.import.scm $EGGHOME
 
+nuke:V:	egghomenuke
 
-
-
+egghomenuke:V:
+	rm -rf $APEXPROOT/sys/lib/chicken

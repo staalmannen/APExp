@@ -61,6 +61,10 @@ not be created on; unions made by `mount -b`; `Dir.type`; `bind` and closing
 in /net; replacing a running program; a fork next to `segattach`ed memory;
 and a note lost its trailing space, so that go's `go: exit ` killed nobody
 and `go install` never ended. Later: `fd2path` gave a union's name for a file
-in it, so `cp file /bin` failed; no `/proc/N/noteid`. All are on its branch `apexp-findings`.
+in it, so `cp file /bin` failed; no `/proc/N/noteid`;
+stacks of 8 MB where Plan 9 has 16; `OEXEC` did not ask for execute permission,
+which is APE's `access(f, X_OK)`; `ORCLOSE` did nothing, so APE's
+`access(dir, W_OK)` left an `_AcChAcK` file in every directory it looked at; and
+`announce *` was IPv4 only. All are on its branch `apexp-findings`.
 
 In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.

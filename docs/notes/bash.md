@@ -2239,3 +2239,22 @@ re-deriving:
 and two of the seven have shapes this campaign has repeatedly found
 to be real and cheap.* **The big blocks will not move without
 `tcsetpgrp`, `/dev/fd` or `dlopen`**, none of which Plan 9 has.
+
+### The seven files, read: five were ours, and it is 9front on Linux that ran it
+
+- **`run-invocation`, `run-nquote`**: `TRANSLATABLE_STRINGS` was not defined.
+- **`run-lastpipe`**: the no-job-control shell (`nojobs.c`) kept no list of a
+  pipeline's members. So `PIPESTATUS` had one element, `set -o pipefail` was
+  accepted and did nothing, and `a | b` returned when `b` did, with `a` still
+  running. `struct pipeline` there does it; `bash-pipestatus-test.sh`.
+- **`run-heredoc`**: not here-documents. `gettimeofday` kept `/dev/bintime`
+  open on fd 3 behind the program's back, and `exec 3<file` closed it.
+  libap uses the `nsec` system call now.
+- **`run-posixpat`**: a misplaced parenthesis in `sm_loop.c`, so `[[.a.]]`
+  in a pattern matched nothing.
+- **`run-exportfunc`**: `env -i A=1 cmd` aborted -- `putenv` called `free` or
+  `realloc` on an `environ` that the program had set itself.
+- **`run-intl`**: a limit. libap's `localeconv` knows the C radix character
+  and there is no de_DE; charsets other than UTF-8 are not there either.
+- **`wait: usage`** in `run-assoc`, `run-array`: `wait -n` and `-p`, which
+  bash itself has only with job control.

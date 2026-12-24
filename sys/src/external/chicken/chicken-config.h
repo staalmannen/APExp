@@ -48,43 +48,43 @@
 # define C_INSTALL_LDFLAGS " "
 #endif
 #ifndef C_INSTALL_PREFIX
-# define C_INSTALL_PREFIX "/usr/local"
+# define C_INSTALL_PREFIX "/sys"
 #endif
 #ifndef C_INSTALL_SHARE_HOME
-# define C_INSTALL_SHARE_HOME "/usr/local/share/chicken"
+# define C_INSTALL_SHARE_HOME "/sys/lib/chicken"
 #endif
 #ifndef C_INSTALL_BIN_HOME
-# define C_INSTALL_BIN_HOME "/usr/local/bin"
+# define C_INSTALL_BIN_HOME "/bin"
 #endif
 #ifndef C_INSTALL_EGG_HOME
 # define C_INSTALL_EGG_HOME "/sys/lib/chicken/chicken/11"
 #endif
 #ifndef C_INSTALL_LIB_HOME
-# define C_INSTALL_LIB_HOME "/usr/local/lib"
+# define C_INSTALL_LIB_HOME "/$M/lib/ape"
 #endif
 #ifndef C_INSTALL_LIB_NAME
 # define C_INSTALL_LIB_NAME "chicken"
 #endif
 #ifndef C_INSTALL_STATIC_LIB_HOME
-# define C_INSTALL_STATIC_LIB_HOME "/usr/local/lib"
+# define C_INSTALL_STATIC_LIB_HOME "/$M/lib/ape"
 #endif
 #ifndef C_INSTALL_INCLUDE_HOME
-# define C_INSTALL_INCLUDE_HOME "/usr/local/include/chicken"
+# define C_INSTALL_INCLUDE_HOME "/sys/include/ape"
 #endif
 #ifndef C_INSTALL_MORE_LIBS
-# define C_INSTALL_MORE_LIBS "-lm"
+# define C_INSTALL_MORE_LIBS ""
 #endif
 #ifndef C_INSTALL_MORE_STATIC_LIBS
-# define C_INSTALL_MORE_STATIC_LIBS "-lm"
+# define C_INSTALL_MORE_STATIC_LIBS ""
 #endif
 #ifndef C_STACK_GROWS_DOWNWARD
 # define C_STACK_GROWS_DOWNWARD 1
 #endif
 #ifndef C_TARGET_MORE_LIBS
-# define C_TARGET_MORE_LIBS "-lm"
+# define C_TARGET_MORE_LIBS ""
 #endif
 #ifndef C_TARGET_MORE_STATIC_LIBS
-# define C_TARGET_MORE_STATIC_LIBS "-lm"
+# define C_TARGET_MORE_STATIC_LIBS ""
 #endif
 #ifndef C_TARGET_CC
 # define C_TARGET_CC "cc"
@@ -123,28 +123,28 @@
 # define C_CROSS_CHICKEN 0
 #endif
 #ifndef C_TARGET_PREFIX
-# define C_TARGET_PREFIX "/usr/local"
+# define C_TARGET_PREFIX "/"
 #endif
 #ifndef C_TARGET_BIN_HOME
-# define C_TARGET_BIN_HOME "/usr/local/bin"
+# define C_TARGET_BIN_HOME "/bin"
 #endif
 #ifndef C_TARGET_LIB_HOME
-# define C_TARGET_LIB_HOME "/usr/local/lib"
+# define C_TARGET_LIB_HOME "/$M/lib/ape"
 #endif
 #ifndef C_TARGET_LIB_NAME
 # define C_TARGET_LIB_NAME "chicken"
 #endif
 #ifndef C_TARGET_RUN_LIB_HOME
-# define C_TARGET_RUN_LIB_HOME "/usr/local/lib"
+# define C_TARGET_RUN_LIB_HOME "/$M/lib/ape"
 #endif
 #ifndef C_TARGET_SHARE_HOME
-# define C_TARGET_SHARE_HOME "/usr/local/share/chicken"
+# define C_TARGET_SHARE_HOME "/sys/lib/chicken"
 #endif
 #ifndef C_TARGET_INCLUDE_HOME
-# define C_TARGET_INCLUDE_HOME "/usr/local/include/chicken"
+# define C_TARGET_INCLUDE_HOME "/sys/include/ape"
 #endif
 #ifndef C_TARGET_STATIC_LIB_HOME
-# define C_TARGET_STATIC_LIB_HOME "/usr/local/lib"
+# define C_TARGET_STATIC_LIB_HOME "/$M/lib/ape"
 #endif
 #ifndef C_CHICKEN_PROGRAM
 # define C_CHICKEN_PROGRAM "chicken"

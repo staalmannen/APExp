@@ -111,7 +111,7 @@ file(s) it touches and any traps worth remembering.
 | `main()` implicit `return 0` | `cc/pgen.c` | C99 §5.1.2.2.3 — synthesises `gen(&ret)` with zero |
 | Non-void fall-off | `cc/pgen.c` | Was a hard error; downgraded to warning |
 | Designated initialisers | `cc/dcl.c` | Was already present |
-| VLA | `cc/vla.c` | Was already present |
+| VLA, `alloca` | `cc/dcl.c`, `6c/6c_vla.c` | Had no storage until 0.7; stack on 6c, heap elsewhere |
 | Hex float literals `0x1.8p+1` | `lex.c` | Digit-separator fix extended to hex float exponent |
 | Anonymous struct/union | `cc/dcl.c`; `cc/sub.c` | Was already present (no changes needed) |
 | Named initialisers for static aggregates | — | Was never broken |

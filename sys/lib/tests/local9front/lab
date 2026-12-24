@@ -41,6 +41,7 @@ setup() {
 	[ -d "$R" ] || tar -xJf "$LAB"/nativix/root_archive/9front_root-amd64-*.tar.xz -C "$LAB/x" || die root
 	(cd "$R" && mkdir -p bin env dev net mnt srv proc fd n root shr usr/glenda/tmp usr/glenda/APExp &&
 	 for m in temp wsys term acme plumb exportfs keys factotum web cpunote aan font; do mkdir -p mnt/$m; done
+	 printf -- '-1:adm:adm:glenda\n1:glenda:glenda:\n2:none::\n' >adm/users	# APE's getpwnam()
 	 chmod -R a+x amd64/bin rc/bin)
 	(cd "$T" && git archive HEAD) | tar -x -C "$R/usr/glenda/APExp"
 	(cd "$T" && git rev-parse HEAD) > "$LAB/base"

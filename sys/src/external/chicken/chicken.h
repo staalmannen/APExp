@@ -30,6 +30,8 @@
 #ifndef ___CHICKEN
 #define ___CHICKEN
 
+#pragma lib "/$M/lib/ape/libchicken.a"
+
 #define C_MAJOR_VERSION   5
 #define C_MINOR_VERSION   4
 
@@ -108,6 +110,18 @@
 
 #if defined(__MINGW64__) || defined(_WIN64)
 # define C_LLP
+#endif
+
+/*
+ * APExp: 64-bit pointers and a 32-bit `long' too. The library is built with
+ * both of these from its mkfile; a program has only this header to say it.
+ */
+#if !defined(C_SIXTY_FOUR) && defined(__APEXP_CONFORMALIGN__)
+# include <stdint.h>
+# if UINTPTR_MAX > 0xffffffffU
+#  define C_SIXTY_FOUR
+#  define C_LLP
+# endif
 #endif
 
 /* Declare base Win32 version: we require Vista or later */

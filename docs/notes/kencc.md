@@ -3624,3 +3624,40 @@ code that relied on the old rule -- Plan 9 code that wrote
 `if(c >= x)` with an `int c < 0` and a `uchar x` and meant the unsigned
 answer. ANSI has said otherwise since 1989, and gcc and every C library
 this tree vendors assume ANSI.
+
+### Variable-length arrays had no storage, and `alloca` is stack now
+
+`char a[n]` compiled without a word. The type was made and a hidden variable
+for its size declared; nothing set the variable and nothing made the space, so
+`a[0]` was whatever auto lay next. `cc/vla_test.c` faulted, and had never been
+run here: these notes said "VLA: was already present". `alloca()` was libap's,
+from the heap -- correct, except for a program that MEASURES its stack with it.
+chicken does (`C_alloca(0)` against a limit decides when to collect its
+nursery), so its stack grew until it ran off the end, first as a crash at 8 MB
+and then as a fault with no visible cause.
+
+Both are the same thing now. In the front end a VLA is a pointer that
+`allocanode()` sets (`cc/dcl.c`: `vlacopy`, `vlaauto`, `vlainit`), its name is
+`*pointer` (`cc.y`), its size is computed once where it is declared, and loops
+save SP and restore it at `continue`, `break` and the end (`pgen.c`). A call of
+`alloca` that was declared `extern` becomes the same node, `OALLOCA`.
+**6c only**: a backend with no `gdynstk` calls libap's `alloca`, so on the
+other nine a VLA has storage, but from the heap.
+
+`6c/6c_vla.c` moves SP, and everything in kencc is addressed from SP. So in a
+function that uses it R13 is SP as it was at entry, a pass at the end rewrites
+autos and parameters to be relative to R13, and because no register survives a
+call R13 is kept in a slot above the arguments and temporaries, which each
+allocation copies to its new place. The comment there has the layout. Three
+things to know:
+
+- the block must end below the OLD temporaries, so what is added to the size
+  depends on the frame, which is known only at the end. The first version did
+  not add it and the block's top bytes were the next turn's saved registers:
+  `loops` and `frame` in the test, everything else passed;
+- the front end's numbering of instructions (branches) is remade in the pass;
+- ordinary functions do not change: the ten-backend `--probe` is as recorded.
+
+`sys/lib/tests/vla-test.c`, 12 cases, the same on gcc; also with `pcc -N`.
+Not there: `goto` out of a block does not give the space back before the
+function returns, and a VLA cannot be initialised (nor can it in C99).
