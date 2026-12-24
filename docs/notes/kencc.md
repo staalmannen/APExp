@@ -3703,3 +3703,18 @@ One symptom to know: a `bison` built by the old compiler loops for ever in
 
 **What was built with inline expansion before this has to be built again**;
 `mk` does not know that the compiler changed, so `mk distclean` first.
+
+## A limit on inline expansion, and a quadratic in `peep.c`
+
+`cc/inl.c` expanded every `static inline` function, and in that the ones it
+calls. In C from EDG, which is made of them, that multiplies: re2c's
+`pass2_generate`, 4 MB of C, took 29 s and made 24 MB of object. Now a function
+of more than 40 tree nodes is called, and a caller grows by at most 2000 nodes
+(8000 for functions of up to 15): 0.5 s, 1.5 MB. Without any expansion it is
+1.2 MB. `pcc -W0,-_` lifts the limit, and `inline-test` is to be run with and
+without it.
+
+`6c/peep.c`'s `copyprop()` cleared `active` in every instruction of the function
+for every register move. It marks with a new number instead: 36 s to 1.4 s for
+re2c's `main`, with the same bytes out for it and for all 75 files of cpfe. The
+other backends still clear.

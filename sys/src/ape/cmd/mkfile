@@ -72,7 +72,6 @@ _OPTIONAL_APPS=\
 # dev tools \
 	adeb\
 	dwarfdump\
-	hell\
 	pcregrep\
 	diff\
 	patch\

@@ -4858,3 +4858,11 @@ tests (`socket_inet6-*`, `socket-15.1.*`) wanted all of these, and
 A read with `O_NONBLOCK` starts the copy process and said `EAGAIN` before that
 had run, though the data was there. It waits up to 10 ms once, as `select()`
 does. That was Tcl's `socket-2.11`, in the baseline for years. `nbread-test`.
+
+## `fstat()` and long names
+
+`_dirfstat()` asks twice: the kernel says in the first two bytes how long the
+entry is, without those two bytes. The second try asked for just that length, was
+two short, and got the size once more; `fstat()` returned -1 with errno as it was.
+From 47 characters of file name on, with `glenda` as owner, group and muid.
+`_dirstat()` had the `BIT16SZ`, as 9front's libc has in both. `longname-test`.

@@ -4527,3 +4527,32 @@ among them, zstd's own golden files, damaged files refused, and lzip's.
 *A trap on the way:* `rm 6.zstd; mk install` does not relink when `/bin/zstd`
 is newer than the objects, because mk pretends the missing file is there and
 the library is not a prerequisite it checks. Remove the installed program too.
+
+## autoconf and automake
+
+2.73 and 1.19, from the releases, without their manuals and automake's tests.
+Both are perl and text: `cmd/autotools/build.sh` puts names into the scripts,
+and has `autom4te` freeze the macros with our m4. What it makes was compared
+with `make install` on Linux and differs only in paths. `aclocal` also looks in
+`/sys/lib/ape/m4`, where the macros of gettext, pkgconf and slibtool are
+(`aclocal/dirlist`). They replace `hell`, which translated a part of both
+languages to ninja.
+
+`autotools-regen.sh` ran on 9front and on Linux: `configure`, `aclocal.m4` and
+every `Makefile.in` of bash, readline, gmake and libpng have the same `cksum`.
+
+None of the faults on the way was in autoconf or automake:
+
+- **perl had no XS modules**: `Fcntl`, `POSIX`, `Data::Dumper`, `File::Temp`...
+  See `cmd/perl/mkext.pl`. Its signal numbers were Linux's.
+- **`pcc -g` linked ELF**, which 9front does not run, and configure compiles with
+  `-g`. The ELF is `-gdwarf` now. And that link failed too: inlined code had
+  instructions of line 0.
+- **`cc` could not write dependencies**, so automake said `dependency style of
+  cc... none` and a changed `config.h` compiled nothing again. `-MD` and its
+  relatives are done by `cpp -d` (`ccdep-test.sh`).
+- **No `gzip -d`, no `find`**: `make dist` wants both. `cmd/gzip` is new, over
+  zlib; sbase's `find` only had to be switched on.
+- **`fstat()` failed for names of 47 characters or more**, which was tar's
+  `Cannot stat: ` with nothing after it (`longname-test`, `libap.md`).
+- `cc` is `pcc.c` included, and no rule said so: `pcc` was new and `cc` old.

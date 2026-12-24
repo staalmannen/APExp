@@ -116,8 +116,8 @@ cp $am/m4/internal/*.m4 $l/internal
 rm -f $l/amversion.m4	# read-only
 sed -f $d/am.sed $am/m4/amversion.in >$l/amversion.m4
 
-# --- the macros of other packages in this tree
-cp $ac/../pkgconf/pkg.m4 $ac/../slibtool/m4/slibtool.m4 $d/lib/aclocal
+# --- gettext's, pkgconf's and slibtool's macros are in the tree already
+echo $lib/m4 >$d/lib/aclocal/dirlist
 
 chmod 755 $d/bin/*
 if grep -l '@[A-Za-z_]*@' $d/bin/ifnames $d/bin/autom4te $d/bin/aclocal \
