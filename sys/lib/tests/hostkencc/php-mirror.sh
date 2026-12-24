@@ -185,7 +185,7 @@ esac
 
 PATH="$HERE/out/bin:$PATH"; export PATH
 export objtype=amd64
-CC6="$HERE/out/bin/6c -J -p"
+CC6="${CC6:-$HERE/out/bin/6c} -J -p"
 
 if [ $# -gt 0 ]; then list=$*; else list=$(sources); fi
 

@@ -41,6 +41,7 @@ _OPTIONAL_APPS=\
 # archivers \
 	bzip2\
 	clzip\
+	gzip\
 	minigzip\
 	unace\
 	unarj\
@@ -71,7 +72,6 @@ _OPTIONAL_APPS=\
 # dev tools \
 	adeb\
 	dwarfdump\
-	hell\
 	pcregrep\
 	diff\
 	patch\
@@ -87,7 +87,8 @@ _OPTIONAL_APPS=\
 # the machine and more 64-bit arithmetic than `8c' has registers for.
 # The reasoning, and the five other files with the same shape, are on
 # `../lib/mkfile' and in `docs/releases/0.6.md'.  Deferred, not fixed.
-_LLP64_ONLY_APPS=`{if(~ $objtype amd64 arm64 power64) echo perl}
+# autoconf and automake are perl programs
+_LLP64_ONLY_APPS=`{if(~ $objtype amd64 arm64 power64) echo perl autotools}
 
 DIRS=\
 	$_CORE_APPS\

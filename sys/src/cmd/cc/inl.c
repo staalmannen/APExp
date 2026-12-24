@@ -3,6 +3,11 @@
 enum
 {
 	Maxinline = 50,
+
+	/* in nodes of the tree; see wanted() */
+	Inlsmall = 15,
+	Inlsize = 40,
+	Inlgrow = 2000,
 };
 
 typedef	struct	Ifunc	Ifunc;
@@ -13,7 +18,10 @@ struct	Ifunc
 	Type	*type;
 	Decl	*decl;
 	Node	*args;
+	long	size;	/* nodes in body */
 };
+
+static long	grown;		/* nodes expanded in the function being compiled */
 
 static Node**	argsubst(Node*, Node*, Node*, int, Node**);
 static Node*	copynode(Node*);
@@ -25,6 +33,7 @@ static void	fixlabel(Node*, int);
 static Sym*	gensym(Sym*, int);
 static int	iexpand1(Sym*, Node*, int, int);
 static void	reloadsym(Node*);
+static long	nnodes(Node*);
 static void	relocate(Node*, Sym*, Sym*, long, long, long);
 static void	rename(Node*, Sym*, Sym*);
 static Decl*	replaydcl(Node*, Decl*);
@@ -75,6 +84,17 @@ markinl(Node *fn, Node *body)
 	}
 	i->args = copyall(fn->right);
 	i->body = copyall(body);
+	i->size = nnodes(body);
+}
+
+static long
+nnodes(Node *n)
+{
+	long k;
+
+	for(k = 0; n != Z; n = n->right)
+		k += 1 + nnodes(n->left);
+	return k;
 }
 
 /*
@@ -117,7 +137,30 @@ void
 iexpand(Node *n)
 {
 	autoffset = stkoff;
+	grown = 0;
 	iexpand1(S, n, 0, 0);
+}
+
+/*
+ * A large function is better called: the call is little of its cost, and
+ * every copy is compiled again.  And inline functions that call inline
+ * functions multiply: without a limit one file of re2c, 4 MB of C from EDG,
+ * was 24 MB of object after 29 s, and is 1.5 MB after half a second.  The
+ * smallest are most often no longer than the call.
+ */
+static int
+wanted(Ifunc *i)
+{
+	if(i->body == Z)
+		return 1;		/* recursive: iexpand1 says so */
+	if(debug['_'])
+		return 1;		/* for inline-test.c */
+	if(i->size > Inlsize)
+		return 0;
+	if(grown + i->size > (i->size > Inlsmall ? Inlgrow : 4*Inlgrow))
+		return 0;
+	grown += i->size;
+	return 1;
 }
 
 /*
@@ -150,7 +193,8 @@ iexpand1(Sym *s, Node *n, int depth, int done)
 	if(n->op == OFUNC)
 	if(n->left != Z)
 	if(n->left->sym != S)
-	if(n->left->sym->ifunc != 0){
+	if(n->left->sym->ifunc != 0)
+	if(wanted(n->left->sym->ifunc)){
 		i = n->left->sym->ifunc;
 		if(n->left->sym == s || i->body == Z){
 			warn(n, "cannot inline recursive call to %s\n", n->left->sym->name);

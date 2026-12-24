@@ -103,3 +103,13 @@ sys/lib/tests/munmaptrim-xcheck
 # makectx-xcheck's host binary and its scratch include directory
 sys/lib/tests/makectx-xcheck
 sys/lib/tests/.makectx-xcheck.d/
+# made by cmd/perl; what is tracked of it is from before that
+/sys/lib/perl/
+/sys/src/ape/cmd/perl/ext/
+/sys/src/ape/cmd/perl/miniperl
+/sys/src/ape/cmd/perl/perlmain.c
+# made by cmd/autotools
+/sys/src/ape/cmd/autotools/build/
+/sys/lib/ape/autoconf/
+/sys/lib/ape/automake-*/
+/sys/lib/ape/aclocal*/

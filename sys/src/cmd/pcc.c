@@ -46,10 +46,17 @@ typedef struct List {
 
 List	srcs, objs, cpp, cc, ld, ldargs, srchlibs;
 int	cflag, vflag, Eflag, Sflag, Aflag, gflag;
+
+/* -MD and its relatives, for cpp to do */
+int	Monly, Mwith, Muser, Mphony;
+char	*Mfile, *Mtarget;
+
+char	*Sfile;		/* where -S writes */
 char	*allos = "2678kqv";
 
 void	append(List *, char *);
 char	*changeext(char *, char *);
+char	*newext(char *, char *);
 void	doexec(char *, List *);
 void	dopipe(char *, List *, char *, List *);
 void	fatal(char *);
@@ -104,6 +111,35 @@ main(int argc, char *argv[])
 		case 'U':
 			append(&cpp, smprint("-%c%s", ARGC(), ARGF()));
 			break;
+		case 'M':
+			/* gcc's: -M -MM, -MD -MMD, -MP -MG, -MF -MT -MQ */
+			s = _args;
+			if(*s != 'F' && *s != 'T' && *s != 'Q'){
+				_args = "";
+				if(strcmp(s, "") == 0)
+					Monly = 1;
+				else if(strcmp(s, "M") == 0)
+					Monly = Muser = 1;
+				else if(strcmp(s, "D") == 0)
+					Mwith = 1;
+				else if(strcmp(s, "MD") == 0)
+					Mwith = Muser = 1;
+				else if(strcmp(s, "P") == 0)
+					Mphony = 1;
+				else if(strcmp(s, "G") != 0)
+					fprint(2, "cc: flag -M%s ignored\n", s);
+				break;
+			}
+			_args++;
+			i = *s;
+			s = ARGF();
+			if(!s)
+				fatal(smprint("no -M%c argument", i));
+			if(i == 'F')
+				Mfile = s;
+			else
+				Mtarget = Mtarget ? smprint("%s %s", Mtarget, s) : s;
+			break;
 		case 'E':
 			Eflag = 1;
 			cflag = 1;
@@ -111,7 +147,17 @@ main(int argc, char *argv[])
 		case 's':
 			break;
 		case 'g':
-			gflag = 1;
+			/*
+			 * -g is what every configure compiles with, so it has to
+			 * link a program that runs; the symbols acid reads are
+			 * always there.  -gdwarf, -gdwarf-4: ELF with DWARF, for
+			 * tools elsewhere.  -g3, -ggdb: as -g.
+			 */
+			if(*_args){
+				if(strncmp(_args, "dwarf", 5) == 0)
+					gflag = 1;
+				_args = "";
+			}
 			break;
 		case 'L':
 			lib = ARGF();
@@ -294,6 +340,7 @@ main(int argc, char *argv[])
 			break;
 		case 'S':
 			Sflag = 1;
+			cflag = 1;
 			break;
 		/*
 		 * -V and -+ belong to cpp, not here: cpp/nlist.c has -V
@@ -409,12 +456,12 @@ main(int argc, char *argv[])
 	if(objs.n == 0)
 		fatal("no files to compile or load");
 	/*
-	 * -g asks for debugging output, which now means ELF64 with DWARF
+	 * -gdwarf asks for debugging output, which now means ELF64 with DWARF
 	 * straight from the linker. It used to mean something else: the
 	 * compiler wrote a .dwtypes type-info sidecar per object and a
 	 * post-link pass, dw2elf, folded a.out plus sidecars into ELF64.
 	 * dw2elf was removed once the linkers could emit ELF themselves,
-	 * but pcc kept exec'ing it, so -g failed outright.
+	 * but pcc kept exec'ing it, so it failed outright.
 	 *
 	 * Only 6l reads -H5 as ELF64. Every other linker already had a
 	 * meaning for that number -- ipaq on 5l, sgi elf on vl, blue gene
@@ -422,11 +469,20 @@ main(int argc, char *argv[])
 	 * cannot be passed blindly. 5l and 7l spell elf -H7. Say so
 	 * rather than emitting a wrong-format binary.
 	 */
+	if(Monly) {
+		Eflag = 1;
+		cflag = 1;
+		append(&cpp, "-q");
+	}
+	if(Muser)
+		append(&cpp, "-u");
+	if(Mphony)
+		append(&cpp, "-y");
 	if(gflag && !cflag) {
 		if(strcmp(ot->ld, "6l") == 0)
 			append(&ldargs, "-H5");
 		else
-			fprint(2, "cc: -g: no ELF output for %s; "
+			fprint(2, "cc: -gdwarf: no ELF output for %s; "
 				"linking normally\n", ot->name);
 	}
 	ccpath = smprint("/bin/%s", ot->cc);
@@ -443,13 +499,35 @@ main(int argc, char *argv[])
 	 * means restoring these two putenv calls and a consumer.
 	 */
 	for(i = 0; i < srcs.n; i++) {
+		if(Monly || Mwith) {
+			append(&cpp, "-d");
+			if(Mfile)
+				append(&cpp, Mfile);
+			else if(Monly)
+				append(&cpp, haveoname ? oname : "-");
+			else if(haveoname && cflag && !Eflag)
+				append(&cpp, newext(oname, "d"));
+			else
+				append(&cpp, changeext(srcs.strings[i], "d"));
+			append(&cpp, "-t");
+			if(Mtarget)
+				append(&cpp, Mtarget);
+			else if(haveoname && cflag && !Eflag)
+				append(&cpp, oname);
+			else
+				append(&cpp, changeext(srcs.strings[i], objext));
+		}
 		append(&cpp, srcs.strings[i]);
 		if(Eflag)
 			doexec("/bin/cpp", &cpp);
 		else {
-			if(Sflag)
+			if(Sflag) {
+				/* the assembly comes on standard output */
 				append(&cc, "-S");
-			else {
+				append(&cc, "-o");
+				append(&cc, "/dev/null");
+				Sfile = haveoname ? oname : changeext(srcs.strings[i], "s");
+			} else {
 				append(&cc, "-o");
 				if (haveoname && cflag)
 					append(&cc, oname);
@@ -566,6 +644,13 @@ dopipe(char *c1, List *a1, char *c2, List *a2)
 		dup(fd[0], 0);
 		close(fd[0]);
 		close(fd[1]);
+		if(Sfile) {
+			fd[0] = create(Sfile, OWRITE, 0666);
+			if(fd[0] < 0)
+				fatal(smprint("cannot create %s", Sfile));
+			dup(fd[0], 1);
+			close(fd[0]);
+		}
 		exec(c2, a2->strings);
 		fatal("exec failed");
 	}
@@ -612,6 +697,19 @@ fatal(char *msg)
 {
 	fprint(2, "cc: %s\n", msg);
 	exits(msg);
+}
+
+/* the same with its directory */
+char *
+newext(char *s, char *ext)
+{
+	char *b, *e;
+
+	b = utfrrune(s, '/');
+	e = utfrrune(s, '.');
+	if(e == nil || b != nil && e < b)
+		return smprint("%s.%s", s, ext);
+	return smprint("%.*s.%s", (int)(e-s), s, ext);
 }
 
 /* src ends in .something; return copy of basename with .ext added */

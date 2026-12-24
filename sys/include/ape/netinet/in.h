@@ -260,6 +260,12 @@ struct ip_mreq {
 #define	IPV6_MULTICAST_LOOP	19
 #define	IPV6_JOIN_GROUP		20
 #define	IPV6_LEAVE_GROUP	21
+
+struct ipv6_mreq {			/* the argument of those two */
+	struct in6_addr	ipv6mr_multiaddr;
+	unsigned int	ipv6mr_interface;
+};
+
 #define	IPV6_UNICAST_HOPS	4
 #define	IPV6_RECVPKTINFO	49
 #define	IPV6_PKTINFO		50

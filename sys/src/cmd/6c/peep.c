@@ -48,6 +48,8 @@ rnops(Reg *r)
 	return r;
 }
 
+static long copymark;	/* what copy1 has seen has this in active */
+
 void
 peep(void)
 {
@@ -89,6 +91,10 @@ peep(void)
 	}
 
 	pc = 0;	/* speculating it won't kill */
+
+	copymark = 0;
+	for(r=firstr; r!=R; r=r->link)
+		r->active = 0;
 
 loop1:
 
@@ -551,15 +557,17 @@ copyprop(Reg *r0)
 {
 	Prog *p;
 	Adr *v1, *v2;
-	Reg *r;
 
 	p = r0->prog;
 	v1 = &p->from;
 	v2 = &p->to;
 	if(copyas(v1, v2))
 		return 1;
-	for(r=firstr; r!=R; r=r->link)
-		r->active = 0;
+	/*
+	 * a new mark each time: to clear the old ones took a walk over the
+	 * whole function for every move in it
+	 */
+	copymark++;
 	return copy1(v1, v2, r0->s1, 0);
 }
 
@@ -569,12 +577,12 @@ copy1(Adr *v1, Adr *v2, Reg *r, int f)
 	int t;
 	Prog *p;
 
-	if(r->active) {
+	if(r->active == copymark) {
 		if(debug['P'])
 			print("act set; return 1\n");
 		return 1;
 	}
-	r->active = 1;
+	r->active = copymark;
 	if(debug['P'])
 		print("copy %D->%D f=%d\n", v1, v2, f);
 	for(; r != R; r = r->s1) {

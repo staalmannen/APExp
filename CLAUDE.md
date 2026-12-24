@@ -129,6 +129,7 @@ sys/src/
 │       ├── lua/      # Lua interpreter
 │       ├── bash/     # Bash port
 │       ├── f2c/, p2c/, objc/  # Transpilers (Fortran, Pascal, ObjC → C)
+│       ├── autotools/ # GNU autoconf 2.73, automake 1.19
 │       └── [bzip2, xz, unrar, unace, unarj, clzip]  # Archivers
 sys/include/ape/      # All architecture-independent APE/POSIX headers
 sys/lib/
@@ -314,7 +315,8 @@ macro pastes), and *go1.4 is FROZEN* — the last C implementation of Go,
 which is why it is the bootstrap — so its 130 renamed sites are a cost
 paid once and not on every import.
 
-**Added with 0.7, all 0 on APExp and gcc**: `complex-test`, `nancmp-test`,
+**Added with 0.7, all 0 on APExp and gcc**: `longname-test`, `ccdep-test.sh`, `gzip-test.sh`,
+`autotools-test.sh`, `perl-ext-test.pl`, `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
 `posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
@@ -3308,11 +3310,11 @@ the module library into `sys/lib/perl` (config.h's `PRIVLIB`).
 Working: the interpreter runs, module loading works, and
 `ExtUtils::Miniperl` generates `perlmain.c`.
 
-**No XS extensions.** Plan 9 has no dlopen, so `usedl` is empty, `dlsrc`
-is `dl_none.xs`, `xs_init` has an empty body, and only the pure-perl
-`dist/` and `cpan/` trees are installed — the fourteen with a `.xs` are
-deliberately left out, listed in the mkfile. *A `.pm` that dies in
-`XSLoader` is worse than one that is absent.* PathTools is the exception.
+**The XS extensions are linked in**, there being no dlopen: 21 of them,
+the table `@ext` in `cmd/perl/mkext.pl`, which runs xsubpp and writes
+`perlmain.c` (`perl-ext-test.pl`). Not there: Encode, threads,
+Compress-Raw-*, IPC-SysV, Unicode-*, *DBM_File. `config.h`'s signal
+numbers are Plan 9's; they were Linux's, so `kill TERM` sent SIGCHLD.
 
 **`Config.pm` is hand-maintained**, at `sys/src/ape/cmd/perl/Config.pm`,
 and is the companion to the hand-answered
@@ -3321,6 +3323,14 @@ and is the companion to the hand-answered
 *Getting perl to run at all turned up four bugs and only one was perl's;
 three of them were silent. The set is worth reading as a set, in
 `docs/notes/ports.md`.*
+
+### autoconf and automake
+
+2.73 and 1.19, `cmd/autotools` (`build.sh` is all of it); `hell` is gone.
+`autotools-test.sh` goes from `autoreconf` to `make dist`, and
+`autotools-regen.sh` makes the `configure` of real packages again: the same
+bytes as on Linux. **Do not run a configure to replace a hand-answered
+`config.h`** (clisp's `mprotect`). `docs/notes/ports.md`.
 
 ## The detailed notes
 

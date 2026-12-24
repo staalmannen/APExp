@@ -724,6 +724,8 @@ igen(Node *n, Node *nn)
 	Node jmp, end, label;
 
 	jmp = end = label = znode;
+	/* gen() takes the line from the node; 6l -g wants every one */
+	jmp.lineno = end.lineno = label.lineno = n->lineno;
 	end.complex = 1;
 
 	jmp.op = OGOTO;

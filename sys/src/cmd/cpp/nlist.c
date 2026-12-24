@@ -8,6 +8,7 @@ extern	char	*optarg;
 extern	int	optind;
 int	verbose;
 int	Mflag;
+int	noout;
 int	nolineinfo;
 Nlist	*kwdefined;
 char	wd[128];
@@ -141,6 +142,25 @@ setup(int argc, char **argv)
 		case 'M':
 			Mflag++;
 			break;
+		/*
+		 * for pcc's -MD and its relatives: a rule for make, with
+		 * all that was read, goes to a file of its own
+		 */
+		case 'd':
+			depfile = ARGF();
+			break;
+		case 't':	/* its target */
+			deptarget = ARGF();
+			break;
+		case 'y':	/* an empty rule for each header, too */
+			depphony++;
+			break;
+		case 'u':	/* not those of the system */
+			depuser++;
+			break;
+		case 'q':	/* no other output */
+			noout++;
+			break;
 		case 'V':
 			verbose++;
 			break;
@@ -180,6 +200,8 @@ setup(int argc, char **argv)
 			error(FATAL, "Can't open output file %s", argv[1]);
 		dup(fdo, 1);
 	}
+	if (depfile)
+		adddep(fp);
 	if (Mflag)
 		setobjname(fp);
 	includelist[NINCLUDE-1].always = 0;

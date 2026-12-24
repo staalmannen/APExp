@@ -13,3 +13,6 @@ BIN=$APEXPROOT/$objtype/bin/ape
 
 
 
+
+# cc.c is pcc.c, included
+cc.$O:	../../cmd/pcc.c

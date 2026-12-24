@@ -1,0 +1,35 @@
+APEXPROOT=../../../../..
+APE=$APEXPROOT/sys/src/ape
+<$APE/config
+
+# GNU autoconf and automake. Nothing here is compiled: perl and m4 have to
+# be there, and build.sh says what is made. The result is the same on every
+# architecture, but it goes to $objtype/bin/ape like all that is built here.
+ACSRC=../../../external/autoconf
+AMSRC=../../../external/automake
+
+BIN=$APEXPROOT/$objtype/bin/ape
+LIB=$APEXPROOT/sys/lib/ape
+MAN=$APEXPROOT/sys/man/1
+
+PROGS=autoconf autoheader autom4te autoreconf autoscan autoupdate ifnames\
+	automake aclocal
+
+all:V:	build/made
+
+build/made:	build.sh
+	sh build.sh $ACSRC $AMSRC build
+
+install:V:	build/made
+	mkdir -p $BIN $LIB
+	cp build/bin/* $BIN
+	@{cd build/lib && /$cputype/bin/tar cf /fd/1 .} | @{cd $LIB && /$cputype/bin/tar xf /fd/0}
+
+installall:V:	install
+
+clean:V:
+	rm -rf build
+
+nuke:V:	clean
+	rm -f $BIN/^($PROGS automake-1.19 aclocal-1.19)
+	rm -rf $LIB/autoconf $LIB/automake-1.19 $LIB/aclocal-1.19 $LIB/aclocal
