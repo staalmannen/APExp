@@ -483,7 +483,7 @@ if(! ~ $eflag '') {
 # writes the file itself and leaves none behind on a failure.
 objs = ()
 for(s in $sources) {
-	base = `{basename $s | sed 's/\.\(cpp\|cxx\|cc\|C\)$//'}
+	base = `{basename $s | awk '{sub(/\.(cpp|cxx|cc|C)$/, ""); print}'}
 	gen = $objdir^'/'^$base^'.eccp.c'
 	obj = $objdir^'/'^$base^'.'^$OBJEXT
 	if(! ~ $cflag '' && ! ~ $outfile '') obj = $outfile
@@ -605,7 +605,9 @@ if(~ $out '') out = a.out
 munch = ()
 stis = ()
 if(! ~ $#objs 0 || ! ~ $#objects 0){
-	stis = `{nm $objs $objects >[2]/dev/null | sed -n 's/.*[ 	]T[ 	]*\(__sti__[A-Za-z0-9_]*\).*/\1/p' | sort | uniq}
+	# awk, as above: `mk install' in a plain window finds 9front's sed,
+	# to which `\(' is a bracket.  It would find none and say nothing.
+	stis = `{nm $objs $objects >[2]/dev/null | awk '{for(i = 1; i < NF; i++) if($i == "T" && $(i+1) ~ /^__sti__/) print $(i+1)}' | sort | uniq}
 }
 if(! ~ $vflag '') echo 'eccp: munch: '^$#stis^' static-initialiser function(s)' >[1=2]
 if(! ~ $#stis 0){

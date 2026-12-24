@@ -84,3 +84,15 @@ opened `/dev/draw` was a kernel oops. A pipe held about 100 kB, not 256, so Tcl'
 the TCP ports, so a client can, rarely, connect to itself.
 
 In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.
+
+## Build as the user builds
+
+`lab rc` and `lab ap` bind APExp's commands BEFORE 9front's, as `apexp-sh` does.
+`mk install` in a plain `term%` window binds them AFTER, so there `sed`, `awk`,
+`cp`, `grep` are 9front's own, and every full build made only in the lab's way
+missed what that breaks. To 9front's `sed`, `\(` is a literal bracket and `\|` a
+literal bar: `autotools/build.sh` found no version number, and `eccp` would have
+left out every static constructor without a word. So: in a recipe, or in a script
+that a recipe runs, no `\(` for `sed`; take `awk`, or put
+`$cputype/bin/ape` first in `PATH`, as `build.sh` does. The last test of a release
+is `mk distclean; mk install` with nothing bound but what the mkfile binds.
