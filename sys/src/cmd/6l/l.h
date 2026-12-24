@@ -149,7 +149,7 @@ enum
 	SIMPORT,
 	SEXPORT,
 
-	NHASH		= 100003,	/* a C++ program has very many symbols */
+	NHASH		= 10007,	/* data lies in the order of the chains; see kencc.md */
 	NHUNK		= 100000,
 	MINSIZ		= 8,
 	STRINGSZ	= 200,
