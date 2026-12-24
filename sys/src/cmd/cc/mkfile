@@ -22,6 +22,7 @@ OFILES=\
 	omachcap.$O\
 	vla.$O\
 	dwtypes.$O\
+	inl.$O\
 
 HFILES=cc.h\
 	compat.h\

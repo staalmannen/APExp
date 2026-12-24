@@ -290,6 +290,10 @@ cgen(Node *n, Node *nn)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			igen(n, nn);
+			break;
+		}
 		if(l->complex >= FNX) {
 			if(l->op != OIND)
 				diag(n, "bad function call");
@@ -973,6 +977,10 @@ sugen(Node *n, Node *nn, long w)
 		break;
 
 	case OFUNC:
+		if(n->iblock != Z) {
+			igen(n, nn);
+			break;
+		}
 		if(nn == Z) {
 			sugen(n, nodrat, w);
 			break;

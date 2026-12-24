@@ -93,6 +93,7 @@ struct	Node
 {
 	Node*	left;
 	Node*	right;
+	Node*	iblock;
 	void*	label;
 	long	pc;
 	int	reg;
@@ -151,6 +152,7 @@ struct	Sym
 	Type*	suetag;
 	Type*	tenum;
 	char*	macro;
+	void*	ifunc;
 	long	varlineno;
 	short	alignas_req;	/* _Alignas() of a static or global object */
 	long	offset;
@@ -455,6 +457,7 @@ enum
 	CGCONSTNT,
 	CGVOLATILE,
 	CGNORET,
+	CGINLINE,
 	NCGTYPE,
 
 	TRUNE	= sizeof(Rune)==4? TUINT: TUSHORT,
@@ -526,6 +529,7 @@ enum
 	BCONSTNT	= 1L<<CGCONSTNT,
 	BVOLATILE	= 1L<<CGVOLATILE,
 	BNORET		= 1L<<CGNORET,
+	BINLINE		= 1L<<CGINLINE,
 
 	BINTEGER	= BCHAR|BUCHAR|BSHORT|BUSHORT|BINT|BUINT|
 				BLONG|BULONG|BVLONG|BUVLONG,
@@ -533,6 +537,17 @@ enum
 
 	BCLASS		= BAUTO|BEXTERN|BSTATIC|BTYPEDEF|BTYPESTR|BREGISTER,
 	BGARB		= BCONSTNT|BVOLATILE|BNORET
+
+	/*
+	 * BINLINE is in neither: it says something about a
+	 * function DEFINITION, not about a type, so it travels
+	 * beside the type as `lastinline' (see `types' in cc.y)
+	 * rather than as a qualifier on it.  As a qualifier it
+	 * landed on the declaration's BASE type -- `char' in
+	 * `inline char *f()', so a function returning a pointer
+	 * was never inlined -- and it made `inline const' an
+	 * unknown combination, which dropped the const.
+	 */
 };
 
 struct	Funct
@@ -569,6 +584,7 @@ EXTERN	Io*	ionext;
 EXTERN	Io*	iostack;
 EXTERN	long	lastbit;
 EXTERN	char	lastclass;
+EXTERN	char	lastinline;
 EXTERN	Type*	lastdcl;
 EXTERN	long	lastfield;
 EXTERN	Type*	lasttype;
@@ -596,6 +612,7 @@ EXTERN	int	thechar;
 EXTERN	char*	thestring;
 EXTERN	Type*	thisfn;
 EXTERN	Node*	thisfnnode;
+EXTERN	char	thisfninl;
 EXTERN	Type*	types[NCTYPE];		/* extended to hold TCFLOAT, TCDOUBLE */
 /*
  * bool/_Bool. Its representation is unsigned char -- there is no TBOOL
@@ -978,6 +995,15 @@ void	pragpack(void);
 void	pragfpround(void);
 void pragprofile(void);
 void	pragincomplete(void);
+
+/*
+ * inl.c
+ */
+Type*	iretype(Node*);
+void	igen(Node*, Node*);
+void	markinl(Node*, Node*);
+void	iexpand(Node*);
+void	idecl(Node*, Decl*);
 
 /*
  * calls to machine depend part
