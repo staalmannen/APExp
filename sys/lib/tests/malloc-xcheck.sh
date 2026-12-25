@@ -74,7 +74,7 @@ srcs="malloc.c free.c realloc.c aligned_alloc.c mallocwatch.c"
 if [ -n "$CONTROL" ]; then
 	echo "malloc-xcheck: CONTROL -- _malloc_growtop forced to succeed"
 	mkdir -p "$OUT/broken"
-	sed 's/if(__malloc_arena.btab\[pow\] == nil/if(1 || (__malloc_arena.btab[pow] == nil/; s/\&\& sbrk(want - have) != (void\*)-1){/\&\& sbrk(want - have) != (void*)-1)){/' \
+	sed 's/if(__malloc_arena.btab\[pow\] == nil/if(1 || (__malloc_arena.btab[pow] == nil/; s/\&\& morewild(want - have) > 0){/\&\& morewild(want - have) > 0)){/' \
 		"$M/malloc.c" > "$OUT/broken/malloc.c"
 	if cmp -s "$M/malloc.c" "$OUT/broken/malloc.c"; then
 		echo "malloc-xcheck: the control's sed matched NOTHING -- the" >&2
@@ -109,7 +109,7 @@ set +e
 total=0
 saw=""
 missed=""
-for s in 0 1 2 3 4; do
+for s in 0 1 2 3 4 5; do
 	"$OUT/malloc-xcheck" $s
 	st=$?
 	echo
@@ -147,5 +147,5 @@ if [ -n "$CONTROL" ]; then
 	exit 0
 fi
 
-echo "malloc-xcheck: $total failures over all five sections"
+echo "malloc-xcheck: $total failures over all six sections"
 exit $total

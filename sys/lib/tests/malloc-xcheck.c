@@ -608,6 +608,57 @@ section4(void)
  * rule this tree already has for a case that can hang and for a case
  * that can kill the preprocessor.
  */
+/* ---- 5: somebody else moves the break in between ------------------ */
+
+extern void *ap_sbrk(unsigned long);
+
+static void
+section5(void)
+{
+	enum { N = 400 };
+	static unsigned char *p[N], *f[4000];
+	static size_t n[N], fn[4000];
+	unsigned long r = 1;
+	int i, k, nf = 0, bad = 0;
+	size_t j, m;
+
+	printf("-- section 5: foreign sbrk between malloc, realloc and free\n");
+	for(i = 0; i < 60000; i++){
+#define RND	(r = r * 1103515245 + 12345, (r >> 16) & 0x7fff)
+		k = RND % N;
+		m = RND % 8 ? RND % 700 : RND * 9;
+		if(p[k] == NULL || RND % 3 == 0){
+			unsigned char *q = ap_realloc(p[k], m + 1);
+			for(j = 0; j < n[k] && j <= m; j++)
+				if(q[j] != (unsigned char)k)
+					bad++;
+			memset(q, k, m + 1);
+			p[k] = q;
+			n[k] = m + 1;
+		}else if(RND % 2){
+			for(j = 0; j < n[k]; j++)
+				if(p[k][j] != (unsigned char)k)
+					bad++;
+			ap_free(p[k]);
+			p[k] = NULL;
+			n[k] = 0;
+		}
+		if(RND % 40 == 0 && nf < 4000){
+			fn[nf] = RND % 300 + 1;
+			f[nf] = ap_sbrk(fn[nf]);
+			memset(f[nf], 0xA5, fn[nf]);
+			nf++;
+		}
+	}
+	ok(bad == 0, "no block lost its bytes");
+	for(bad = i = 0; i < nf; i++)
+		for(j = 0; j < fn[i]; j++)
+			if(f[i][j] != 0xA5)
+				bad++;
+	ok(nf > 1000, "the break was moved by hand often enough");
+	ok(bad == 0, "nobody wrote into the foreign memory");
+}
+
 int
 main(int argc, char **argv)
 {
@@ -627,6 +678,7 @@ main(int argc, char **argv)
 	if(only < 0 || only == 2) section2();
 	if(only < 0 || only == 3) section3();
 	if(only < 0 || only == 4) section4();
+	if(only < 0 || only == 5) section5();
 
 	printf("malloc-xcheck: %d checks, %d failures, break used %zu bytes\n",
 		checks, failures, ap_brk_used());

@@ -215,27 +215,70 @@ wd_note(size_t n)
 }
 
 /*
- * Take n bytes from the break, 16-aligned. See malloc_impl.h for why
- * the alignment is done on the break rather than inside the block.
+ * The memory between wild and wildend is ours and in no block yet.  The break
+ * moves by CHUNK at least: it moved for every 480 bytes, with two system calls
+ * each time, and 7 in 10 of all the system calls of php were that.
+ */
+#define CHUNK	((size_t)64*1024)
+
+static char	*wild, *wildend;
+
+/*
+ * Make n bytes available at wild; 1 if wild has not moved.  sbrk is public, so
+ * ask where the break is: when somebody else has moved it, start again there.
+ */
+static int
+morewild(size_t n)
+{
+	size_t have, want;
+	char *cur;
+
+	have = wildend - wild;
+	if(have >= n)
+		return 1;
+	cur = sbrk(0);
+	if(cur == (void*)-1)
+		return -1;
+	if(cur == wildend){
+		want = n - have;
+		want = (want + CHUNK-1) & ~(CHUNK-1);
+		if(want < n - have)
+			return -1;
+		if(sbrk(want) == (void*)-1){
+			want = n - have;
+			if(sbrk(want) == (void*)-1)
+				return -1;
+		}
+		wildend += want;
+		return 1;
+	}
+	want = (-(uintptr_t)cur) & 15;
+	n += want;
+	if(sbrk(n + CHUNK) != (void*)-1)
+		n += CHUNK;
+	else if(sbrk(n) == (void*)-1)
+		return -1;
+	wild = cur + want;
+	wildend = cur + n;
+	return 0;
+}
+
+/*
+ * Take n bytes from the break, 16-aligned: every BLKSZ is a multiple of 16.
  * Called with the arena locked.
  */
 void*
 _malloc_brk(size_t n)
 {
-	uintptr_t cur, gap;
 	char *p;
 
-	cur = (uintptr_t)sbrk(0);
-	if(cur == (uintptr_t)-1)
+	if(morewild(n) < 0)
 		return nil;
-	gap = (-cur) & 15;
-
-	p = sbrk(gap + n);
-	if(p == (void*)-1)
-		return nil;
-	if(wd_note(gap + n))
+	p = wild;
+	wild += n;
+	if(wd_note(n))
 		wd_fail();
-	return p + gap;
+	return p;
 }
 
 /*
@@ -262,13 +305,9 @@ _malloc_brk(size_t n)
  * allocator cost 64. Measured, not reasoned -- it is the one thing in
  * this change that went the wrong way, and only the bench said so.
  *
- * Asking the kernel for the current break rather than remembering it
- * is deliberate. If anything else in the program has called sbrk since
- * -- and sbrk is a public entry point -- a remembered top would be
- * stale and LOWER than the real break, so the address test would pass
- * while the memory sbrk hands back is not contiguous with bp. That is
- * silent heap corruption. The syscall costs less than the memmove it
- * replaces.
+ * morewild() asks the kernel for the current break rather than remember it:
+ * after somebody else's sbrk the memory it hands back is not contiguous with
+ * bp, and growing would be silent corruption. It then says 0, and we do not.
  */
 int
 _malloc_growtop(Bucket *bp, int pow)
@@ -282,8 +321,9 @@ _malloc_growtop(Bucket *bp, int pow)
 
 	lock(&__malloc_arena);
 	if(__malloc_arena.btab[pow] == nil
-	&& (char*)bp + have == (char*)sbrk(0)
-	&& sbrk(want - have) != (void*)-1){
+	&& (char*)bp + have == wild
+	&& morewild(want - have) > 0){
+		wild += want - have;
 		bp->size = pow;
 		ok = 1;
 		/*

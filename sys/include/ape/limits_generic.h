@@ -79,7 +79,7 @@
 #define _POSIX_SSIZE_MAX		SSIZE_MAX
 #define _POSIX_STREAM_MAX		8
 #define	_POSIX_TIMER_MAX		32
-#define _POSIX_TZNAME_MAX		3
+#define _POSIX_TZNAME_MAX		6	/* 3 until 2001; php took it: no EDT */
 
 /* pedagogy: those that standard allows omitting are commented out */
 /*#define AIO_LIST_MAX _POSIX_AIO_LIST_MAX */
