@@ -1,34 +1,29 @@
 # APExp POSIX/musl coverage assessment
 
-*Last updated: 2026-12-25, for 0.7: the next section is measured. The table of
+*Last updated: 2026-12-25, for 0.8: the next section is measured. The table of
 files under it is from 2026-09, and its counts and percentages are older than 0.7.*
 
 ## Measured: which functions are there
 
 `sys/lib/tests/posix-sweep.py` asks a built `libap.a` for every function that glibc
-declares under `_XOPEN_SOURCE=700`. **0.7 has 936 of 1085, 86%**, counting macros.
-That is a count of names: it does not say that they do what POSIX asks (see *Known
-limitations* in `docs/releases/0.6.md` for those that do less).
+declares under `_XOPEN_SOURCE=700`. **0.8 has 1032 of 1085, 95%**, counting macros;
+0.7 had 936. That is a count of names; `posix-names-test.c` asks the new ones for one
+thing each, and *Known limitations* in `docs/releases/0.6.md` has those that do less.
 
-| missing | names | worth doing |
+| missing | names | why |
 |---|---|---|
-| message queues, System V IPC, utmpx, `dlopen`, pseudoterminals | 35 | no: Plan 9 has nothing under them |
-| threads | 42 | **some**: `pthread_condattr_*` (all of it, with `setclock`), `pthread_mutexattr_gettype`, `pthread_mutex_timedlock`, `pthread_rwlock_timed*`, `pthread_attr_getstack`; the rest are attributes that change nothing here |
-| `locale_t` | 21 | yes, one line each: `isalpha_l` and its family, `strcasecmp_l`, `strcoll_l`, `strerror_l` |
-| other | 51 | below |
+| message queues, System V IPC, utmpx, `dlopen`, pseudoterminals | 35 | Plan 9 has nothing under them |
+| `sighold`, `sigset`, `sigpause` and their like, `siginterrupt`, `ulimit` | 7 | obsolete; `sigaction` and `getrlimit` are there |
+| `inet_network`, `inet_netof` and their like, `gethostid`, `getdate` | 6 | nobody has asked |
+| mutex priority ceilings | 4 | one kind of scheduling |
+| `sigaltstack` | 1 | a note handler runs on the stack that was in use |
 
-**First**, all small and all plain C or POSIX: `vscanf`, `vsscanf`, `wcstoimax`,
-`wcstoumax` and `atanl` are C99, and `atanl` is even declared; `drand48` and its
-family, `rand_r`, `getsubopt`, `ftw` and `ttyname_r` (both declared too),
-`open_wmemstream`, `lockf`, `sync`, `getsid`, `setpgrp`, `setlogmask`, `tempnam`,
-`posix_fallocate`, `posix_fadvise`, `mkfifoat`, `wordexp`.
-
-**Then**, those that need thought: `pselect` (seven packages in `external/` name
-it), `waitid`, `sigaltstack`, `getpriority`.
-
-**Defined, but no header declares them**, so a caller gets an `int`: `uselocale`,
-`duplocale`, all of the `isw*_l`, `wcs*_l` and `tow*_l` family, and four
-`pthread_attr_set*`. For `uselocale` and `duplocale` that is a pointer cut in half.
+**There, but less than POSIX asks**: `waitid` has no `P_PGID` and `getpriority` no
+group or user (EINVAL); `getsid` answers the process group; `lockf` locks nobody
+out, as `fcntl`; `mkfifoat` is ENOSYS; a lock cannot be `PROCESS_SHARED`, robust or
+priority-inheriting (ENOTSUP); `pthread_mutex_timedlock` and the timed rwlocks try
+again every 10 ms at most; `pselect` can notice a signal up to a second late;
+`uselocale` is one for all threads.
 
 **What matters more than any name**: a thread does not see its creator's stack;
 `connect()` to a Unix socket waits for `accept()`; `recvmsg` cannot pass a

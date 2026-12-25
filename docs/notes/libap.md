@@ -4993,3 +4993,26 @@ libap's `chown` beside its own. **Its own was a mistake**: `<unistd.h>` has `#de
 lchown chown`, so gnulib's `lchown.c` defined a `chown`, and one that calls itself.
 `lchown.c` is out of `cmd/gnulib`, and `_chowndir` has an object of its own. *What two
 functions of libap share goes in a file without a public name.*
+
+## The POSIX names of 0.8 (`posix-names-test`, `apdup-sweep`)
+
+96 functions, most of them musl's or a few lines. What else came out of it:
+
+- **An archive knows a member by its file name.** `string/strxfrm.c` and
+  `locale/strxfrm.c` were both compiled and the second to be archived replaced the
+  first. The survivor copied `strlen` bytes and no NUL. `strcoll` was the same pair,
+  which is why `strcoll_l`, in the source for years, was not in the library; and
+  `stdio/error.c` hid `plan9/error.c`, so `_perror()` was declared and absent.
+- **`killpg()` answered ESRCH** and did nothing, while `kill(-pgrp)` always worked.
+- `PTHREAD_RWLOCK_INITIALIZER` and `PTHREAD_MUTEX_ERRORCHECK` did not exist.
+- `CLOCK_PROCESS_CPUTIME_ID` was defined and `clock_gettime()` answered EINVAL.
+- `pthread_attr_t` was an `int` that held the detach state, so nothing else could be
+  read back. It is a struct: **a clean build is needed**.
+- A condition variable keeps its clock in `l.locked`, which nothing used, so all
+  zeros is still a valid one, on CLOCK_REALTIME.
+- `pselect()`: the mask and the wait are two steps here, so a signal in between
+  would be slept through. With a mask no single `select()` lasts more than a second.
+- `RAND_MAX` is 32767, so `rand_r()` keeps 15 bits.
+- In a test, `ms*1000000L` overflows above 2 s: `long` has 32 bits.
+
+linux-abiemu ignored `pri` in `/proc/n/ctl`; fixed there.
