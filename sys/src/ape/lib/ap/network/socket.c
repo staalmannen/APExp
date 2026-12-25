@@ -94,6 +94,7 @@ _sock_newrock(int fd)
 	 * shut. It is one per socket rather than one per connect, which is
 	 * where the bound comes from; see the note in connect.c.
 	 */
+	_sock_settled(r);
 	if(r->cpid != 0 && r->cfd >= 0)
 		close(r->cfd);
 	r->cpid = 0;
@@ -289,10 +290,8 @@ getsockopt(int fd, int level, int opt, void *v, int *len)
 			 * succeeded or failed (tclUnixSock.c:1420).
 			 *
 			 * _sock_connectdone() waits for a connect still in
-			 * flight rather than answering 0 for it; see the note
-			 * at the top of network/connect.c for why waiting is
-			 * the lesser evil while select() reports every write
-			 * descriptor ready at once.
+			 * flight rather than answering 0 for it.  A program
+			 * that asked select() first does not wait here.
 			 */
 			if(*len >= (int)sizeof(int)){
 				*(int*)v = (r == NULL) ? 0 : _sock_connectdone(r);

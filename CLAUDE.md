@@ -327,7 +327,7 @@ paid once and not on every import.
 **libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
-`asyncconnect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
+`asyncconnect-test`, `connectselect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
 `binfloat-test`, `rawmode-test`, `execfail-test`, `append-test`,
 `strerror-test`, `sincos-test`, `explog-test`, `fparith-test`,
 `float-overflow-test`, `malloc-reuse-test`, `socket-server-test`,

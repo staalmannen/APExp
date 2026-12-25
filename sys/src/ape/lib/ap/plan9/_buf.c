@@ -32,6 +32,7 @@ static int _mainpid = -1;		/* the process they belong to */
 static int timerpid = -1;		/* pid of a timer process */
 
 extern void (*_killhelpers)(void);
+int _select(int, fd_set*, fd_set*, fd_set*, struct timeval*);
 static void _copyproc(int, Muxbuf*);
 static void _timerproc(void);
 static void _resettimer(void);
@@ -567,8 +568,22 @@ _bufwaitfresh(int fd)
 	waitfresh(&fresh, fd+1);
 }
 
+/*
+ * While a connect() is under way on a non-blocking socket (network/connect.c)
+ * this is _sock_select(), which waits for it and then comes to _select().
+ */
+int	(*_selecthook)(int, fd_set*, fd_set*, fd_set*, struct timeval*);
+
 int
 select(int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds, struct timeval *timeout)
+{
+	if(_selecthook != 0)
+		return _selecthook(nfds, rfds, wfds, efds, timeout);
+	return _select(nfds, rfds, wfds, efds, timeout);
+}
+
+int
+_select(int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds, struct timeval *timeout)
 {
 	int n, i, t, slots, fd, err, nfresh, nreg;
 	fd_set fresh;
