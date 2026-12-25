@@ -1,5 +1,6 @@
 #include "lib.h"
 #include <string.h>
+#include <errno.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include "sys9.h"
@@ -21,8 +22,12 @@ _isatty(int fd)
 int
 isatty(int fd)
 {
+	if(fd < 0 || fd >= OPEN_MAX || (_fdinfo[fd].flags&FD_ISOPEN) == 0){
+		errno = EBADF;
+		return 0;
+	}
 	if(_fdinfo[fd].flags&FD_ISTTY)
 		return 1;
-	else
-		return 0;
+	errno = ENOTTY;
+	return 0;
 }

@@ -4,9 +4,8 @@
 #include	<sys/limits.h>
 
 long
-pathconf(const char *, int name)
+pathconf(const char *path, int name)
 {
-#pragma ref path
 
 	switch(name)
 	{
@@ -17,6 +16,9 @@ pathconf(const char *, int name)
 	case _PC_MAX_INPUT:
 		return MAX_INPUT;
 	case _PC_NAME_MAX:
+		/* a fact about the directory, so there must be one */
+		if(access(path, F_OK) < 0)
+			return -1;
 		return NAME_MAX;
 	case _PC_PATH_MAX:
 		return PATH_MAX;

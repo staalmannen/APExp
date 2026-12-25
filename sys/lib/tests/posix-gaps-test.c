@@ -298,6 +298,34 @@ twnohang(void)
 	ok("  once", waitpid(-1, &st, WNOHANG), -1);
 }
 
+static void
+tself(void)
+{
+	int p[2];
+	char *t;
+
+	printf("--- 7. what is ours already, and what is no terminal ---\n");
+	ok("setuid to our own", setuid(getuid()), 0);
+	ok("setgid", setgid(getgid()), 0);
+	ok("seteuid", seteuid(geteuid()), 0);
+	ok("setegid", setegid(getegid()), 0);
+	ok("setreuid(-1, ours)", setreuid(-1, geteuid()), 0);
+	errno = 0;
+	ok("isatty(10024)", isatty(10024), 0);
+	ok("... is EBADF", errno == EBADF, 1);
+	pipe(p);
+	errno = 0;
+	t = ttyname(p[0]);
+	ok("ttyname of a pipe", t == NULL, 1);
+	ok("... is ENOTTY", errno == ENOTTY, 1);
+	errno = 0;
+	ok("pathconf where nothing is", pathconf("/tmp/no such file", _PC_NAME_MAX), -1);
+	ok("... is ENOENT", errno == ENOENT, 1);
+	ok("pathconf of /tmp", pathconf("/tmp", _PC_NAME_MAX) > 13, 1);
+	close(p[0]);
+	close(p[1]);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -311,6 +339,7 @@ main(int argc, char **argv)
 	tfionread();
 	tspawn(argv[0]);
 	twnohang();
+	tself();
 	printf("%d failure(s)\n", fails);
 	return fails;
 }

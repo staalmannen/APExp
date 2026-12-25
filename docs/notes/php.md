@@ -1915,6 +1915,8 @@ What it found, the last three in php and its configuration, the others in APExp:
   `malloc` asked the system for 480 bytes at a time (`libap.md`).
 - `<limits.h>`'s limit of 3 letters made php refuse `CEST`; no header said that there
   is a monotonic clock, so `hrtime()` was false.
+- A socket that is still connecting was read from, `getgroups()` and `setuid(getuid())`
+  failed, `ttyname()` called a file a terminal (`libap.md`).
 - libgd refused `GD_BICUBIC`.
 - php sets a certificate's serial number through a `long` when it sees LibreSSL, so
   `PHP_INT_MAX` was -1 (`bug52093`). LibreSSL has had the 64-bit call since 3.5.

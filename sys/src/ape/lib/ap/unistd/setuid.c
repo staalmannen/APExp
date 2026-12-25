@@ -3,12 +3,14 @@
 #include <errno.h>
 
 /*
- * BUG: never works
+ * Nobody can become somebody else this way on Plan 9, but to become who one
+ * is must succeed: programs that drop their privileges give up otherwise.
  */
-
 int
-setuid(uid_t)
+setuid(uid_t id)
 {
+	if(id == getuid())
+		return 0;
 	errno = EPERM;
 	return -1;
 }

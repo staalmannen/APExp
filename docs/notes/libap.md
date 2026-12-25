@@ -4945,3 +4945,11 @@ brings the result stands in for the socket. A second `connect()` answers `EALREA
 `getgroups()` failed with EINVAL whatever it was asked, and `getgrent()` and
 `getpwent()` read `/etc/group` and `/etc/passwd`, which are not there. All three read
 `/adm/users` now, like `getgrnam()` and `getpwnam()` (`getgroups-test`).
+
+## `setuid(getuid())`, `ttyname`, `isatty`
+
+From php's `posix` tests, all in `posix-gaps-test`, section 7. The `set*id` calls
+failed even for the id the process has, so a program that drops its privileges gave
+up; to become somebody else is still `EPERM`. `ttyname()` gave `/fd/N` for any
+descriptor; it is `/dev/cons` or `ENOTTY`. `isatty()` indexed `_fdinfo` with whatever
+number it got and set no errno. `pathconf(_PC_NAME_MAX)` wants the file to exist.
