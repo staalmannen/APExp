@@ -25,6 +25,7 @@ OFILES=\
 	egetrect.$O\
 	ellipse.$O\
 	emenuhit.$O\
+	eresized.$O\
 	event.$O\
 	fmt.$O\
 	font.$O\

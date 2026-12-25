@@ -28,6 +28,10 @@ static	int	Smouse = -1;
 static	int	Stimer = -1;
 static	int	logfid;
 
+/* here and not in eresized.c, so that setting it does not pull the default
+ * eresized into a program that has its own */
+void	(*_eresizedhook)(int);
+
 static	int	nslave;
 static	int	parentpid;
 static	int	epipe[2];
