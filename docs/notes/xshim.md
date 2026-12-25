@@ -1743,4 +1743,15 @@ Graphics), and all three were xshim's:
   `XCopyPlane`, text and lines, which nothing here has asked for.
 
 xfile fills its window from the start now, lists its files and follows a
-resize. `xshim-test` is 139 of 139 on the same machine.
+resize.
+
+**Tk's images on a canvas were missing**, or a corner of them was all that
+showed: the clip origin was not added to a clip REGION, and `XSetRegion` plus
+`XSetClipOrigin` is how Tk draws every photo. Labels and buttons draw at the
+origin and looked right. And regions were bounding boxes with stubs beside them
+(`XUnionRegion` did nothing, `XPolygonRegion` was nil), so a photo with holes had
+black ones. `xs_region.c` keeps lists of rectangles now, and `xs_maskdraw()` makes a
+mask of one that is more than a box (text and lines still use the box).
+`region-xcheck.sh` checks them against a grid of pixels on the host; `Q6`, `Q7`.
+`xshim-test` is 141 of 141 on 9front. Tk's suite saw none of this: it asks
+Tk for coordinates and not the screen for pixels.

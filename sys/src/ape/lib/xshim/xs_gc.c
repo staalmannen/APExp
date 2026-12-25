@@ -342,6 +342,8 @@ XSetRegion(Display *d, GC gc, Region r)
 		clip_mask->value.region = r;
 		clip_mask->value.region = XCreateRegion();
 		XCopyRegion(r, clip_mask->value.region);
+		gc->clip_x_origin = 0;		/* as Xlib does */
+		gc->clip_y_origin = 0;
 	}
 	return Success;
 }
@@ -374,12 +376,12 @@ XSetClipRectangles(Display *d, GC gc, int clip_x_origin, int clip_y_origin,
 	clip_mask = AllocClipMask(gc);
 	clip_mask->type = XS_CLIP_REGION;
 	clip_mask->value.region = clipRgn;
+	gc->clip_x_origin = clip_x_origin;
+	gc->clip_y_origin = clip_y_origin;
 
 	while(n--){
 		XRectangle rect = *rectangles;
 
-		rect.x += clip_x_origin;
-		rect.y += clip_y_origin;
 		XUnionRectWithRegion(&rect, clipRgn, clipRgn);
 		rectangles++;
 	}

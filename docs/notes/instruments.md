@@ -713,7 +713,7 @@ eleven neighbouring constructs that all compile and bound it on every
 side.
 
 The prediction for cases 7 to 11 is written down **in
-`docs/releases/0.7.md` and deliberately not in the probe's header**,
+`docs/notes/0.7-log.md` and deliberately not in the probe's header**,
 because editing that header is what moved the measured line numbers
 last time. *An instrument's results table and the speculation about the
 next run do not belong in the same file.*

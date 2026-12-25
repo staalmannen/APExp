@@ -2076,7 +2076,7 @@ and nothing at the time connected that to 8c's own failure.* One
 cause, three symptoms, recorded as three pieces of work.
 
 The written-down prediction, with its refutation condition for each
-backend, is in `docs/releases/0.7.md` — made before the run, as the
+backend, is in `docs/notes/0.7-log.md` — made before the run, as the
 rule in `CLAUDE.md` requires. Its load-bearing half is 5c and qc;
 1c and 2c are predicted to **stay** broken, since they answered `GOK
 in gopcode: AS` on cases with no vlong in them at all.

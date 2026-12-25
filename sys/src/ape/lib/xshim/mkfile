@@ -59,6 +59,7 @@ OFILES=\
 # the public API is the standard X11 headers in sys/include/ape/X11; the shared
 # types the library uses are xshim_types.h
 HFILES=\
+	xs_region.h\
 	$APEXPROOT/sys/include/ape/xshim_types.h\
 	$APEXPROOT/sys/include/ape/X11/Xlib.h\
 	xshim_p.h\

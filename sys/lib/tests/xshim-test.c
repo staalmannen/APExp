@@ -1234,6 +1234,35 @@ main(void)
 			"Q5: without the mask all of it is painted again");
 		if(im != NULL)
 			XDestroyImage(im);
+		{
+			/* as Tk draws an image: a region, and then its origin */
+			Region rg = XCreateRegion();
+			XRectangle q[2] = {{0, 0, 2, 8}, {6, 0, 2, 8}};
+
+			XUnionRectWithRegion(&q[0], rg, rg);
+			XUnionRectWithRegion(&q[1], rg, rg);
+			XSetForeground(dpy, g, 0x0000FF);
+			XFillRectangle(dpy, dst, g, 0, 0, 40, 40);
+			XSetForeground(dpy, g, 0xFF0000);
+			XSetRegion(dpy, g, rg);
+			XSetClipOrigin(dpy, g, 20, 10);
+			XFillRectangle(dpy, dst, g, 0, 0, 40, 40);
+			im = XGetImage(dpy, dst, 0, 0, 40, 40, AllPlanes, ZPixmap);
+			check(im != NULL && XGetPixel(im, 0, 0) == 0x0000FF
+				&& XGetPixel(im, 20, 10) == 0xFF0000
+				&& XGetPixel(im, 27, 17) == 0xFF0000
+				&& XGetPixel(im, 28, 17) == 0x0000FF,
+				"Q6: a clip region is moved by the clip origin");
+			check(im != NULL && XGetPixel(im, 21, 12) == 0xFF0000
+				&& XGetPixel(im, 22, 12) == 0x0000FF
+				&& XGetPixel(im, 25, 12) == 0x0000FF
+				&& XGetPixel(im, 26, 12) == 0xFF0000,
+				"Q7: ... and keeps its holes");
+			if(im != NULL)
+				XDestroyImage(im);
+			XSetClipMask(dpy, g, None);
+			XDestroyRegion(rg);
+		}
 		XFreeGC(dpy, g);
 		XFreePixmap(dpy, src);
 		XFreePixmap(dpy, dst);

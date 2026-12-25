@@ -83,7 +83,7 @@ opened `/dev/draw` was a kernel oops. A pipe held about 100 kB, not 256, so Tcl'
 `= file does not exist` and hangs), so use `acid` on the pid; and Linux chooses
 the TCP ports, so a client can, rarely, connect to itself.
 
-In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.
+In APExp: see `docs/notes/0.7-log.md`, *Closed from the 0.6 inventory*.
 
 ## Build as the user builds
 

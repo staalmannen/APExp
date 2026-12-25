@@ -315,7 +315,7 @@ macro pastes), and *go1.4 is FROZEN* — the last C implementation of Go,
 which is why it is the bootstrap — so its 130 renamed sites are a cost
 paid once and not on every import.
 
-**Added with 0.7, all 0 on APExp and gcc**: `iconv-test`, `longname-test`, `escape-test`, `ccdep-test.sh`, `gzip-test.sh`,
+**Added with 0.7, all 0 on APExp and gcc**: `region-xcheck.sh` (host: xshim's regions), `iconv-test`, `longname-test`, `escape-test`, `ccdep-test.sh`, `gzip-test.sh`,
 `autotools-test.sh`, `perl-ext-test.pl`, `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
@@ -966,7 +966,7 @@ APExp and see whether it builds and runs.
 
 ## Current Development Focus: 0.7
 
-**The plan and the running state are in `docs/releases/0.7.md`**; 0.6's
+**The plan and the running state are in `docs/notes/0.7-log.md`**; 0.6's
 open-bug inventory stays in `docs/releases/0.6.md`. Five items:
 the archivers, go/clisp/chicken, cross-compilation, portable_stl, and a
 C++ proof-of-concept application.
@@ -979,7 +979,7 @@ blockers, and every one was a thing that stopped being true for
 everyone and was only ever checked on amd64. **perl is the only
 package still gated out**, for its amd64 `config.h` and not for
 anything to do with cross-compiling as such; the other ten
-architectures are untried. The walk is in `docs/releases/0.7.md`.
+architectures are untried. The walk is in `docs/notes/0.7-log.md`.
 **`tclConfig.sh`/`tkConfig.sh` are GENERATED** by `lib/tcl`/`lib/tk`'s
 mkfiles into `$objtype/lib/ape` — a TEA configure needs them, and the
 one already in the tree (`external/tcl/unix/tclConfig.sh`, tracked)
