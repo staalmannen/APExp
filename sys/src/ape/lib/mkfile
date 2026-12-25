@@ -23,7 +23,6 @@ _OPTIONAL_LIBS=\
 	curses\
 	dwarf\
 	dwarfp\
-	edg\
 	fortran\
 	lua\
 	lz4\
@@ -96,6 +95,10 @@ _TLS_LIBS=\
 _ZIP_LIBS=\
 	zip\
 
+# EDG's runtime, as its compiler, has 64-bit pointers folded into it, and
+# makes C for such a target.
+_CXX_LIBS=`{if(~ $objtype amd64 arm64 power64) echo edg}
+
 # perl's config.h has an answer for 64- and for 32-bit pointers (386 is the
 # one 32-bit target that has run it; a UV is 64 bits on both).
 _PERL_LIBS=`{if(~ $objtype 386 amd64 arm64 power64) echo perl}
@@ -105,6 +108,7 @@ DIRS=\
 	$_CORE_APP_DEPENDENCIES\
 	$_OPTIONAL_LIBS\
 	$_IMAGE_LIBS\
+	$_CXX_LIBS\
 	$_PERL_LIBS\
 	$_TLS_LIBS\
 	$_ZIP_LIBS\

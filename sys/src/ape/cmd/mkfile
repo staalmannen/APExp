@@ -66,7 +66,6 @@ _OPTIONAL_APPS=\
 	p2c\
 	chicken\
 	objc\
-	edg\
 	basic\
 # dev tools \
 	adeb\
@@ -84,6 +83,10 @@ _OPTIONAL_APPS=\
 # clisp's build runs the clisp that it makes: not in a cross build
 _NATIVE_APPS=`{if(~ $objtype $cputype) echo clisp}
 
+# EDG's C++ compiler has 64-bit pointers folded into it, and
+# makes C for such a target.
+_CXX_APPS=`{if(~ $objtype amd64 arm64 power64) echo edg}
+
 # perl: see ../lib/mkfile
 # autoconf and automake are perl programs
 _PERL_APPS=`{if(~ $objtype 386 amd64 arm64 power64) echo perl autotools}
@@ -92,6 +95,7 @@ DIRS=\
 	$_CORE_APPS\
 	$_OPTIONAL_APPS\
 	$_NATIVE_APPS\
+	$_CXX_APPS\
 	$_PERL_APPS\
 
 
