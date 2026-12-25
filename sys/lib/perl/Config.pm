@@ -21,7 +21,8 @@
 # every use except Config->TIEHASH.
 #
 # What is deliberately absent: nothing describes dynamic loading,
-# because Plan 9 has no dlopen. usedl is '', dlsrc is dl_none.xs, and
+# because Plan 9 has no dlopen: the extensions are linked in, see
+# mkext.pl. usedl is '', dlsrc is dl_none.xs, and
 # so is ''. Anything that asks whether it can build an XS extension
 # gets a truthful no.
 
@@ -185,10 +186,16 @@ our %Config = (
     usevendorprefix => '',
     default_inc_excludes_dot => 'define',
 
+    # ---- signals: config.h's SIG_NAME, from <signal.h> ----
+    sig_name        => 'ZERO HUP INT QUIT ILL ABRT FPE KILL SEGV PIPE ALRM TERM USR1 USR2 BUS CHLD CONT STOP TSTP TTIN TTOU WINCH VTALRM PROF TRAP URG XCPU XFSZ',
+    sig_num         => '0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27',
+    sig_count       => 28,
+    sig_size        => 28,
+
     # ---- dynamic loading: none ----
-    # Plan 9 has no dlopen, so every extension must be linked in, and
-    # xs_init in perlmain.c is empty. Anything probing for XS support
-    # should get a no from these rather than try and fail later.
+    # Plan 9 has no dlopen, so every extension must be linked in:
+    # static_ext, which is mkext.pl's list. Anything probing for XS
+    # support should get a no from these rather than try and fail later.
     usedl           => '',
     dlsrc           => 'dl_none.xs',
     dlext           => 'none',
@@ -196,7 +203,7 @@ our %Config = (
     d_dlopen        => '',
     d_dlsymun       => '',
     dlobj           => '',
-    static_ext      => '',
+    static_ext      => 'attributes B Cwd Data/Dumper Digest/MD5 Digest/SHA Fcntl File/Glob Hash/Util IO List/Util MIME/Base64 mro Opcode POSIX Socket Storable Sys/Hostname Time/HiRes Time/Piece',
     dynamic_ext     => '',
     nonxs_ext       => '',
     extensions      => '',

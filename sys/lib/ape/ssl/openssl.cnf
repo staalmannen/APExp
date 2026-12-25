@@ -1,10 +1,9 @@
 [ req ]
-default_bits		= 2048
-default_md		= sha256
+#default_bits		= 2048
+#default_md		= sha256
 #default_keyfile 	= privkey.pem
 distinguished_name	= req_distinguished_name
 attributes		= req_attributes
-x509_extensions		= v3_ca		# for a self signed certificate
 
 [ req_distinguished_name ]
 countryName			= Country Name (2 letter code)
@@ -23,19 +22,3 @@ emailAddress_max		= 64
 challengePassword		= A challenge password
 challengePassword_min		= 4
 challengePassword_max		= 20
-
-# OpenSSL's own file has these, and programs ask for them by name
-
-[ usr_cert ]
-basicConstraints	= CA:FALSE
-subjectKeyIdentifier	= hash
-authorityKeyIdentifier	= keyid,issuer
-
-[ v3_req ]
-basicConstraints	= CA:FALSE
-keyUsage		= nonRepudiation, digitalSignature, keyEncipherment
-
-[ v3_ca ]
-subjectKeyIdentifier	= hash
-authorityKeyIdentifier	= keyid:always,issuer
-basicConstraints	= critical,CA:true
