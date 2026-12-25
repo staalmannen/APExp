@@ -32,6 +32,7 @@ extern void	xs_defaultgc(void *dpy);
 
 /* the extension close hooks, xs_xlib.c */
 extern void	xs_closehooks(void *dpy);
+extern void	xs_closefonts(void);
 
 /*
  * Whether name is this display.  X's syntax is [host]:display[.screen], and
@@ -123,7 +124,7 @@ xs_traceflag(char *name, int *cache)
 	return *cache;
 }
 
-static int wmcache = -1, drawcache = -1;
+static int wmcache = -1, drawcache = -1, nofillcache = -1;
 
 int
 xs_wmtrace(void)
@@ -135,6 +136,12 @@ int
 xs_drawtrace(void)
 {
 	return xs_traceflag("XS_DRAWTRACE", &drawcache);
+}
+
+int
+xs_nofill(void)
+{
+	return xs_traceflag("XS_NOFILL", &nofillcache);
 }
 
 Display*
@@ -174,6 +181,7 @@ XCloseDisplay(Display *dpy)
 	if(xs_dpy != nil){
 		/* the hooks see the display still open, as libX11's do */
 		xs_closehooks(xs_xdpy);
+		xs_closefonts();
 		closedisplay(xs_dpy);
 		xs_dpy = nil;
 		xs_xdpy = nil;

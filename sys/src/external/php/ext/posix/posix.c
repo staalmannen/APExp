@@ -128,7 +128,7 @@ ZEND_GET_MODULE(posix)
 
 #define PHP_POSIX_CHECK_PID(pid, arg, lower, upper)										\
 	if (pid < lower || pid > upper) {										\
-		zend_argument_value_error(arg, "must be between " ZEND_LONG_FMT " and " ZEND_LONG_FMT, lower, upper);	\
+		zend_argument_value_error(arg, "must be between " ZEND_LONG_FMT " and " ZEND_LONG_FMT, (zend_long)(lower), (zend_long)(upper));	\
 		RETURN_THROWS();											\
 	}
 

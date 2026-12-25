@@ -61,12 +61,13 @@ uncover(xs_win *c, Rectangle r)
  * manager's change produces, which is how Xt's shell (Shell.c's
  * ConfigureNotify arm takes width and height from any such event) and Tk
  * learn their size.  Override-redirect windows (popup menus, tooltips) and
- * transients (dialogs) keep their own geometry.
+ * transients (dialogs) keep their own geometry.  XS_NOFILL=1 in the
+ * environment turns all of it off: Tk's test suite sets sizes and reads them.
  */
 static int
 managed(xs_win *c)
 {
-	return c->parent == xs_win_root() && !c->override
+	return !xs_nofill() && c->parent == xs_win_root() && !c->override
 		&& !xs_prop_has(c, XA_WM_TRANSIENT_FOR);
 }
 

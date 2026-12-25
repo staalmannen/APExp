@@ -319,7 +319,7 @@ paid once and not on every import.
 `autotools-test.sh`, `perl-ext-test.pl`, `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
-`posix-gaps-test`, `sockmsg-test`, `pthread-cond-test`,
+`posix-gaps-test`, `getgroups-test`, `strptime-test`, `sockmsg-test`, `pthread-cond-test`,
 `pthread-join-test`, `pthread-fd-test` (threads SHARE descriptors), `fork-thread-test`, `pthread-exit-test`,
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
@@ -327,7 +327,7 @@ paid once and not on every import.
 **libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
-`asyncconnect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
+`asyncconnect-test`, `connectselect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
 `binfloat-test`, `rawmode-test`, `execfail-test`, `append-test`,
 `strerror-test`, `sincos-test`, `explog-test`, `fparith-test`,
 `float-overflow-test`, `malloc-reuse-test`, `socket-server-test`,
@@ -3074,7 +3074,8 @@ text tests -- withdrawn: the exact bitmap wins and is NAMED for the
 asked-for family (`fontsrv-xcheck` N10-N14); **run 13 is 107**, as
 predicted. Its last ten font failures were fontsrv's 35% LEADING
 (`* 1.35`) on every face; `apexp-sh` passes the new `fontsrv -l 1`,
-and **run 14 is 105** -- the seven left are Noto's own proportions.
+**run 14 is 105** -- the seven left are Noto's own proportions -- and run
+15, in the lab with `XS_NOFILL=1`, 106: no regression.
 Getting there took libdraw's
   `einit` not opening `/dev/mouse` and xshim giving a second process in
   a window NO input (rio's `/dev/consctl` is one-per-window too).

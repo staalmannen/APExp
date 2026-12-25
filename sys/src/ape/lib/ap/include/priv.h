@@ -70,3 +70,4 @@ extern void	_sock_ingetaddr(Rock*, void*, int*, char*);
 extern char*	_sock_ntop(int af, void *addr, char *d, int n);
 extern char*	_sock_inaddr2string(Rock *r, char *dest, int dlen);
 extern int	_sock_connectdone(Rock*);
+extern void	_sock_settled(Rock*);

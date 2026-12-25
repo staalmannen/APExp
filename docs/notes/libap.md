@@ -4924,3 +4924,51 @@ Plan 9's `inet_pton` took `1:2:3`, `:1::2`, `fe80::1%0` and, for IPv4, `1.2.3`;
 sections 5 to 7), with the `const` that POSIX has. `/net` does spell a mapped
 address as IPv4, so `_sock_ntop()` and `_sock_inaddr()` keep to that for dialling and
 for `remote`.
+
+## `select()` on a socket that is still connecting
+
+A `connect()` on a non-blocking socket is a process that writes to the ctl file, and
+`select()` did not know of it. It called the socket writable at once, and when the
+program asked about reading too -- php and curl do -- it started a copy process that
+READ a conversation that was not there yet. That is an end of file, and it stays one:
+php's `file_get_contents("http://...")` came back empty once in fifteen times, 12 of
+150 in `connectselect-test` with the old library, none now. A time limit on the connect
+did not work either, since `getsockopt(SO_ERROR)` then waited for as long as it took.
+
+While a connect is under way `select()` is `_sock_select()` (`network/connect.c`, set
+through `_selecthook`, so that programs without sockets do not link it): the pipe that
+brings the result stands in for the socket. A second `connect()` answers `EALREADY`,
+`EISCONN` or the error, as POSIX has it.
+
+## `getgroups`, `getgrent` and `getpwent`
+
+`getgroups()` failed with EINVAL whatever it was asked, and `getgrent()` and
+`getpwent()` read `/etc/group` and `/etc/passwd`, which are not there. All three read
+`/adm/users` now, like `getgrnam()` and `getpwnam()` (`getgroups-test`).
+
+## `setuid(getuid())`, `ttyname`, `isatty`
+
+From php's `posix` tests, all in `posix-gaps-test`, section 7. The `set*id` calls
+failed even for the id the process has, so a program that drops its privileges gave
+up; to become somebody else is still `EPERM`. `ttyname()` gave `/fd/N` for any
+descriptor; it is `/dev/cons` or `ENOTTY`. `isatty()` indexed `_fdinfo` with whatever
+number it got and set no errno. `pathconf(_PC_NAME_MAX)` wants the file to exist.
+
+## `chown(path, -1, gid)`, `fchown`, `getrusage`
+
+`-1` is "as it is", but Plan 9 has a user -1, `adm`, so `chgrp` tried to give the file
+to it. What would not change is left out of the wstat now. `fchown()` was a stub that
+failed and does the same; `getrusage()` was a stub that answered 0 and has the times
+of `/dev/cputime`. `posix-gaps-test`, section 8.
+
+## `nl_langinfo` gave everybody "Sun", and `strptime` is musl's
+
+musl keeps the strings of a category in one block and steps to the one it wants; the
+step was missing here, so every item was the first of its category: `MON_1` and `AM_STR`
+were "Sun", `NOEXPR` was `^[yY]` and `THOUSEP` was ".". Coreutils' `ls` and `date` take
+their names from it.
+
+`strptime()` was a small one of our own. `%Y` took every digit there was, so `%Y%m%d`
+never matched `20240115`; a format it did not know was passed over in silence. It is
+musl's now, and like glibc's it works out the day of the week and of the year.
+`strptime-test`, which found the first of these.

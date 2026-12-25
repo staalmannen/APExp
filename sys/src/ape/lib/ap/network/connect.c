@@ -12,6 +12,8 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <sys/un.h>
+#include <sys/select.h>
+#include <sys/time.h>
 
 #include "lib.h"
 #include "sys9.h"
@@ -45,19 +47,146 @@
  * -1 with EINPROGRESS, a WRITABLE|EXCEPTION handler is registered, and
  * when it fires the result is read with getsockopt(SO_ERROR).
  *
- * THE ONE PLACE THIS IS STILL AN APPROXIMATION, said plainly because
- * the alternative would be a confident wrong answer. select() in
- * plan9/_buf.c reports every descriptor in the WRITE set ready
- * immediately -- "for now, we'll say they are all ready", which
- * predates this change by many years. So Tcl is told the socket is
- * writable before the connect has resolved, and asks for SO_ERROR at
- * once. getsockopt() therefore WAITS there for the answer rather than
- * returning 0: an unresolved connect reported as success is the
- * `XLoadFont' family, which this tree records as its most common bug,
- * and a caller that blocks briefly is strictly better off than one that
- * is told the wrong thing. The real fix is select() learning about a
- * pending connect, and that belongs in _buf.c with its own measurement.
+ * select() has to know of it: _sock_select(), below.  A socket that is not
+ * connected yet is neither writable nor readable, and its data file must not
+ * be READ, which a copy process of plan9/_buf.c does as soon as select() or
+ * poll() ask whether it is readable: that read ends at once, and the program
+ * then sees an end of file on a connection that has just been made.
  */
+
+extern int	(*_selecthook)(int, fd_set*, fd_set*, fd_set*, struct timeval*);
+extern int	_select(int, fd_set*, fd_set*, fd_set*, struct timeval*);
+
+static int	npending;	/* connects nobody has the result of yet */
+
+/* the connect of r is over, or r is; also from socket.c */
+void
+_sock_settled(Rock *r)
+{
+	if(r->cpid != 0 && r->cerr < 0 && npending > 0 && --npending == 0)
+		_selecthook = 0;
+}
+
+/* take the result; waits for it */
+static void
+settle(Rock *r)
+{
+	int e, n;
+
+	while((n = read(r->cfd, &e, sizeof e)) < 0 && errno == EINTR)
+		;
+	_sock_settled(r);
+	r->cerr = (n == sizeof e) ? e : 0;
+	close(r->cfd);
+	r->cfd = -1;
+}
+
+/*
+ * select() while a connect is under way: the pipe its result comes through
+ * stands in for the socket.  Then the socket is writable, and readable too if
+ * the connect failed, as on Unix; until then it is neither.
+ */
+static int
+_sock_select(int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds, struct timeval *timeout)
+{
+	fd_set r, w, e, r0, w0, e0;
+	Rock *rk[OPEN_MAX];
+	struct timeval t, now, end;
+	int i, n, m, top, any, done;
+
+	FD_ZERO(&r0);
+	FD_ZERO(&w0);
+	FD_ZERO(&e0);
+	if(nfds > OPEN_MAX)
+		nfds = OPEN_MAX;
+	if(rfds != 0)
+		r0 = *rfds;
+	if(wfds != 0)
+		w0 = *wfds;
+	if(efds != 0)
+		e0 = *efds;
+	if(timeout != 0){
+		t = *timeout;
+		gettimeofday(&end, 0);
+		end.tv_sec += t.tv_sec;
+		end.tv_usec += t.tv_usec;
+		end.tv_sec += end.tv_usec/1000000;
+		end.tv_usec %= 1000000;
+	}
+	for(;;){
+		r = r0;
+		w = w0;
+		e = e0;
+		top = nfds;
+		any = 0;
+		for(i = 0; i < nfds; i++){
+			rk[i] = 0;
+			if(!FD_ISSET(i, &r0) && !FD_ISSET(i, &w0) && !FD_ISSET(i, &e0))
+				continue;
+			rk[i] = _sock_findrock(i, 0);
+			if(rk[i] == 0 || rk[i]->cpid == 0 || rk[i]->cerr >= 0){
+				rk[i] = 0;
+				continue;
+			}
+			any = 1;
+			FD_CLR(i, &r);
+			FD_CLR(i, &w);
+			FD_CLR(i, &e);
+		}
+		if(any)
+			for(i = 0; i < nfds; i++)
+				if(rk[i] != 0){
+					FD_SET(rk[i]->cfd, &r);
+					if(rk[i]->cfd >= top)
+						top = rk[i]->cfd + 1;
+				}
+		n = _select(top, &r, &w, &e, timeout != 0 ? &t : 0);
+		if(n < 0)
+			return n;
+		done = 0;
+		if(any && n > 0)
+			for(i = 0; i < nfds; i++){
+				if(rk[i] == 0)
+					continue;
+				m = rk[i]->cfd;
+				if(m < 0 || !FD_ISSET(m, &r))
+					continue;
+				settle(rk[i]);
+				FD_CLR(m, &r);
+				n--;
+				done = 1;
+				if(FD_ISSET(i, &w0)){
+					FD_SET(i, &w);
+					n++;
+				}
+				if(rk[i]->cerr != 0 && FD_ISSET(i, &r0)){
+					FD_SET(i, &r);
+					n++;
+				}
+			}
+		/* connected, but the question was whether there is data */
+		if(n > 0 || !done)
+			break;
+		if(timeout != 0){
+			gettimeofday(&now, 0);
+			t.tv_sec = end.tv_sec - now.tv_sec;
+			t.tv_usec = end.tv_usec - now.tv_usec;
+			if(t.tv_usec < 0){
+				t.tv_usec += 1000000;
+				t.tv_sec--;
+			}
+			if(t.tv_sec < 0)
+				t.tv_sec = t.tv_usec = 0;
+		}
+	}
+	if(rfds != 0)
+		*rfds = r;
+	if(wfds != 0)
+		*wfds = w;
+	if(efds != 0)
+		*efds = e;
+	return n;
+}
 
 /*
  * Do the connect, now, in this process. Returns 0 or an errno; it does
@@ -123,11 +252,14 @@ asyncconnect(Rock *r, char *msg)
 	 * leaves its pipe open; shut it before overwriting the record, so
 	 * the cost is bounded at one descriptor per socket.
 	 */
+	_sock_settled(r);
 	if(r->cpid != 0 && r->cfd >= 0)
 		close(r->cfd);
 	r->cpid = pid;
 	r->cfd = p[0];
 	r->cerr = -1;
+	npending++;
+	_selecthook = _sock_select;
 	errno = EINPROGRESS;
 	return -1;
 
@@ -148,17 +280,12 @@ now:
 int
 _sock_connectdone(Rock *r)
 {
-	int e, n;
+	int e;
 
 	if(r->cpid == 0)
 		return 0;
-	if(r->cerr < 0){
-		n = _READ(r->cfd, &e, sizeof e);
-		r->cerr = (n == sizeof e) ? e : 0;
-	}
-	if(r->cfd >= 0)
-		close(r->cfd);
-	r->cfd = -1;
+	if(r->cerr < 0)
+		settle(r);
 	r->cpid = 0;
 	e = r->cerr;
 	r->cerr = -1;
@@ -212,8 +339,13 @@ connect(int fd, void *a, int alen)
 				r->reserved ? "!r" : "");
 		}
 		if(r->cpid != 0){
-			/* one is already under way on this socket */
-			errno = EALREADY;
+			/* one is under way on this socket, or is over */
+			if(r->cerr < 0)
+				errno = EALREADY;
+			else if((n = _sock_connectdone(r)) != 0)
+				errno = n;
+			else
+				errno = EISCONN;
 			return -1;
 		}
 		if((_fdinfo[fd].oflags & O_NONBLOCK) != 0)
@@ -266,4 +398,10 @@ connect(int fd, void *a, int alen)
 		errno = EAFNOSUPPORT;
 		return -1;
 	}
+}
+
+/* version marker for connectselect-test.c */
+void
+_connselmark(void)
+{
 }

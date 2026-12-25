@@ -1755,3 +1755,18 @@ mask of one that is more than a box (text and lines still use the box).
 `region-xcheck.sh` checks them against a grid of pixels on the host; `Q6`, `Q7`.
 `xshim-test` is 141 of 141 on 9front. Tk's suite saw none of this: it asks
 Tk for coordinates and not the screen for pixels.
+
+## Run 15, in the lab, before 0.7: 106 of 10027
+
+The first run since a top-level fills the rio window, fonts are shared and masks work
+(`tmp/tk-runall-xshim15.out`: 88 files, then the nine that want `$PATH`, which the
+first start did not set). By name the baseline's 105 without `filebox-7.1-0`, and two
+that come and go: `unixSelect-1.1` and `1.13`. They select in one process and read in
+another at once. The text gets to `/dev/snarf` when the owner's event loop runs, and
+the reader can be there before it; X would ask the owner.
+
+- **`XS_NOFILL=1`** leaves a top-level the size it asked for. The suite needs it:
+  with the window filled, `bind-34.1` and `canvWind-1.1` to `1.4` fail as well.
+- **Fonts**: an open font is shared, and the last 12 closed ones are kept with their
+  widths. Each button and label opened its font anew and measured 200 characters.
+- **A 96-point font** did not load: linux-abiemu refused an image wider than 16384.

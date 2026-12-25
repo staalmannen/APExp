@@ -92,6 +92,7 @@ extern Rectangle	xs_win_cover(xs_win *w);
 /* the env-gated traces to fd 2 (display.c) */
 extern int	xs_traceflag(char *name, int *cache);
 extern int	xs_wmtrace(void);
+extern int	xs_nofill(void);	/* XS_NOFILL: top-levels keep their size */
 extern int	xs_drawtrace(void);
 
 /* the window-manager policy (window.c): a top-level fills the rio window */

@@ -1907,7 +1907,7 @@ passes 15,280 of them, and only those are run: a failure is then ours, the
 platform's, or another library's. Run it with `sys/lib` of this tree bound over
 `/sys/lib`, or openssl finds no `openssl.cnf` and its tests fail for that.
 
-What it found, none of it in php but the last one:
+What it found, the last three in php and its configuration, the others in APExp:
 
 - `'\e'` was the letter `e` (`kencc.md`), and floating constants were folded like
   integers.
@@ -1915,7 +1915,16 @@ What it found, none of it in php but the last one:
   `malloc` asked the system for 480 bytes at a time (`libap.md`).
 - `<limits.h>`'s limit of 3 letters made php refuse `CEST`; no header said that there
   is a monotonic clock, so `hrtime()` was false.
+- A socket that is still connecting was read from, `getgroups()` and `setuid(getuid())`
+  failed, `ttyname()` called a file a terminal (`libap.md`).
+- An integer product above 2**52 could become a float although it fitted: the test for
+  overflow in `zend_multiply.h` compared doubles.
+- `strptime()` and `nl_langinfo()` (`libap.md`).
 - libgd refused `GD_BICUBIC`.
+- php sets a certificate's serial number through a `long` when it sees LibreSSL, so
+  `PHP_INT_MAX` was -1 (`bug52093`). LibreSSL has had the 64-bit call since 3.5.
+- `sys/lib/ape/ssl/openssl.cnf` is LibreSSL's, without a key length or the sections
+  that OpenSSL's has: `openssl_pkey_new()` failed. It has them now (`bug55646`).
 - `openssl_backend_v1.c` wanted `q` for a Diffie-Hellman key, which LibreSSL does
   not need.
 
@@ -1930,6 +1939,18 @@ What fails and is to be expected:
 | `libxml_get_external_entity_loader_error_callback_name` | no pseudo terminals |
 | `RecursiveDirectoryIterator_hasChildren` | no symbolic links |
 | those that end with "process timed out" | the emulator: one RSA key takes 25 seconds |
+| `pcntl/tests/001`, `pcntl_wait*rusage1`, `pcntl_wait` | no stopped processes |
+| `bug39367`, `bug68825`, `spl_fileinfo_getlinktarget_basic`, `gh20582` | no symbolic links, no FIFOs |
+| `bug65272`, `bug72666_variation2`, `chmod_basic` | locks are not enforced, `ctime` is `mtime`, no set-uid bits |
+| `fread_variation2`, `fread_variation4`, `007_variation*`, `bug35781` | want `EBADF` to be 9; it is 4 |
+| `*_variation1` and others with links, `open_basedir_*link` | no links |
+| `open_basedir_scandir` | wants `EPERM` to be 1; it is 30 |
+| `gh22782`, `gh16508`, `bug71273`, `ReflectionZendExtension`, `dl-full-path-not-supported` | no opcache, no `dl()` |
+| `bug26615` | from a plain window: 9front's `tr` does not know `\n` |
+| `posix_getsid*`, `posix_getrlimit_single_resource`, `posix_getgrgid`, `posix_errno_variation2` | no sessions to ask about, no limits, no group 0, and `ESRCH` is 34 |
+| `session_meta_capture`, `stream_crypto_flags_002` | LibreSSL has no TLS 1.0 and 1.1 |
+| `cve-2013-6420`, `gh13343`, `bug72336` | LibreSSL refuses, or takes, what OpenSSL does not |
+| `ext/pcre/tests/bug72685` | must take less than half a second |
 | `sapi/cli/022` | an `AF_UNIX` address is a name in `/srv`, not a file that `unlink()` finds, and its socket does not survive `exec` |
 
 `GHSA-xr7j-rvgx-xq5p` has a name `a*aaaa`, which LibreSSL refuses like one that ends

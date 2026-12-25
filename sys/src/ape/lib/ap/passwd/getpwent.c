@@ -1,10 +1,18 @@
 #include <stdio.h>
 #include <pwd.h>
 #include <stdlib.h>
+#include <string.h>
 
-static char PASSWD[]	= "/etc/passwd";
+/*
+ * /adm/users, as getpwnam() has it: number:name:leader:members. This read
+ * /etc/passwd, which Plan 9 does not have. A user has a negative number only if
+ * it is no more than a group, such as adm; it is left in, as getpwnam() finds it.
+ */
+
+static char PASSWD[]	= "/adm/users";
 static FILE *pwf = NULL;
 static char line[BUFSIZ+2];
+static char dirbuf[BUFSIZ+8];
 static struct passwd passwd;
 
 void
@@ -25,45 +33,28 @@ endpwent(void)
 	}
 }
 
-static char *
-pwskip(char *p)
-{
-	while( *p && *p != ':' && *p != '\n' )
-		++p;
-	if( *p ) *p++ = 0;
-	else p[1] = 0;
-	return(p);
-}
-
-struct passwd *
-pwdecode(char *p)
-{
-	passwd.pw_name = p;
-	p = pwskip(p);
-	p = pwskip(p); /* passwd */
-	passwd.pw_uid = atoi(p);
-	p = pwskip(p);
-	passwd.pw_gid = atoi(p);
-	p = pwskip(p); /* comment */
-	p = pwskip(p); /* gecos */
-	passwd.pw_dir = p;
-	p = pwskip(p);
-	passwd.pw_shell = p;
-	pwskip(p);
-	return(&passwd);
-}
-
 struct passwd *
 getpwent(void)
 {
-	register char *p;
+	char *p;
 
 	if (pwf == NULL) {
 		if( (pwf = fopen( PASSWD, "r" )) == NULL )
 			return(0);
 	}
-	p = fgets(line, BUFSIZ, pwf);
-	if (p==NULL)
-		return(0);
-	return pwdecode (p);
+	do{
+		if( fgets(line, BUFSIZ, pwf) == NULL )
+			return(0);
+		line[strcspn(line, "\r\n")] = 0;
+	}while( *line == '#' || (p = strchr(line, ':')) == NULL );
+	*p++ = 0;
+	passwd.pw_name = p;
+	p[strcspn(p, ":")] = 0;
+	passwd.pw_uid = passwd.pw_gid = atoi(line);
+	passwd.pw_passwd = "";
+	passwd.pw_gecos = "";
+	sprintf(dirbuf, "/usr/%s", passwd.pw_name);
+	passwd.pw_dir = dirbuf;
+	passwd.pw_shell = "/bin/rc";
+	return(&passwd);
 }

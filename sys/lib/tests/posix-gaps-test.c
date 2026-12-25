@@ -22,6 +22,7 @@
 #include <string.h>
 #include <limits.h>
 #include <errno.h>
+#include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -298,6 +299,62 @@ twnohang(void)
 	ok("  once", waitpid(-1, &st, WNOHANG), -1);
 }
 
+static void
+tself(void)
+{
+	int p[2];
+	char *t;
+
+	printf("--- 7. what is ours already, and what is no terminal ---\n");
+	ok("setuid to our own", setuid(getuid()), 0);
+	ok("setgid", setgid(getgid()), 0);
+	ok("seteuid", seteuid(geteuid()), 0);
+	ok("setegid", setegid(getegid()), 0);
+	ok("setreuid(-1, ours)", setreuid(-1, geteuid()), 0);
+	errno = 0;
+	ok("isatty(10024)", isatty(10024), 0);
+	ok("... is EBADF", errno == EBADF, 1);
+	pipe(p);
+	errno = 0;
+	t = ttyname(p[0]);
+	ok("ttyname of a pipe", t == NULL, 1);
+	ok("... is ENOTTY", errno == ENOTTY, 1);
+	errno = 0;
+	ok("pathconf where nothing is", pathconf("/tmp/no such file", _PC_NAME_MAX), -1);
+	ok("... is ENOENT", errno == ENOENT, 1);
+	ok("pathconf of /tmp", pathconf("/tmp", _PC_NAME_MAX) > 13, 1);
+	close(p[0]);
+	close(p[1]);
+}
+
+static void
+tchown(void)
+{
+	char *f = "/tmp/pgap.chown";
+	struct stat a, b;
+	struct rusage r;
+	volatile double x = 1;
+	int fd, i;
+
+	printf("--- 8. chown and getrusage ---\n");
+	fd = open(f, O_CREAT|O_RDWR|O_TRUNC, 0644);
+	stat(f, &a);
+	ok("chown(-1, -1)", chown(f, -1, -1), 0);
+	ok("chgrp to its own", chown(f, -1, a.st_gid), 0);
+	ok("fchown to its own", fchown(fd, a.st_uid, a.st_gid), 0);
+	stat(f, &b);
+	ok("... changes nothing", a.st_uid == b.st_uid && a.st_gid == b.st_gid, 1);
+	close(fd);
+	unlink(f);
+	errno = 0;
+	ok("chown of no file", chown(f, -1, 30000), -1);
+	ok("... is ENOENT", errno == ENOENT, 1);
+	for(i = 0; i < 60000000; i++)
+		x = x*1.0000001;
+	ok("getrusage", getrusage(RUSAGE_SELF, &r), 0);
+	ok("... has our time", r.ru_utime.tv_sec*1000000. + r.ru_utime.tv_usec > 10000, 1);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -311,6 +368,8 @@ main(int argc, char **argv)
 	tfionread();
 	tspawn(argv[0]);
 	twnohang();
+	tself();
+	tchown();
 	printf("%d failure(s)\n", fails);
 	return fails;
 }

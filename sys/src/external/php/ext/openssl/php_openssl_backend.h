@@ -284,7 +284,8 @@ X509_REQ *php_openssl_csr_from_str(zend_string *csr_str, uint32_t arg_num);
 X509_REQ *php_openssl_csr_from_param(
 		zend_object *csr_obj, zend_string *csr_str, uint32_t arg_num);
 
-#if !defined (LIBRESSL_VERSION_NUMBER)
+/* Plan 9: LibreSSL has it too since 3.5, and the other takes a long: 32 bits */
+#if !defined (LIBRESSL_VERSION_NUMBER) || LIBRESSL_VERSION_NUMBER >= 0x3050000fL
 #define PHP_OPENSSL_ASN1_INTEGER_set ASN1_INTEGER_set_int64
 #else
 #define PHP_OPENSSL_ASN1_INTEGER_set ASN1_INTEGER_set
