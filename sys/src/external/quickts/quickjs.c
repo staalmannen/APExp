@@ -60904,7 +60904,7 @@ static inline void cpu_pause(void)
 {
     asm volatile("yield" ::: "memory");
 }
-#elif defined(__x86_64) || defined(__i386__)
+#elif defined(__x86_64) || defined(__i386__) && defined(__GNUC__)
 static inline void cpu_pause(void)
 {
     asm volatile("pause" ::: "memory");

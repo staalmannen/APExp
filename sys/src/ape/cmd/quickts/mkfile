@@ -34,14 +34,17 @@ REPLOBJ=repl.$O
 # build host with hostcc, not with the target's compiler.  See the
 # hostcc note in rc/bin/ape/hostcc.  The helper's objects are named
 # host-*, so they cannot be confused with the target's.
+# what hostcc makes is for this machine, which has another letter in a cross
+# build
+HO=`{grep '^O[^A-Z]' /$cputype/mkfile | sed 's/.*[^0-9a-z]//'}
 HOSTOBJS=\
-	host-quickjs.$O\
-	host-dtoa.$O\
-	host-libregexp.$O\
-	host-libunicode.$O\
-	host-cutils.$O\
-	host-quickjs-libc.$O\
-	host-qjsc.$O\
+	host-quickjs.$HO\
+	host-dtoa.$HO\
+	host-libregexp.$HO\
+	host-libunicode.$HO\
+	host-cutils.$HO\
+	host-quickjs-libc.$HO\
+	host-qjsc.$HO\
 
 CFLAGS=-c -I$QJS -D_POSIX_SOURCE -D_SUSV2_SOURCE -D_C99_SNPRINTF_EXTENSION -D_BSD_EXTENSION
 
@@ -71,7 +74,7 @@ all:V: $LIB
 qjsc.$O: $QJS/qjsc.c
 	$CC $CFLAGS '-DCONFIG_VERSION='^'"'^$VERSION^'"' $QJS/qjsc.c
 
-host-%.$O: $QJS/%.c
+host-%.$HO: $QJS/%.c
 	hostcc $CFLAGS '-DCONFIG_VERSION='^'"'^$VERSION^'"' -o $target $QJS/$stem.c
 
 hqjsc: $HOSTOBJS
