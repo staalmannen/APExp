@@ -1907,7 +1907,7 @@ passes 15,280 of them, and only those are run: a failure is then ours, the
 platform's, or another library's. Run it with `sys/lib` of this tree bound over
 `/sys/lib`, or openssl finds no `openssl.cnf` and its tests fail for that.
 
-What it found, none of it in php but the last one:
+What it found, the last three in php and its configuration, the others in APExp:
 
 - `'\e'` was the letter `e` (`kencc.md`), and floating constants were folded like
   integers.
@@ -1916,6 +1916,10 @@ What it found, none of it in php but the last one:
 - `<limits.h>`'s limit of 3 letters made php refuse `CEST`; no header said that there
   is a monotonic clock, so `hrtime()` was false.
 - libgd refused `GD_BICUBIC`.
+- php sets a certificate's serial number through a `long` when it sees LibreSSL, so
+  `PHP_INT_MAX` was -1 (`bug52093`). LibreSSL has had the 64-bit call since 3.5.
+- `sys/lib/ape/ssl/openssl.cnf` is LibreSSL's, without a key length or the sections
+  that OpenSSL's has: `openssl_pkey_new()` failed. It has them now (`bug55646`).
 - `openssl_backend_v1.c` wanted `q` for a Diffie-Hellman key, which LibreSSL does
   not need.
 
