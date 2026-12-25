@@ -4903,3 +4903,16 @@ nowhere. It reads and writes UTF-8 without a locale now. Against glibc on the
 host, byte by byte: no difference for windows-125x, KOI8-R, ISO-8859-x and GBK;
 in EUC-JP, Shift_JIS, Big5 and EUC-KR the tables are musl's, which differ from
 glibc's for some characters. `iconv-test.c`.
+
+## `sqrt(-1)` was 0
+
+php's `bug42143` asks whether `sqrt(-0.1)` is false. It was 0, and so were
+`fmod(1, 0)` and `sqrt` of a negative infinity; `acosh(0.5)` was a number;
+`fmod(inf, 1)` never returned; `sqrt(0.5)` was off in its last digit. `sqrt`,
+`fmod`, `atan2`, `floor`, `ceil`, `hypot`, `sinh`, `tanh`, `erf`, `j0`, `j1` and
+`jn` were still Plan 9's, among neighbours that had come from musl. All of them are
+musl's now. `gamma()` had lost its fraction (its helpers were declared without a
+type, so they returned `int`) and is `lgamma()` now; and `lgamma()` set a private
+`signgam` that no program could see.
+
+`mathlib-test.c` has glibc's answers for 48 functions and 2000 arguments.

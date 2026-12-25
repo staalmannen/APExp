@@ -95,7 +95,7 @@ Install paths have been modified so that libraries and binaries are installed in
 - minimal (shim and stub) functions for common gnulib functions included
 
 **other libs**
-- X11: new shim over /dev/draw and /dev/kbd
+- X11 (xshim): new shim over /dev/draw and /dev/kbd, with Xt, Xmu, Xaw and Motif (version 2.3.8) on top. Tk uses it too
 
 **3rd party**
 - libressl (version 4.3.2)
@@ -129,7 +129,10 @@ Install paths have been modified so that libraries and binaries are installed in
 - GNU awk (version 5.4.0). Since native awk is sometimes needed, GNU awk is installed as gawk
 - GNU m4 (version 1.4.21) has been added
 - gettext utilities from Sabotage Linux "gettext-tiny" [14]
-- A C implemented re2c (version 1.0.0) from YASM
+- re2c (version 4.6), built with our own C++ compiler
+- unrar, built with our own C++ compiler
+- gzip with GNU's options, and find from sbase
+- muon, a meson in C
 - A "musl" iconv utility has been added from Alpine Linux.
 - GNU bison (version 3.8) introduced. Native yacc as "yacc" because it is sometimes needed
 - system lex has been replaced by flex (version 2.6.4) as lex
@@ -157,7 +160,7 @@ Install paths have been modified so that libraries and binaries are installed in
 - sqlite (version 3.53.4)
 - Tcl (tclsh) & Tk (wish) (version 9.0.3)
 	Tcl/Tk extensions itcl (4.2.3)
-- javascript/typescript (quickts, git: 2026-11-24)
+- javascript/typescript (quickts, git: 2026-11-24), with npm packages through qpm
 
 
 
