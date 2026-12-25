@@ -72,8 +72,58 @@ intoself(Dir *s, const char *to, const char *last)
 	return 0;
 }
 
+static int	rename1(const char*, const char*);
+
+/* a name in s without the slashes at its end; what they say is that it is a directory */
+static char*
+unslash(const char *s, int *slash)
+{
+	int n, m;
+	char *p;
+
+	for(n = m = strlen(s); n > 1 && s[n-1] == '/'; n--)
+		;
+	*slash = n != m;
+	if((p = malloc(n+1)) != nil){
+		memcpy(p, s, n);
+		p[n] = 0;
+	}
+	return p;
+}
+
 int
 rename(const char *from, const char *to)
+{
+	char *f, *t;
+	Dir *d;
+	int fs, ts, r;
+
+	if(*from == 0 || *to == 0){
+		errno = ENOENT;
+		return -1;
+	}
+	f = unslash(from, &fs);
+	t = unslash(to, &ts);
+	r = -1;
+	if(f == nil || t == nil)
+		errno = ENOMEM;
+	else if(fs || ts){
+		if((d = _dirstat(f)) == nil)
+			_syserrno();
+		else if((d->mode & DMDIR) == 0)
+			errno = ENOTDIR;
+		else
+			r = rename1(f, t);
+		free(d);
+	}else
+		r = rename1(f, t);
+	free(f);
+	free(t);
+	return r;
+}
+
+static int
+rename1(const char *from, const char *to)
 {
 	char buf[8192], *f, *t;
 	Dir *s, *d, nd;

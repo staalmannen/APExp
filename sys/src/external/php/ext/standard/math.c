@@ -1261,7 +1261,7 @@ PHPAPI zend_string *_php_math_number_format_long(zend_long num, zend_long dec, c
 	// rounding the number
 	if (dec < 0) {
 		// Check rounding to more negative places than possible
-		if (dec < -(sizeof(powers) / sizeof(powers[0]) - 1)) {
+		if (dec < -(zend_long)(sizeof(powers) / sizeof(powers[0]) - 1)) {
 			tmpnum = 0;
 		} else {
 			power = powers[-dec];

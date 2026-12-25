@@ -4972,3 +4972,24 @@ their names from it.
 never matched `20240115`; a format it did not know was passed over in silence. It is
 musl's now, and like glibc's it works out the day of the week and of the year.
 `strptime-test`, which found the first of these.
+
+## More from php's tests (`posix-gaps-test`, section 9)
+
+- `ftruncate()` cut a file that was open for reading only: a wstat does not ask how the
+  file was opened. `EINVAL` now.
+- `mmap()` of no bytes gave a pointer; php took it for a file it could copy, so to copy
+  an empty file failed.
+- `nanosleep()` took 10^9 nanoseconds and more, and said that nothing was left when a
+  signal had ended it.
+- `rename("dir/", "new")` was `EINVAL` for the slash.
+- `syslog()` wrote past its 128 bytes when a message was longer: `vsnprintf` returns the
+  length it wanted. It has the program's name, `LOG_PID` and `LOG_PERROR` as well.
+
+### `redefinition: chown` in coreutils' `install`
+
+The clean build stopped there, and nothing before it could have: `fchown()` had come to
+need `_chowndir`, that was in `chown.c`, and so a program that calls `fchown()` got
+libap's `chown` beside its own. **Its own was a mistake**: `<unistd.h>` has `#define
+lchown chown`, so gnulib's `lchown.c` defined a `chown`, and one that calls itself.
+`lchown.c` is out of `cmd/gnulib`, and `_chowndir` has an object of its own. *What two
+functions of libap share goes in a file without a public name.*

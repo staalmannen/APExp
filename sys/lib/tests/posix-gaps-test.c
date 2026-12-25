@@ -22,6 +22,8 @@
 #include <string.h>
 #include <limits.h>
 #include <errno.h>
+#include <sys/mman.h>
+#include <syslog.h>
 #include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
@@ -355,6 +357,81 @@ tchown(void)
 	ok("... has our time", r.ru_utime.tv_sec*1000000. + r.ru_utime.tv_usec > 10000, 1);
 }
 
+static void
+tick(int sig)
+{
+	(void)sig;
+}
+
+static void
+tmore(void)
+{
+	char *f = "/tmp/pgap.file", b[200];
+	struct timespec ts, rem;
+	struct stat st;
+	char *big;
+	int fd, p[2], n, e;
+
+	printf("--- 9. from php's tests ---\n");
+	fd = open(f, O_CREAT|O_RDWR|O_TRUNC, 0644);
+	write(fd, "0123456789", 10);
+	ok("ftruncate", ftruncate(fd, 7), 0);
+	close(fd);
+	fd = open(f, O_RDONLY);
+	errno = 0;
+	ok("ftruncate of a file open for reading", ftruncate(fd, 3), -1);
+	ok("... is EINVAL", errno == EINVAL, 1);
+	stat(f, &st);
+	ok("... and nothing is cut", st.st_size, 7);
+	errno = 0;
+	ok("mmap of nothing", mmap(0, 0, PROT_READ, MAP_PRIVATE, fd, 0) == MAP_FAILED, 1);
+	ok("... is EINVAL", errno == EINVAL, 1);
+	close(fd);
+
+	ts.tv_sec = 0;
+	ts.tv_nsec = 1000000000;
+	errno = 0;
+	ok("nanosleep of 10^9 ns", nanosleep(&ts, 0), -1);
+	ok("... is EINVAL", errno == EINVAL, 1);
+	ts.tv_sec = 3;
+	ts.tv_nsec = 0;
+	rem.tv_sec = 99;
+	signal(SIGALRM, tick);
+	alarm(1);
+	ok("nanosleep and an alarm", nanosleep(&ts, &rem), -1);
+	ok("... is EINTR", errno == EINTR, 1);
+	ok("... with some 2 s left", rem.tv_sec == 1 || rem.tv_sec == 2, 1);
+
+	mkdir("/tmp/pgap.d1", 0755);
+	rmdir("/tmp/pgap.d2");
+	ok("rename d1/ to d2", rename("/tmp/pgap.d1/", "/tmp/pgap.d2"), 0);
+	ok("... is there", stat("/tmp/pgap.d2", &st), 0);
+	ok("rename d2 to d1//", rename("/tmp/pgap.d2", "/tmp/pgap.d1//"), 0);
+	ok("rmdir", rmdir("/tmp/pgap.d1"), 0);
+	errno = 0;
+	ok("rename file/", rename("/tmp/pgap.file/", "/tmp/pgap.d2"), -1);
+	ok("... is ENOTDIR", errno == ENOTDIR, 1);
+	unlink(f);
+
+	/* a message longer than any buffer, and to stderr */
+	big = malloc(5000);
+	memset(big, 'x', 4999);
+	big[4999] = 0;
+	pipe(p);
+	e = dup(2);
+	dup2(p[1], 2);
+	openlog("pgap", LOG_PERROR|LOG_PID, LOG_USER);
+	syslog(LOG_INFO, "hello %d", 42);
+	n = read(p[0], b, sizeof b - 1);
+	syslog(LOG_INFO, "%s", big);
+	closelog();
+	dup2(e, 2);
+	b[n > 0? n: 0] = 0;
+	ok("syslog to stderr", strncmp(b, "pgap[", 5) == 0 && strstr(b, "]: hello 42\n") != 0, 1);
+	n = read(p[0], big, 4999);
+	ok("... and one too long", n > 1000, 1);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -370,6 +447,7 @@ main(int argc, char **argv)
 	twnohang();
 	tself();
 	tchown();
+	tmore();
 	printf("%d failure(s)\n", fails);
 	return fails;
 }
