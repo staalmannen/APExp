@@ -1199,6 +1199,15 @@
 #define PTRSIZE 4
 #define Size_t_size 4
 #endif
+#if defined(__x86_64__)
+#define APEXP_OBJTYPE "amd64"
+#elif defined(__i386__)
+#define APEXP_OBJTYPE "386"
+#elif defined(__arm64__)
+#define APEXP_OBJTYPE "arm64"
+#else
+#define APEXP_OBJTYPE "power64"
+#endif
 
 /* Drand01:
  *	This macro is to be used to generate uniformly distributed
@@ -1258,8 +1267,8 @@
  *	This symbol contains the ~name expanded version of ARCHLIB, to be used
  *	in programs that are not prepared to deal with ~ expansion at run-time.
  */
-#define ARCHLIB "/amd64/lib/ape"		/**/
-#define ARCHLIB_EXP "/amd64/lib/ape"		/**/
+#define ARCHLIB "/" APEXP_OBJTYPE "/lib/ape"		/**/
+#define ARCHLIB_EXP "/" APEXP_OBJTYPE "/lib/ape"		/**/
 
 /* BIN:
  *	This symbol holds the path of the bin directory where the package will
@@ -1330,8 +1339,8 @@
  *	This symbol contains the ~name expanded version of SITEARCH, to be used
  *	in programs that are not prepared to deal with ~ expansion at run-time.
  */
-#define SITEARCH "/amd64/lib/ape/"		/**/
-#define SITEARCH_EXP "/amd64/lib/ape/"		/**/
+#define SITEARCH "/" APEXP_OBJTYPE "/lib/ape/"		/**/
+#define SITEARCH_EXP "/" APEXP_OBJTYPE "/lib/ape/"		/**/
 
 /* SITELIB:
  *	This symbol contains the name of the private library for this package.
@@ -4581,7 +4590,7 @@
  *	where library files may be held under a private library, for
  *	instance.
  */
-#define ARCHNAME "amd64-plan9-ld"		/**/
+#define ARCHNAME APEXP_OBJTYPE "-plan9-ld"		/**/
 
 /* HAS_ASCTIME_R:
  *	This symbol, if defined, indicates that the asctime_r routine

@@ -36,6 +36,10 @@ our $VERSION = '5.042002';
 # The keys are config.sh's names, which is what %Config is indexed by --
 # not config.h's macro names. Where a value comes straight from
 # config.h the macro is named in a comment.
+# One file for every architecture: perl's own @INC says which one this is.
+my ($arch) = map { m!^/(\w+)/lib/ape/?$! ? $1 : () } @INC;
+$arch = length(pack('p', undef)) == 8 ? 'amd64' : '386' unless defined $arch;
+
 our %Config = (
     # ---- identity ----
     package         => 'perl5',
@@ -56,10 +60,10 @@ our %Config = (
     # ---- platform ----
     osname          => 'plan9',            # config.h OSNAME
     osvers          => '4',
-    archname        => 'amd64-plan9-ld',   # config.h ARCHNAME
-    myarchname      => 'amd64-plan9',
+    archname        => "$arch-plan9-ld",   # config.h ARCHNAME
+    myarchname      => "$arch-plan9",
     myhostname      => '',
-    myuname         => 'plan9 apexp amd64',
+    myuname         => "plan9 apexp $arch",
     byteorder       => '12345678',         # config.h BYTEORDER, little endian
     path_sep        => ':',
     prefix          => '',
@@ -76,28 +80,28 @@ our %Config = (
     # shows up as "Can't locate" for a module that is installed.
     privlib         => '/sys/lib/perl',
     privlibexp      => '/sys/lib/perl',
-    archlib         => '/amd64/lib/ape',
-    archlibexp      => '/amd64/lib/ape',
+    archlib         => "/$arch/lib/ape",
+    archlibexp      => "/$arch/lib/ape",
     sitelib         => '/sys/lib/perl',
     sitelibexp      => '/sys/lib/perl',
-    sitearch        => '/amd64/lib/ape',
-    sitearchexp     => '/amd64/lib/ape',
+    sitearch        => "/$arch/lib/ape",
+    sitearchexp     => "/$arch/lib/ape",
     vendorlib       => '',
     vendorlibexp    => '',
     vendorarch      => '',
     vendorarchexp   => '',
     installprivlib  => '/sys/lib/perl',
-    installarchlib  => '/amd64/lib/ape',
+    installarchlib  => "/$arch/lib/ape",
     installsitelib  => '/sys/lib/perl',
-    installsitearch => '/amd64/lib/ape',
-    bin             => '/amd64/bin/ape',
-    binexp          => '/amd64/bin/ape',
-    installbin      => '/amd64/bin/ape',
-    scriptdir       => '/amd64/bin/ape',
-    scriptdirexp    => '/amd64/bin/ape',
-    perlpath        => '/amd64/bin/ape/perl',
-    startperl       => '#!/amd64/bin/ape/perl',
-    sitebin         => '/amd64/bin/ape',
+    installsitearch => "/$arch/lib/ape",
+    bin             => "/$arch/bin/ape",
+    binexp          => "/$arch/bin/ape",
+    installbin      => "/$arch/bin/ape",
+    scriptdir       => "/$arch/bin/ape",
+    scriptdirexp    => "/$arch/bin/ape",
+    perlpath        => "/$arch/bin/ape/perl",
+    startperl       => "#!/$arch/bin/ape/perl",
+    sitebin         => "/$arch/bin/ape",
     inc_version_list => '',
     inc_version_list_init => '0',
 
@@ -121,7 +125,7 @@ our %Config = (
     libswanted      => '',
     perllibs        => '',
     libperl         => 'libperl.a',
-    libc            => '/amd64/lib/ape/libap.a',
+    libc            => "/$arch/lib/ape/libap.a",
     ar              => 'ar',
     full_ar         => '/bin/ar',
     ranlib          => ':',
