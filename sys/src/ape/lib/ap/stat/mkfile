@@ -5,6 +5,7 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
 	chmod.$O\
+	_chowndir.$O\
 	chown.$O\
 	fstat.$O\
 	lstat.$O\

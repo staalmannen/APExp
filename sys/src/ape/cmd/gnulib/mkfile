@@ -253,7 +253,6 @@ OFILES=\
 	inttostr.$O\
 	isapipe.$O\
 	lchmod.$O\
-	lchown.$O\
 	ldtoastr.$O\
 	linebuffer.$O\
 	localeinfo.$O\
