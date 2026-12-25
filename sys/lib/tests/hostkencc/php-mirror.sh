@@ -93,7 +93,13 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../../.." && pwd)
 PHP=$ROOT/sys/src/external/php
 PORT=$ROOT/sys/src/ape/cmd/php
-OUT=$HERE/out/php
+# OBJ=386 asks 8c the same: what does not compile, or runs out of registers
+OBJ=${OBJ:-amd64}
+case $OBJ in
+amd64)	C=6c; OUT=$HERE/out/php;;
+386)	C=8c; OUT=$HERE/out/php386;;
+*)	echo "php-mirror: OBJ is amd64 or 386" >&2; exit 2;;
+esac
 
 # `sys/lib/tests/hostkencc' is FOUR levels below the root; the guard is
 # here because that count has been wrong in five instruments now.
@@ -126,7 +132,7 @@ case "$DEFS$INCS" in
 	exit 2;;
 esac
 
-CFL="$DEFS $INCS -I$OUT/shadow -I$ROOT/amd64/include/ape -I$ROOT/sys/include/ape"
+CFL="$DEFS $INCS -I$OUT/shadow -I$ROOT/$OBJ/include/ape -I$ROOT/sys/include/ape"
 
 # The two directories with flags of their own, from the mkfile's
 # explicit rules rather than from memory.
@@ -145,21 +151,21 @@ KECCAKFLAGS=$(mkvar KECCAKFLAGS | sed "s#\\\$PHPSRC#$PHP#g")
 # different programs.  So `CFL' above carries `DEFS' and `INCS' only,
 # never `CFLAGS'.
 if [ "${1:-}" = "--flags" ]; then
-	echo "CC6='$HERE/out/bin/6c -J -p'"
+	echo "CC6='$HERE/out/bin/$C -J -p'"
 	echo "CFL='$CFL'"
 	echo "PCRE2FLAGS='$PCRE2FLAGS'"
 	echo "KECCAKFLAGS='$KECCAKFLAGS'"
 	echo "PATH=\"$HERE/out/bin:\$PATH\"; export PATH"
-	echo "export objtype=amd64"
+	echo "export objtype=$OBJ"
 	exit 0
 fi
 
-test -x "$HERE/out/bin/6c" || {
+test -x "$HERE/out/bin/$C" || {
 	echo "php-mirror: run hostkencc.sh first" >&2; exit 2; }
 
 mkdir -p "$OUT/shadow" "$OUT/asm"
 sed 's#"/sys/include/ape/#"#' \
-	"$ROOT/amd64/include/ape/stddef_arch.h" > "$OUT/shadow/stddef_arch.h"
+	"$ROOT/$OBJ/include/ape/stddef_arch.h" > "$OUT/shadow/stddef_arch.h"
 
 # ---- the source list, read out of the mkfile's OFILES -------------
 #
@@ -184,8 +190,8 @@ case "${1:-}" in
 esac
 
 PATH="$HERE/out/bin:$PATH"; export PATH
-export objtype=amd64
-CC6="${CC6:-$HERE/out/bin/6c} -J -p"
+export objtype=$OBJ
+CC6="${CC6:-$HERE/out/bin/$C} -J -p"
 
 if [ $# -gt 0 ]; then list=$*; else list=$(sources); fi
 

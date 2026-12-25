@@ -12,6 +12,7 @@ OFILES=\
 	memcmp.$O\
 	memcpy.$O\
 	memmove.$O\
+	makecontext.$O\
 	memset.$O\
 	notetramp.$O\
 	setjmp.$O\
@@ -20,6 +21,7 @@ OFILES=\
 	strcpy.$O\
 	strlen.$O\
 	tas.$O\
+	ucontext.$O\
 	vlop.$O\
 	vlrt.$O\
 # lib9\

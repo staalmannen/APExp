@@ -1559,13 +1559,34 @@ out:
 		t->xoffset -= to;
 }
 
+/*
+ * Whether there are too few registers to keep a pair while another operand
+ * is computed. That one has its result in a pair as well, and may need a
+ * register for an address and one more for a shift or a product.
+ * If so the first waits on the stack, and the second is computed in the
+ * pair that the first had; however deep the expression, that is enough.
+ */
+static int
+fewregs(Node *t)
+{
+	int i, f;
+
+	f = 0;
+	if(t->left->reg == D_NONE)	/* it has none yet, and will */
+		f = -2;
+	for(i = D_AX; i <= D_DI; i++)
+		if(reg[i] == 0)
+			f++;
+	return f < 5;
+}
+
 int
 cgen64(Node *n, Node *nn)
 {
 	Type *dt;
 	uchar *args, (*cp)[VLEN], (**optab)[VLEN];
 	int li, ri, lri, dr, si, m, op, sh, cmp, vcond;
-	Node *c, *d, *l, *r, *t, *s, nod1, nod2, nod3, nod4, nod5;
+	Node *c, *d, *l, *r, *t, *s, nod1, nod2, nod3, nod4, nod5, nod6;
 
 	if(debug['g']) {
 		prtree(nn, "cgen64 lhs");
@@ -1718,11 +1739,31 @@ twoop:
 		switch(lri) {
 		case IMM(0, 0):
 		bin00:
-			if(l->complex > r->complex) {
-				if(dr)
-					t = nn;
-				else
-					t = regpair(Z, n);
+			if(dr)
+				t = nn;
+			else
+				t = regpair(Z, n);
+			c = l->complex > r->complex? l: r;
+			if(fewregs(t)) {
+				regsalloc(&nod6, n);
+				sugen(c, t, 8);
+				storepair(t, &nod6, 0);
+				if(c == l) {
+					sugen(r, t, 8);
+					r = t;
+					l = &nod6;
+					li = whatof(l, 0);
+					lri = IMM(1, 0);
+				} else {
+					sugen(l, t, 8);
+					l = t;
+					r = &nod6;
+					ri = whatof(r, 0);
+					lri = IMM(0, 1);
+				}
+				break;
+			}
+			if(c == l) {
 				sugen(l, t, 8);
 				l = t;
 				t = regpair(Z, n);
@@ -1730,13 +1771,9 @@ twoop:
 				r = t;
 			}
 			else {
-				t = regpair(Z, n);
-				sugen(r, t, 8);
-				r = t;
-				if(dr)
-					t = nn;
-				else
-					t = regpair(Z, n);
+				d = regpair(Z, n);
+				sugen(r, d, 8);
+				r = d;
 				sugen(l, t, 8);
 				l = t;
 			}
@@ -2060,17 +2097,30 @@ twoop:
 		/* evaluate hard subexps */
 		switch(lri) {
 		case IMM(0, 0):
-			if(l->complex > r->complex) {
-				t = regpair(Z, l);
-				sugen(l, t, 8);
+			c = l->complex > r->complex? l: r;
+			t = regpair(Z, c);
+			sugen(c, t, 8);
+			if(fewregs(t)) {
+				regsalloc(&nod6, c);
+				storepair(t, &nod6, 1);
+				if(c == l) {
+					l = &nod6;
+					li = whatof(l, cmp);
+					lri = IMM(1, 0);
+					goto cmp10;
+				}
+				r = &nod6;
+				ri = whatof(r, cmp);
+				lri = IMM(0, 1);
+				goto cmp01;
+			}
+			if(c == l) {
 				l = t;
 				t = regpair(Z, r);
 				sugen(r, t, 8);
 				r = t;
 			}
 			else {
-				t = regpair(Z, r);
-				sugen(r, t, 8);
 				r = t;
 				t = regpair(Z, l);
 				sugen(l, t, 8);
@@ -2078,6 +2128,7 @@ twoop:
 			}
 			break;
 		case IMM(1, 0):
+		cmp10:
 			t = r;
 			r = l;
 			l = t;
@@ -2085,6 +2136,7 @@ twoop:
 			op = invrel[relindex(op)];
 			/* fall thru */
 		case IMM(0, 1):
+		cmp01:
 			t = regpair(Z, l);
 			sugen(l, t, 8);
 			l = t;
