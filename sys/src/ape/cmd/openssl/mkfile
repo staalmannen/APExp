@@ -140,7 +140,8 @@ CFLAGS=-c -I$SSLSRC/include -I$SSLSRC/include/compat\
 # the path compiled in. Upstream's Makefile.am installs the same three
 # files, and refuses to overwrite an existing one; the copies here are
 # unconditional, since this tree's sys/lib is the build's own and not a
-# system directory someone has configured.
+# system directory someone has configured. openssl.cnf is ours, beside this
+# mkfile: LibreSSL's has no default_bits, and php's openssl_pkey_new() needs it.
 #
 # certs/ is the -CApath hash directory. It stays empty: filling it is
 # certhash(1)'s job, and certhash needs symlinks, which Plan 9 does not
@@ -166,7 +167,7 @@ install:V:	ssldata
 ssldata:V:
 	mkdir -p $APEXPROOT/sys/lib/ape/ssl/certs
 	cp $SSLSRC/cert.pem $APEXPROOT/sys/lib/ape/ssl/cert.pem
-	cp $SSLSRC/openssl.cnf $APEXPROOT/sys/lib/ape/ssl/openssl.cnf
+	cp openssl.cnf $APEXPROOT/sys/lib/ape/ssl/openssl.cnf
 	cp $SSLSRC/x509v3.cnf $APEXPROOT/sys/lib/ape/ssl/x509v3.cnf
 	cp $SSLSRC/apps/openssl/openssl.1 $APEXPROOT/sys/man/1/openssl
 
