@@ -3074,7 +3074,8 @@ text tests -- withdrawn: the exact bitmap wins and is NAMED for the
 asked-for family (`fontsrv-xcheck` N10-N14); **run 13 is 107**, as
 predicted. Its last ten font failures were fontsrv's 35% LEADING
 (`* 1.35`) on every face; `apexp-sh` passes the new `fontsrv -l 1`,
-and **run 14 is 105** -- the seven left are Noto's own proportions.
+**run 14 is 105** -- the seven left are Noto's own proportions -- and run
+15, in the lab with `XS_NOFILL=1`, 106: no regression.
 Getting there took libdraw's
   `einit` not opening `/dev/mouse` and xshim giving a second process in
   a window NO input (rio's `/dev/consctl` is one-per-window too).
