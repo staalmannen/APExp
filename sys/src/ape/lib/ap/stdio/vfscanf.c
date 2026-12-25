@@ -112,6 +112,19 @@ int vfscanf(FILE *f, const char *s, va_list args)
 			fmtp++;
 		}
 		if(!icvt[*fmtp]) goto NonSpecial;
+		/*
+		 * The end of the input is not a matching failure: EOF if
+		 * nothing was converted. A conversion cannot tell the two
+		 * apart, so it is seen here. (scaneof-test.c)
+		 */
+		if(*fmtp!='n'){
+			c=ngetc(f);
+			if(*fmtp!='c' && *fmtp!='[')
+				while(isspace(c))
+					c=ngetc(f);
+			if(c==EOF) return ncvt?ncvt:EOF;
+			nungetc(c, f);
+		}
 		if(!(*icvt[*fmtp])(f, &args, store, width, type))
 			return ncvt;	/* matching failure: return count so far (may be 0) */
 		if(*fmtp=='\0') break;
@@ -130,6 +143,11 @@ icvt_n(FILE *, va_list *args, int store, int, int type)
 		case 'n': *va_arg(*args, int *)=nread; break;
 		case 'l':
 		case 'L': *va_arg(*args, long *)=nread; break;
+		case 'H': *va_arg(*args, signed char *)=nread; break;
+		case 'V':
+		case 'j': *va_arg(*args, long long *)=nread; break;
+		case 'z': *va_arg(*args, ssize_t *)=nread; break;
+		case 't': *va_arg(*args, ptrdiff_t *)=nread; break;
 		}
 	}
 	return 1;
