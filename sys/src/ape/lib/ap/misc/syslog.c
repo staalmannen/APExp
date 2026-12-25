@@ -53,6 +53,20 @@ openlog(const char *ident, int option, int facility)
 	}
 }
 
+static int logmask = 0xff;
+
+/* 0 asks and changes nothing */
+int
+setlogmask(int mask)
+{
+	int old;
+
+	old = logmask;
+	if(mask != 0)
+		logmask = mask;
+	return old;
+}
+
 void
 syslog(int priority, const char *format, ...)
 {
@@ -64,7 +78,8 @@ syslog(int priority, const char *format, ...)
 	/* syslog => Mar 10 01:45:50 $hostname $prog[$pid]: $msg */
 	/* plan9  => $hostname Mar 10 01:45:50 $msg */
 
-	USED(priority);
+	if(!(logmask & LOG_MASK(priority&7)))
+		return;
 
 	err = errno;	/* %m, and a caller that looks at it later */
 	e = buf + sizeof buf - 1;	/* the newline goes there at the latest */

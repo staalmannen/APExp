@@ -40,7 +40,7 @@ OFILES=\
 	getfields.$O\
 	min.$O\
 	max.$O\
-	error.$O\
+	_perror.$O\
 	nap.$O\
 # musl/linux syscall compatibility hack\
 	__p9_syscall.$O\

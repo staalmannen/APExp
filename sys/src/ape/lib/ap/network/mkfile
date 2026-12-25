@@ -4,6 +4,7 @@ APE=$APEXPROOT/sys/src/ape
 
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
+	sockatmark.$O\
 	_sock_listenpid.$O\
 	accept.$O\
 	bind.$O\

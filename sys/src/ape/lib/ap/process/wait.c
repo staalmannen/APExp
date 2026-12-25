@@ -222,44 +222,60 @@ wait3(int *status, int options, struct rusage *res)
 	return wait4(-1, status, options, res);
 }
 
-pid_t
-wait4(pid_t wpid, int *status, int options, struct rusage *res)
+/* a message, or nil: then *ret is what wait4() returns */
+static Waitmsg *
+getwait(pid_t wpid, int options, int *ret)
 {
 	Waitmsg *w;
 
 	w = lookpid(wpid);
-	if(w == nil){
-		for(;;){
-			/*
-			 * WNOHANG must look before EVERY _WAIT, not only
-			 * the first: the message that is there may be
-			 * another child's, and then this one would block.
-			 * And a pid that is not our child is ECHILD, which
-			 * await() would only say once we have no children
-			 * at all.  pending() again after haskids(): a
-			 * child leaves its message before it disappears.
-			 */
-			if((options & WNOHANG) || wpid > 0)
-			if(nokids() || pending() == 0){
-				if(nokids() || !haskids(wpid) && pending() == 0){
-					errno = ECHILD;
-					return -1;
-				}
-				if(options & WNOHANG)
-					return 0;
+	if(w != nil)
+		return w;
+	for(;;){
+		/*
+		 * WNOHANG must look before EVERY _WAIT, not only
+		 * the first: the message that is there may be
+		 * another child's, and then this one would block.
+		 * And a pid that is not our child is ECHILD, which
+		 * await() would only say once we have no children
+		 * at all.  pending() again after haskids(): a
+		 * child leaves its message before it disappears.
+		 */
+		if((options & WNOHANG) || wpid > 0)
+		if(nokids() || pending() == 0){
+			if(nokids() || !haskids(wpid) && pending() == 0){
+				errno = ECHILD;
+				*ret = -1;
+				return nil;
 			}
-			w = _WAIT();
-			if(w == nil){
-				_syserrno();
-				return -1;
+			if(options & WNOHANG){
+				*ret = 0;
+				return nil;
 			}
-			if(_nkids > 0)
-				_nkids--;
-			if(wpid <= 0 || w->pid == wpid)
-				break;
-			_waitsave(w);
 		}
+		w = _WAIT();
+		if(w == nil){
+			_syserrno();
+			*ret = -1;
+			return nil;
+		}
+		if(_nkids > 0)
+			_nkids--;
+		if(wpid <= 0 || w->pid == wpid)
+			return w;
+		_waitsave(w);
 	}
+}
+
+pid_t
+wait4(pid_t wpid, int *status, int options, struct rusage *res)
+{
+	Waitmsg *w;
+	int r;
+
+	w = getwait(wpid, options, &r);
+	if(w == nil)
+		return r;
 	if(res != nil)
 		waitresource(res, w);
 	if(status != nil)
@@ -267,4 +283,45 @@ wait4(pid_t wpid, int *status, int options, struct rusage *res)
 	wpid = w->pid;
 	free(w);
 	return wpid;
+}
+
+/*
+ * P_PGID is not here: a process that has exited does not say in which
+ * group it was.  Nothing stops or continues either, so without WEXITED
+ * there is nothing to wait for.
+ */
+int
+waitid(idtype_t type, id_t id, siginfo_t *si, int options)
+{
+	Waitmsg *w;
+	int r, status;
+
+	if(!(options & WEXITED) || options & ~(WEXITED|WSTOPPED|WCONTINUED|WNOHANG|WNOWAIT)
+	|| type != P_ALL && (type != P_PID || (int)id <= 0)){
+		errno = EINVAL;
+		return -1;
+	}
+	if(si != nil)
+		memset(si, 0, sizeof *si);
+	w = getwait(type == P_ALL? -1: (int)id, options, &r);
+	if(w == nil)
+		return r;
+	if(si != nil){
+		status = waitstatus(w);
+		si->si_signo = SIGCHLD;
+		si->si_pid = w->pid;
+		si->si_uid = getuid();
+		if(WIFEXITED(status)){
+			si->si_code = CLD_EXITED;
+			si->si_status = WEXITSTATUS(status);
+		}else{
+			si->si_code = CLD_KILLED;
+			si->si_status = WTERMSIG(status);
+		}
+	}
+	if(options & WNOWAIT)
+		_waitsave(w);
+	else
+		free(w);
+	return 0;
 }

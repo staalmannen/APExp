@@ -66,6 +66,25 @@ extern wctrans_t wctrans(const char*);
 extern wctype_t wctype(const char*);
 extern int iswctype(Rune, unsigned long);
 
+extern int iswalnum_l(Rune, locale_t);
+extern int iswalpha_l(Rune, locale_t);
+extern int iswblank_l(Rune, locale_t);
+extern int iswcntrl_l(Rune, locale_t);
+extern int iswdigit_l(Rune, locale_t);
+extern int iswgraph_l(Rune, locale_t);
+extern int iswlower_l(Rune, locale_t);
+extern int iswprint_l(Rune, locale_t);
+extern int iswpunct_l(Rune, locale_t);
+extern int iswspace_l(Rune, locale_t);
+extern int iswupper_l(Rune, locale_t);
+extern int iswxdigit_l(Rune, locale_t);
+extern int iswctype_l(Rune, unsigned long, locale_t);
+extern Rune towlower_l(Rune, locale_t);
+extern Rune towupper_l(Rune, locale_t);
+extern Rune towctrans_l(Rune, wctrans_t, locale_t);
+extern wctrans_t wctrans_l(const char *, locale_t);
+extern wctype_t wctype_l(const char *, locale_t);
+
 
 #ifdef __cplusplus
 }

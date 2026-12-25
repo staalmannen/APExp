@@ -4,6 +4,12 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 
 OFILES=\
+	lockf.$O\
+	sync.$O\
+	getsid.$O\
+	setpgrp.$O\
+	ttyname_r.$O\
+	mkfifoat.$O\
 	access.$O\
 	chdir.$O\
 	chroot.$O\

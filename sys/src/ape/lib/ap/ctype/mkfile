@@ -6,6 +6,7 @@ LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 # split isalnum to each function by itself
 
 OFILES=\
+	ctype_l.$O\
 	ctype.$O\
 	isalnum.$O\
 	isalpha.$O\

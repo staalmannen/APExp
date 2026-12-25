@@ -16,6 +16,9 @@ extern "C" {
 #endif
 
 extern int select(int, fd_set*, fd_set*, fd_set*, struct timeval *);
+struct timespec;
+/* const long * is const sigset_t *, without all of <signal.h> */
+extern int pselect(int, fd_set*, fd_set*, fd_set*, const struct timespec *, const long *);
 
 #ifdef __cplusplus
 }

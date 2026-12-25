@@ -28,6 +28,8 @@
  * is shared, and sleeps in semacquire on its `state'.  tsemacquire is
  * the same with a time limit, so a timed wait costs no process.
  *
+ * l.locked is free, and holds the clock pthread_condattr_setclock() gave.
+ *
  * The layout of pthread_cond_t is as it was: l.lock guards r.head and
  * r.tail, and all zeros is a valid, empty condition variable.  The
  * condition variable itself must still be in shared memory: static or
@@ -37,12 +39,12 @@ extern QLp	*_getqlp(void);
 
 /* milliseconds until @t, rounded up; 0 when it has passed */
 static long
-msuntil(const struct timespec *t)
+msuntil(int clock, const struct timespec *t)
 {
 	struct timespec now;
 	long long ns;
 
-	clock_gettime(CLOCK_REALTIME, &now);
+	clock_gettime(clock, &now);
 	ns = ((long long)t->tv_sec - now.tv_sec) * 1000000000LL
 		+ (t->tv_nsec - now.tv_nsec);
 	if(ns <= 0)
@@ -108,10 +110,10 @@ _condwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *t
 			;
 	else
 		for(;;){
-			ms = msuntil(t);
+			ms = msuntil(cond->l.locked, t);
 			if(ms > 0 && _TSEMACQUIRE(&me->state, ms) == 1)
 				break;
-			if(msuntil(t) > 0)
+			if(msuntil(cond->l.locked, t) > 0)
 				continue;
 			if(unqueue(cond, me)){
 				r = ETIMEDOUT;

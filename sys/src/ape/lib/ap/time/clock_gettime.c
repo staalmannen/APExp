@@ -9,6 +9,7 @@ int
 clock_gettime(clockid_t clock_id, struct timespec *tp)
 {
 	vlong ns;
+	clock_t c;
 
 	switch(clock_id){
 	case CLOCK_REALTIME:
@@ -16,6 +17,12 @@ clock_gettime(clockid_t clock_id, struct timespec *tp)
 		ns = nsec();
 		tp->tv_sec = ns/NANO_IN_SEC;
 		tp->tv_nsec = ns%NANO_IN_SEC;
+		return 0;
+	case CLOCK_PROCESS_CPUTIME_ID:
+	case CLOCK_THREAD_CPUTIME_ID:	/* a thread is a process */
+		c = clock();
+		tp->tv_sec = c/CLOCKS_PER_SEC;
+		tp->tv_nsec = (vlong)(c%CLOCKS_PER_SEC)*(NANO_IN_SEC/CLOCKS_PER_SEC);
 		return 0;
 	default:
 		errno = EINVAL;
@@ -42,6 +49,13 @@ clock_getres(clockid_t clock_id, struct timespec *res)
 		if(res != NULL){
 			res->tv_sec  = 0;
 			res->tv_nsec = 1;
+		}
+		return 0;
+	case CLOCK_PROCESS_CPUTIME_ID:
+	case CLOCK_THREAD_CPUTIME_ID:
+		if(res != NULL){
+			res->tv_sec  = 0;
+			res->tv_nsec = NANO_IN_SEC/CLOCKS_PER_SEC;
 		}
 		return 0;
 	default:

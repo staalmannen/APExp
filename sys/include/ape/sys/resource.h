@@ -1,6 +1,7 @@
 #ifndef __RESOURCE_H__
 #define __RESOURCE_H__
 
+#include <sys/types.h>
 #include <sys/time.h>
 
 #pragma lib "/$M/lib/ape/libap.a"
@@ -32,6 +33,11 @@ struct rusage {
 	long	ru_nivcsw;		/* involuntary " */
 #define	ru_last		ru_nivcsw
 };
+
+/* for getpriority: a process only, the other two are EINVAL */
+#define PRIO_PROCESS	0
+#define PRIO_PGRP	1
+#define PRIO_USER	2
 
 /* resource limits */
 typedef unsigned long long rlim_t;
@@ -69,6 +75,8 @@ extern "C" {
 extern int getrusage(int, struct rusage *);
 extern int getrlimit(int, struct rlimit *);
 extern int setrlimit(int, const struct rlimit *);
+extern int getpriority(int, id_t);
+extern int setpriority(int, id_t, int);
 
 #ifdef __cplusplus
 }

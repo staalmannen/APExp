@@ -3,6 +3,7 @@ APE=$APEXPROOT/sys/src/ape
 <$APE/config
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
+	atanl.$O\
 # original APE \
 	atan2.$O\
 	erf.$O\

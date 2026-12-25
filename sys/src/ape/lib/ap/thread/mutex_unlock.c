@@ -23,6 +23,7 @@ pthread_mutex_unlock(pthread_mutex_t *mutex)
 		return 0;
 	}
 	mutex->ref--;
+	mutex->pid = 0;
 	qunlock(&mutex->l);
 	unlock(&mutex->mu);
 	return 0;

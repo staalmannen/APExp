@@ -46,3 +46,9 @@ psignal(int signum, const char *s)
 	else
 		fprintf(stderr, "%s\n", desc);
 }
+
+void
+psiginfo(const siginfo_t *si, const char *s)
+{
+	psignal(si->si_signo, s);
+}

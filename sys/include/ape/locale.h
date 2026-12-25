@@ -89,7 +89,22 @@ extern long double strtold_l(const char *, char **, locale_t);
 #define SETLOCALE_NULL_MAX 256+1
 #endif
 
+/*
+ * The masks are not 1<<LC_x: LC_MESSAGES is gnulib's 1729.  There is one
+ * locale, and all of these give that one.
+ */
+#define LC_COLLATE_MASK		0x02
+#define LC_CTYPE_MASK		0x04
+#define LC_MONETARY_MASK	0x08
+#define LC_NUMERIC_MASK		0x10
+#define LC_TIME_MASK		0x20
+#define LC_MESSAGES_MASK	0x40
+#define LC_ALL_MASK		0x7e
+#define LC_GLOBAL_LOCALE	((locale_t)-1)
+
 extern locale_t newlocale(int, const char *, locale_t);
+extern locale_t duplocale(locale_t);
+extern locale_t uselocale(locale_t);
 
 
 #ifdef __cplusplus

@@ -59,6 +59,10 @@ enum {
 	LOG_DEBUG,
 };
 
+/* for setlogmask() */
+#define LOG_MASK(p)	(1 << (p))
+#define LOG_UPTO(p)	((1 << ((p)+1)) - 1)
+
 #define LOG_PERROR	LOG_PERROR	/* programs ask with #ifdef */
 enum {
 	/* option */
@@ -77,6 +81,7 @@ extern "C" {
 extern void openlog(const char *, int, int);
 extern void syslog(int, const char *, ...);
 extern void closelog(void);
+extern int setlogmask(int);
 
 #ifdef __cplusplus
 }
