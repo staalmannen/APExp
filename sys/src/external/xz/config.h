@@ -431,7 +431,16 @@
 /* #undef PTHREAD_CREATE_JOINABLE */
 
 /* The size of 'size_t', as computed by sizeof. */
+/*
+ * What a pointer is depends on the target; _apetypes.h of its architecture
+ * says so, in macros only.
+ */
+#include <_apetypes.h>
+#ifdef _BITS64
 #define SIZEOF_SIZE_T 8
+#else
+#define SIZEOF_SIZE_T 4
+#endif
 
 /* Define to 1 if all of the C89 standard headers exist (not just the ones
    required in a freestanding environment). This macro is provided for

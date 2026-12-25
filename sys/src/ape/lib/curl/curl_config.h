@@ -53,7 +53,16 @@
 #define SIZEOF_LONG_LONG             8
 #define SIZEOF_OFF_T                 8
 #define SIZEOF_SHORT                 2
-#define SIZEOF_SIZE_T                8
+/*
+ * What a pointer is depends on the target; _apetypes.h of its architecture
+ * says so, in macros only.
+ */
+#include <_apetypes.h>
+#ifdef _BITS64
+#define SIZEOF_SIZE_T 8
+#else
+#define SIZEOF_SIZE_T 4
+#endif
 #define SIZEOF_TIME_T                8
 #define VERSION                      "8.21.0"
 

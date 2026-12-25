@@ -1187,7 +1187,18 @@
  *	the compiler supports (void *); otherwise it will be
  *	sizeof(char *).
  */
-#define PTRSIZE 8		/**/
+/*
+ * What a pointer is depends on the target; _apetypes.h of its architecture
+ * says so, in macros only.
+ */
+#include <_apetypes.h>
+#ifdef _BITS64
+#define PTRSIZE 8
+#define Size_t_size 8
+#else
+#define PTRSIZE 4
+#define Size_t_size 4
+#endif
 
 /* Drand01:
  *	This macro is to be used to generate uniformly distributed
@@ -4376,7 +4387,7 @@
 #ifndef USE_64_BIT_INT
 #define USE_64_BIT_INT		/**/
 #endif
-#ifndef USE_64_BIT_ALL
+#if !defined(USE_64_BIT_ALL) && defined(_BITS64)
 #define USE_64_BIT_ALL		/**/
 #endif
 
@@ -5423,7 +5434,6 @@
 /* Size_t_size:
  *	This symbol holds the size of a Size_t in bytes.
  */
-#define Size_t_size 8		/**/
 
 /* Size_t:
  *	This symbol holds the type used to declare length parameters

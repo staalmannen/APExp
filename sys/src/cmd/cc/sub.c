@@ -799,6 +799,60 @@ nilcast(Type *t1, Type *t2)
 /*
  * "the usual arithmetic conversions are performed"
  */
+/*
+ * n, of a 64-bit integer type, as an expression of 32 bits with the low
+ * half of its value. An index into an array is that where a pointer has 32
+ * bits: a[i*c + (j+1)] with i and j of 64 bits had 8c compute all 64, in
+ * register pairs, and it ran out of them (perl's regcomp.c).
+ */
+static Node*
+lowhalf(Node *n)
+{
+	Node *l, *r, *n1;
+	int o;
+
+	if(n->type == T || !typev[n->type->etype])
+		goto cast;
+	l = n->left;
+	r = n->right;
+	o = n->op;
+	switch(o) {
+	case OCONST:
+		n1 = new1(OCONST, Z, Z);
+		n1->vconst = n->vconst & 0xffffffffLL;
+		n = n1;
+		break;
+	case OMUL:
+	case OLMUL:
+		o = OLMUL;
+		/* fall through */
+	case OADD:
+	case OSUB:
+	case OAND:
+	case OOR:
+	case OXOR:
+		n = new1(o, lowhalf(l), lowhalf(r));
+		break;
+	case OASHL:
+		if(r->op != OCONST || r->vconst < 0 || r->vconst > 31)
+			goto cast;
+		n = new1(o, lowhalf(l), r);
+		break;
+	case OCAST:
+		if(l->type == T || !typechlv[l->type->etype])
+			goto cast;
+		return lowhalf(l);
+	default:
+		goto cast;
+	}
+	n->type = types[TULONG];
+	return n;
+cast:
+	n = new1(OCAST, n, Z);
+	n->type = types[TULONG];
+	return n;
+}
+
 void
 arith(Node *n, int f)
 {
@@ -935,6 +989,9 @@ arith(Node *n, int f)
 	}
 	if(n->right != Z)
 	if(!sametype(n->type, n->right->type)) {
+		if(n->type->etype == TIND && ewidth[TIND] == 4)
+		if(typev[n->right->type->etype])
+			n->right = lowhalf(n->right);
 		n->right = new1(OCAST, n->right, Z);
 		n->right->type = n->type;
 		if(n->type->etype == TIND) {

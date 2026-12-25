@@ -43,10 +43,15 @@ universalmini.$O: $PERLSRC/universal.c
 	$CC $CFLAGS -DPERL_IS_MINIPERL -DPERL_EXTERNAL_GLOB $PERLSRC/universal.c -o $target
 
 # Everything that perl's own build makes with miniperl: see mkext.pl.
+#
+# A cross build cannot run the miniperl it makes; the perl of an earlier
+# native build, in /bin, does the same.
+MINI=`{if(~ $objtype $cputype) echo ./miniperl; if not echo perl}
+
 ext/made: miniperl mkext.pl
 	rm -rf ext
 	mkdir ext
-	./miniperl mkext.pl make $PERLSRC
+	$MINI mkext.pl make $PERLSRC
 	touch $target
 
 # no -Iext/$stem: IO has a poll.h that includes <poll.h>
@@ -54,7 +59,7 @@ ext-%.$O: ext/made
 	$CC -c -I$PERLSRC -D_POSIX_SOURCE -DHAVE_CONFIG_H -D_PLAN9_SOURCE -D_BSD_EXTENSION ext/$stem/$stem.c -o $target
 
 perlmain.c: miniperl mkext.pl
-	./miniperl mkext.pl main $PERLSRC $"EXTS
+	$MINI mkext.pl main $PERLSRC $"EXTS
 
 # ---------------------------------------------------------------------
 # The module library.
@@ -183,7 +188,7 @@ perllib:V:	$BIN/$TARG miniperl ext/made
 	@{cd $PERLSRC/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
 	for(d in $PUREDIST)
 		@{cd $PERLSRC/$d/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
-	./miniperl mkext.pl install $PERLSRC $PERLLIB
+	$MINI mkext.pl install $PERLSRC $PERLLIB
 	cp Config.pm $PERLLIB/Config.pm
 	# $PERLSRC/lib carries its own tests -- 84 .t files and four
 	# directories named t. Nothing else copied above has any. Depth

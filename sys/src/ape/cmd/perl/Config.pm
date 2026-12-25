@@ -128,13 +128,13 @@ our %Config = (
     nm_opt          => '',
     make            => 'mk',
 
-    # ---- type sizes: kencc, amd64 ----
+    # ---- type sizes: kencc. One file for all targets, so a pointer is asked ----
     # long is 32 bits here even though pointers are 64, which is why
     # ivtype is long long rather than long.
     intsize         => 4,
     longsize        => 4,
     shortsize       => 2,
-    ptrsize         => 8,                  # config.h PTRSIZE
+    ptrsize         => length(pack('p', undef)),  # config.h PTRSIZE
     longlongsize    => 8,
     doublesize      => 8,                  # config.h DOUBLESIZE
     longdblsize     => 8,                  # kencc: long double is double
