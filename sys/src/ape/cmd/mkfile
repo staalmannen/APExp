@@ -73,7 +73,6 @@ _OPTIONAL_APPS=\
 	pcregrep\
 	diff\
 	patch\
-	mkmk\
 	samurai\
 	muon\
 # TLS and curl \
@@ -82,6 +81,9 @@ _OPTIONAL_APPS=\
 
 # clisp's build runs the clisp that it makes: not in a cross build
 _NATIVE_APPS=`{if(~ $objtype $cputype) echo clisp}
+# mkmk is a Plan 9 program and not an APE one: it wants the system's own
+# libraries, which need not be there for another architecture
+_PLAN9_APPS=`{if(test -f /$objtype/lib/libbio.a) echo mkmk}
 
 # EDG's C++ compiler has 64-bit pointers folded into it, and
 # makes C for such a target.
@@ -95,6 +97,7 @@ DIRS=\
 	$_CORE_APPS\
 	$_OPTIONAL_APPS\
 	$_NATIVE_APPS\
+	$_PLAN9_APPS\
 	$_CXX_APPS\
 	$_PERL_APPS\
 
