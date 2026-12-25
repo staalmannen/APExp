@@ -124,7 +124,7 @@ xs_traceflag(char *name, int *cache)
 	return *cache;
 }
 
-static int wmcache = -1, drawcache = -1;
+static int wmcache = -1, drawcache = -1, nofillcache = -1;
 
 int
 xs_wmtrace(void)
@@ -136,6 +136,12 @@ int
 xs_drawtrace(void)
 {
 	return xs_traceflag("XS_DRAWTRACE", &drawcache);
+}
+
+int
+xs_nofill(void)
+{
+	return xs_traceflag("XS_NOFILL", &nofillcache);
 }
 
 Display*
