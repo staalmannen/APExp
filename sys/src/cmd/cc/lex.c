@@ -1875,6 +1875,8 @@ loop:
 	case 'f':	return '\f';
 	case 'a':	return '\a';
 	case 'v':	return '\v';
+	case 'e':	/* GNU: ESC. It was the letter, and php counted every e */
+	case 'E':	return 033;
 	case 'u':
 	case 'U':
 		/*
