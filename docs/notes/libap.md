@@ -3736,6 +3736,8 @@ tree as its blast radius, for no measured need.
 
 ### fenv/ — the whole API is a stub, on every architecture
 
+**No longer so: `fenv/fenv.c` is real on amd64 since 0.7 and on 386 since 0.8.**
+
 Found by the 386 cross build, in the only way it could have been: by
 the one architecture whose translated `fenv.s` would not even assemble.
 

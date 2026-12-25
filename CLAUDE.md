@@ -966,13 +966,11 @@ APExp and see whether it builds and runs.
 
 ## Current Development Focus: 0.8
 
-**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 first (it builds
-AND runs in the lab: 24 of 40 tests), the POSIX names are done
+**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 runs in the
+lab like amd64 (`index64-test`; what it took is in that note), the POSIX names are done
 (`sys/lib/tests/posix-sweep.py LIBAP.A`: 1032 of 1085; `posix-names-test`), then `sizeof`.
 **Two sources of one name in two directories of libap are ONE member of the archive**
-(`apdup-sweep.py` gates): give a new file a name nobody has. **Cross-compile
-from a plain window**: in an amd64 `apexp-sh`, `mount-include` keeps amd64's headers
-and says nothing. What follows is 0.7's.
+(`apdup-sweep.py` gates): give a new file a name nobody has. What follows is 0.7's.
 
 ## 0.7
 
@@ -986,9 +984,7 @@ Headers and libraries take `$objtype` — they are compiled *against* —
 and binaries take `$cputype`, because they are *executed*.
 ***386 CROSS-COMPILES: `objtype=386 mk install` COMPLETES.*** Ten
 blockers, and every one was a thing that stopped being true for
-everyone and was only ever checked on amd64. **perl is the only
-package still gated out**, for its amd64 `config.h` and not for
-anything to do with cross-compiling as such; the other ten
+everyone and was only ever checked on amd64. The other
 architectures are untried. The walk is in `docs/notes/0.7-log.md`.
 **`tclConfig.sh`/`tkConfig.sh` are GENERATED** by `lib/tcl`/`lib/tk`'s
 mkfiles into `$objtype/lib/ape` — a TEA configure needs them, and the
@@ -3847,12 +3843,12 @@ the index, so that nothing here is a surprise.
   round and fconv.h reaches its own deliberate syntax error.
 - **amd64 underflow is GRADUAL**: **`main9.s`** loads MXCSR `0x1f80`,
   FTZ and DAZ both clear, so `Sudden_Underflow` is not defined for it
-  any more. The other seven architectures still claim it, unchecked.
+  any more, nor for 386. The other six architectures still claim it, unchecked.
   **This line used to say `fenv.s` and that was the wrong file** —
   which mattered, because *every* `arch/*/fenv.s` turns out to define
   no symbols at all (see below). The startup load is `main9.s:43` and
   is real; the API is the stub.
-- **The fenv API is real on amd64 only** (`lib/ap/fenv/fenv.c`,
+- **The fenv API is real on amd64 and 386 only** (`lib/ap/fenv/fenv.c`,
   `fenv-test`). The other `arch/*/fenv.s` define no symbols, so there the
   same file's stubs answer: nothing raised, rounding unchanged.
 - `sizeof` is 32-bit, so a call with **no prototype in scope** corrupts

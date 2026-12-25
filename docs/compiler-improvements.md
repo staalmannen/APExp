@@ -823,10 +823,10 @@ wrong on amd64. The cost is `printf("%d", sizeof x)`, which the format check of 
 should find (to be tried); so: warn first, build the tree, correct what it names, then change
 `cc/com.c`. `docs/notes/kencc.md` has the tests to run.
 
-### 2. 8c
+### 2. 8c: done
 
-What the first 386 programs showed: `-0.0`, a `float` negated inside `complex`, 80-bit
-results, perhaps `alloca`. `docs/notes/0.8-log.md`.
+`-0.0`, `-x`, complex numbers, rounding to `float`, `alloca` and VLAs, and an index of
+64 bits: all found by the first 386 programs. `docs/notes/0.8-log.md`.
 
 ### 3. GNU's builtins
 
