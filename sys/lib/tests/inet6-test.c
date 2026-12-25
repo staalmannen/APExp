@@ -6,7 +6,8 @@
  *
  * inet_ntop wrote 0:0:0:0:0:0:0:1 for ::1. And a listener of AF_INET on any
  * address, which on Plan 9 takes IPv6 calls too, said that they came from
- * 0.0.0.0 (section 2; on Linux there is nothing to ask).
+ * 0.0.0.0 (section 2; on Linux there is nothing to ask). inet_pton took 1:2:3
+ * and 1.2.3 (5, 6), and ::ffff:10.2.0.1 was written 10.2.0.1 (7).
  */
 #include <stdio.h>
 #include <string.h>
@@ -103,6 +104,10 @@ nohost(int passive, char *s)
 	return s;
 }
 
+/* inet_pton took these */
+static char *bad6[] = { "1:2:3", "fe80::1%0", ":1::2", "1::2::3", "12345::", "1:2:3:4:5:6:7:8:9", "::1.2.3.400", "" };
+static char *bad4[] = { "1.2.3", "01.2.3.4", "1.2.3.4 ", "256.1.1.1", "0x1.2.3.4", "" };
+
 int
 main(void)
 {
@@ -130,6 +135,16 @@ main(void)
 	else
 		eq(s, "::1", "3 of an AF_INET6 one");
 	/* with AI_PASSIVE only one on Plan 9, whose `*' is both; see getaddrinfo.c */
+	for(i = 0; i < sizeof bad6/sizeof bad6[0]; i++){
+		sprintf(m, "5 no IPv6 address: '%s'", bad6[i]);
+		eq(inet_pton(AF_INET6, bad6[i], &a) == 0? "0": "1", "0", m);
+	}
+	for(i = 0; i < sizeof bad4/sizeof bad4[0]; i++){
+		sprintf(m, "6 no IPv4 address: '%s'", bad4[i]);
+		eq(inet_pton(AF_INET, bad4[i], &a) == 0? "0": "1", "0", m);
+	}
+	if(inet_pton(AF_INET6, "0:0:0:0:0:FFFF:A02:1", &a) == 1)
+		eq((char*)inet_ntop(AF_INET6, &a, s, sizeof s), "::ffff:10.2.0.1", "7 an IPv4 one in IPv6");
 	eq(nohost(0, m), "1 of IPv4, 1 of IPv6", "4 no host");
 	printf("%d failures\n", nfail);
 	return nfail;

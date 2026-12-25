@@ -67,5 +67,6 @@ extern int	_sock_inport(struct sockaddr*);
 extern int	_sock_inisany(int af, void *addr);
 extern int	_sock_inaddr(int, char*, char*, void*, int*);
 extern void	_sock_ingetaddr(Rock*, void*, int*, char*);
+extern char*	_sock_ntop(int af, void *addr, char *d, int n);
 extern char*	_sock_inaddr2string(Rock *r, char *dest, int dlen);
 extern int	_sock_connectdone(Rock*);

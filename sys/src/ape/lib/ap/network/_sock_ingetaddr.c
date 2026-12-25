@@ -63,6 +63,19 @@ _sock_inisany(int af, void *addr)
 	return 0 == memcmp(addr, any, alen);
 }
 
+static unsigned char v4prefix[12] = {
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff,
+};
+
+/* the address as /net spells it: an IPv4 one is 10.2.0.1 in a sockaddr_in6 too */
+char*
+_sock_ntop(int af, void *addr, char *d, int n)
+{
+	if(af == AF_INET6 && memcmp(addr, v4prefix, 12) == 0)
+		return (char*)inet_ntop(AF_INET, (char*)addr + 12, d, n);
+	return (char*)inet_ntop(af, addr, d, n);
+}
+
 int
 _sock_inaddr(int af, char *ip, char *port, void *a, int *alen)
 {
@@ -88,7 +101,9 @@ _sock_inaddr(int af, char *ip, char *port, void *a, int *alen)
 		if(port != 0 && *port != 0)
 			in->sin6_port = htons(atoi(port));
 		if(ip != 0 && *ip != 0)
-			inet_pton(af, ip, &in->sin6_addr);
+			if(inet_pton(af, ip, &in->sin6_addr) != 1
+			&& inet_pton(AF_INET, ip, in->sin6_addr.s6_addr + 12) == 1)
+				memcpy(in->sin6_addr.s6_addr, v4prefix, 12);
 	}
 	if(alen != 0)
 		*alen = len;
@@ -136,7 +151,7 @@ _sock_inaddr2string(Rock *r, char *dest, int dlen)
 	char *dend = dest+dlen;
 
 	if(!_sock_inisany(af, addr)){
-		inet_ntop(af, addr, d, dlen-1);
+		_sock_ntop(af, addr, d, dlen-1);
 		d = memchr(d, 0, dlen-1);
 		*(d++) = '!';
 	}

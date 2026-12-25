@@ -1898,3 +1898,39 @@ of the hypothesis I already held.
 preprocessing identically, which was true and much too narrow* — it
 said nothing about php, EDG or the compilers. This is the measurement
 that covers them.
+
+## php's own test suite
+
+`run-tests.php` on 9front, in the emulator (`local-9front.md`), with the 16,434
+tests that belong to what is built here. The same php built with gcc on Linux
+passes 15,280 of them, and only those are run: a failure is then ours, the
+platform's, or another library's. Run it with `sys/lib` of this tree bound over
+`/sys/lib`, or openssl finds no `openssl.cnf` and its tests fail for that.
+
+What it found, none of it in php but the last one:
+
+- `'\e'` was the letter `e` (`kencc.md`), and floating constants were folded like
+  integers.
+- `sqrt(-1)` was 0, `iconv()` crashed, a forked server lost its listening socket,
+  `malloc` asked the system for 480 bytes at a time (`libap.md`).
+- `<limits.h>`'s limit of 3 letters made php refuse `CEST`; no header said that there
+  is a monotonic clock, so `hrtime()` was false.
+- libgd refused `GD_BICUBIC`.
+- `openssl_backend_v1.c` wanted `q` for a Diffie-Hellman key, which LibreSSL does
+  not need.
+
+What fails and is to be expected:
+
+| tests | why |
+|---|---|
+| `ext/opcache` | no shared memory between processes, so it is off |
+| `curl_setopt_ssl` | LibreSSL's `s_server` closes without `close_notify` |
+| `openssl_pbkdf2_basic`, `openssl_x509_checkpurpose_basic` | LibreSSL: no digest called `sha-256`, another list of purposes |
+| `bug68265` | LibreSSL refuses a certificate name that ends in a dot |
+| `libxml_get_external_entity_loader_error_callback_name` | no pseudo terminals |
+| `RecursiveDirectoryIterator_hasChildren` | no symbolic links |
+| those that end with "process timed out" | the emulator: one RSA key takes 25 seconds |
+| `sapi/cli/022` | an `AF_UNIX` address is a name in `/srv`, not a file that `unlink()` finds, and its socket does not survive `exec` |
+
+Do not run one of its tests while the suite runs it too: they write the same files
+(`bug68920` failed that way and is fine).
