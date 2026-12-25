@@ -3743,3 +3743,14 @@ stops its output (`docs/notes/edg.md`, "No output, no message, status 0").
 gcc and clang have `\e` for ESC. `cc/lex.c` read an escape it does not know as
 the letter itself, with no diagnostic, so php cut its stack traces with an `e`
 where the ESC belonged. It is 27 now; `escape-test.c`.
+
+## Floating constants were folded as if they were integers
+
+`(x + 0x1p52) - 0x1p52`, by which C programs round a number, compiled to `x`:
+`ccom()` (`cc/com.c`) joined the two constants, as it may for integers. `(x + 0.1)
++ 0.2` was `x + 0.3` in the same way. `0*x` was 0, where C wants -0 for a negative
+`x` and NaN for an infinity, so libap's `round(-0.1)` was 0; and `x + 0.0` was `x`,
+which is wrong for -0. Division had been put right earlier for `asin(2)`, with a
+comment that says why, and its neighbours were not looked at. For floating types only
+`x*1`, `x - 0.0` and `x + -0.0` are taken away now. `fpfold-test.c`; no diagnostic
+said any of it.

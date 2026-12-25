@@ -1636,6 +1636,31 @@ if(debug['y']) prtree(n, "final");
 }
 
 /*
+ * x + -0.0 is x for every x, and x + 0.0 is not: -0.0 + 0.0 is 0.0.  The sign
+ * is changed as a bit, whatever the compiler that builds this makes of -d.
+ */
+static double
+fneg(double d)
+{
+	union { double d; uvlong v; } u;
+
+	u.d = d;
+	u.v ^= 1ULL<<63;
+	return u.d;
+}
+
+static int
+poszero(Node *n)
+{
+	union { double d; uvlong v; } u;
+
+	if(!typefd[n->type->etype])
+		return 0;
+	u.d = n->fconst;
+	return u.v == 0;
+}
+
+/*
  *	general rewrite
  *	(IND(ADDR x)) ==> x
  *	(ADDR(IND x)) ==> x
@@ -1804,9 +1829,11 @@ loop:
 
 	case OMUL:
 	case OLMUL:
+		/* 0*x is 0 only for integers: -0 and NaN, as at ODIV below */
 		ccom(l);
 		t = vconst(l);
-		if(t == 0 && !side(r)) {
+		if(t == 0 && !side(r)
+		&& !(n->type != T && typefd[n->type->etype])) {
 			*n = *l;
 			break;
 		}
@@ -1816,7 +1843,8 @@ loop:
 		}
 		ccom(r);
 		t = vconst(r);
-		if(t == 0 && !side(l)) {
+		if(t == 0 && !side(l)
+		&& !(n->type != T && typefd[n->type->etype])) {
 			*n = *r;
 			break;
 		}
@@ -1867,7 +1895,7 @@ loop:
 		if(r->op == OCONST) {
 			if(typefd[r->type->etype]) {
 				n->op = OADD;
-				r->fconst = -r->fconst;
+				r->fconst = fneg(r->fconst);
 				goto loop;
 			} else {
 				n->op = OADD;
@@ -1882,12 +1910,12 @@ loop:
 	case OOR:
 	case OADD:
 		ccom(l);
-		if(vconst(l) == 0) {
+		if(vconst(l) == 0 && !poszero(l)) {
 			*n = *r;
 			goto loop;
 		}
 		ccom(r);
-		if(vconst(r) == 0) {
+		if(vconst(r) == 0 && !poszero(r)) {
 			*n = *l;
 			break;
 		}
@@ -1907,6 +1935,9 @@ loop:
 
 	commute:
 		/* look for commutative constant */
+		/* not for fp: (x + 0x1p52) - 0x1p52 rounds x, and is not x */
+		if(n->type != T && typefd[n->type->etype])
+			goto common;
 		if(r->op == OCONST) {
 			if(l->op == n->op) {
 				if(l->left->op == OCONST) {
