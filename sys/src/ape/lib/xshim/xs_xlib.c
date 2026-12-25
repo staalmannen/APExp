@@ -1171,20 +1171,6 @@ XSetOCValues(XOC oc, ...)
 	return NULL;
 }
 
-/* regions are kept as bounding boxes (xs_region.c), so equal boxes are equal */
-Bool
-XEqualRegion(Region a, Region b)
-{
-	XRectangle ra, rb;
-
-	if(XEmptyRegion(a) || XEmptyRegion(b))
-		return XEmptyRegion(a) && XEmptyRegion(b);
-	XClipBox(a, &ra);
-	XClipBox(b, &rb);
-	return ra.x == rb.x && ra.y == rb.y && ra.width == rb.width
-		&& ra.height == rb.height;
-}
-
 /*
  * For Tk's unix backend (tkUnixEvent.c, tkUnixWm.c, tkBind.c, tkUnixSend.c):
  * there is no screen saver, no host access list and no input-method server,

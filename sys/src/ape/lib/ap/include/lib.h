@@ -214,7 +214,8 @@ void checkbug(char *, int);
  * here -- so it is declared rather than assumed.
  */
 extern void _sock_setlisten(int, int);
-extern void _sock_killlisten(int);
+extern int	_sock_takelisten(int);
+extern void	_sock_endlisten(int);
 extern int  _sock_listenmark(void);	/* which libap is linked in */
 extern int  _execmark(void);		/* which libap is linked in */
 

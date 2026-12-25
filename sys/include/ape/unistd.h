@@ -11,6 +11,8 @@
 #define _POSIX_NO_TRUNC 1
 #define _POSIX_PRIO_IO -1
 #define _POSIX_SYNC_IO -1
+#define _POSIX_TIMERS 199309L
+#define _POSIX_MONOTONIC_CLOCK 199309L
 #define _POSIX_VDISABLE -1
 
 #ifndef _SIZE_T

@@ -208,8 +208,11 @@ static bool php_openssl_pkey_init_dh_data(DH *dh, zval *data, bool *is_private)
 	OPENSSL_PKEY_SET_BN(data, p);
 	OPENSSL_PKEY_SET_BN(data, q);
 	OPENSSL_PKEY_SET_BN(data, g);
-	if (!p || !q) {
+	/* APExp: q is the optional one; openssl_pkey_new_basic.phpt has none */
+	if (!p || !g) {
 		BN_free(p);
+		BN_free(q);
+		BN_free(g);
 		return 0;
 	}
 

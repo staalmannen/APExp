@@ -603,14 +603,34 @@ XGetGeometry(Display *dpy, Drawable d, Window *root, int *x, int *y,
 	unsigned int *width, unsigned int *height, unsigned int *border_width,
 	unsigned int *depth)
 {
+	Image *im;
 	xs_win *c;
 
 	USED(dpy);
-	c = xs_win_find(d);
-	if(c == nil)
-		return 0;
 	if(root != nil)
 		*root = XSHIM_ROOT;
+	c = xs_win_find(d);
+	if(c == nil){
+		/* a drawable is a window OR a pixmap.  This used to answer 0 for a
+		 * pixmap and write nothing, and a caller that does not check --
+		 * xfile, sizing its icons -- laid its list out from stack garbage */
+		im = xs_pixmap_image(d);
+		if(im == nil)
+			return 0;
+		if(x != nil)
+			*x = 0;
+		if(y != nil)
+			*y = 0;
+		if(width != nil)
+			*width = Dx(im->r);
+		if(height != nil)
+			*height = Dy(im->r);
+		if(border_width != nil)
+			*border_width = 0;
+		if(depth != nil)
+			*depth = im->depth == 1 ? 1 : 24;
+		return 1;
+	}
 	if(x != nil)
 		*x = c->x;
 	if(y != nil)

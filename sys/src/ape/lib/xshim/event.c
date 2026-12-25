@@ -9,24 +9,49 @@
  * more X events, routed through the window tree as X routes them: a pointer
  * event goes to the window under the pointer and propagates to the nearest
  * ancestor that selected it, and a key goes to the focus window the same way.
- * The queue holds 64; newer events are dropped if the program stops reading.
+ * The queue GROWS, as Xlib's does.  It held 64 and dropped the newest without a
+ * word, and mapping one Motif window makes more than that: xfile lost the
+ * ConfigureNotify that sizes its shell and the Exposes of its menu bar.
  */
-#define QLEN	64
+#define QMIN	64	/* a power of two times this is what it holds */
 
-static XEvent	queue[QLEN];
+static XEvent	*queue;
+static int	qmax;
 static int	qhead, qlen;
 static Mouse	lastmouse;
 static XID	underid;	/* the window the pointer was last reported in */
 static XID	grabid;		/* the implicit grab's window, while a button is down */
 
+/* make room for one more event; 0 only if there is no memory */
+static int
+qroom(void)
+{
+	XEvent *q;
+	int i, n;
+
+	if(qlen < qmax)
+		return 1;
+	n = qmax != 0 ? 2*qmax : QMIN;
+	q = malloc(n * sizeof *q);
+	if(q == nil)
+		return 0;
+	for(i = 0; i < qlen; i++)
+		q[i] = queue[(qhead + i) % qmax];
+	free(queue);
+	queue = q;
+	qhead = 0;
+	qmax = n;
+	return 1;
+}
+
 static void
 enqueue(XEvent *e)
 {
-	if(qlen == QLEN)
+	if(!qroom())
 		return;
 	if(e->xany.serial == 0)
 		e->xany.serial = xs_serial();
-	queue[(qhead + qlen) % QLEN] = *e;
+	queue[(qhead + qlen) % qmax] = *e;
 	qlen++;
 	xs_setqlen(xs_xdisplay(), qlen);
 }
@@ -747,10 +772,10 @@ dequeue(int i, XEvent *e)
 {
 	int j;
 
-	*e = queue[(qhead + i) % QLEN];
+	*e = queue[(qhead + i) % qmax];
 	for(j = i; j > 0; j--)
-		queue[(qhead + j) % QLEN] = queue[(qhead + j - 1) % QLEN];
-	qhead = (qhead + 1) % QLEN;
+		queue[(qhead + j) % qmax] = queue[(qhead + j - 1) % qmax];
+	qhead = (qhead + 1) % qmax;
 	qlen--;
 	xs_setqlen(xs_xdisplay(), qlen);
 }
@@ -801,13 +826,16 @@ XPeekEvent(Display *dpy, XEvent *e)
 int
 XEventsQueued(Display *dpy, int mode)
 {
+	int n;
+
 	USED(dpy);
 	if(mode == QueuedAfterFlush)
 		flushout();
 	else
 		flushexpose();
+	/* bounded, so that a device that never pauses cannot hold the caller */
 	if(mode != QueuedAlready)
-		while(qlen < QLEN && ecanread(xs_emask))
+		for(n = 0; n < 64 && ecanread(xs_emask); n++)
 			pump();
 	return qlen;
 }
@@ -817,9 +845,9 @@ int
 XPutBackEvent(Display *dpy, XEvent *e)
 {
 	USED(dpy);
-	if(qlen == QLEN)
-		qlen--;	/* drop the newest, as enqueue would */
-	qhead = (qhead + QLEN - 1) % QLEN;
+	if(!qroom())
+		return 0;
+	qhead = (qhead + qmax - 1) % qmax;
 	queue[qhead] = *e;
 	qlen++;
 	xs_setqlen(xs_xdisplay(), qlen);
@@ -835,7 +863,7 @@ match(void *dpy, Pred pred, XPointer arg, int n)
 	int i;
 
 	for(i = n; i < qlen; i++)
-		if((*pred)(dpy, &queue[(qhead + i) % QLEN], arg))
+		if((*pred)(dpy, &queue[(qhead + i) % qmax], arg))
 			return i;
 	return -1;
 }
@@ -871,7 +899,7 @@ XPeekIfEvent(Display *dpy, XEvent *e, Pred pred, XPointer arg)
 		flushexpose();
 		i = match(xs_xdisplay(), pred, arg, n);
 		if(i >= 0){
-			*e = queue[(qhead + i) % QLEN];
+			*e = queue[(qhead + i) % qmax];
 			return 0;
 		}
 		n = qlen;
@@ -902,7 +930,7 @@ checktyped(Window w, int any, int type, XEvent *e)
 
 	XEventsQueued(xs_xdisplay(), QueuedAfterReading);
 	for(i = 0; i < qlen; i++){
-		q = &queue[(qhead + i) % QLEN];
+		q = &queue[(qhead + i) % qmax];
 		if(q->type == type && (any || q->xany.window == w)){
 			dequeue(i, e);
 			return True;
@@ -1060,7 +1088,7 @@ findmasked(Window w, int any, long mask)
 	XEvent *q;
 
 	for(i = 0; i < qlen; i++){
-		q = &queue[(qhead + i) % QLEN];
+		q = &queue[(qhead + i) % qmax];
 		if((typemask(q->type) & mask) && (any || q->xany.window == w))
 			return i;
 	}

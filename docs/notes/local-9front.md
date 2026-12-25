@@ -83,7 +83,7 @@ opened `/dev/draw` was a kernel oops. A pipe held about 100 kB, not 256, so Tcl'
 `= file does not exist` and hangs), so use `acid` on the pid; and Linux chooses
 the TCP ports, so a client can, rarely, connect to itself.
 
-In APExp: see `docs/releases/0.7.md`, *Closed from the 0.6 inventory*.
+In APExp: see `docs/notes/0.7-log.md`, *Closed from the 0.6 inventory*.
 
 ## Build as the user builds
 
@@ -101,3 +101,16 @@ A build from a plain window found three things that no build in `apexp-sh` had:
 GNU `sed` syntax in autotools' `build.sh` and in `eccp`, and `mkdir -p` in every
 compile of php, which 9front's fails when another process makes the directory at
 the same moment.
+
+## Graphics
+
+linux-abiemu's p9draw serves `/dev/draw` on the emulated card, so rio runs:
+boot with `vga=0x318` (1024x768, 24 bits), start `rio` with a script for its
+first window, and copy `/dev/fb0` out of the guest (BGR, 3072 bytes a line) to
+see it. QEMU's own screendump is black. That is how xfile was debugged.
+
+Two things the emulation got wrong before, fixed there: a thin line of (2,1)
+never ended, in the kernel, which `XDrawArc` found; and **a process whose pid had been used
+before could be given the old one's exit message**. The second made php's suite
+report a hundred kills that were none, once the pids had gone round 32768; a
+long run should also raise `kernel.pid_max`.

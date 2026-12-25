@@ -2076,7 +2076,7 @@ and nothing at the time connected that to 8c's own failure.* One
 cause, three symptoms, recorded as three pieces of work.
 
 The written-down prediction, with its refutation condition for each
-backend, is in `docs/releases/0.7.md` — made before the run, as the
+backend, is in `docs/notes/0.7-log.md` — made before the run, as the
 rule in `CLAUDE.md` requires. Its load-bearing half is 5c and qc;
 1c and 2c are predicted to **stay** broken, since they answered `GOK
 in gopcode: AS` on cases with no vlong in them at all.
@@ -3737,3 +3737,9 @@ and a C++ test. The other linkers still have both.
 **`NHASH` stays 10007.** The data of a program lies in the order of the chains,
 so 100003 gave a big program another layout; `cpfe` then overran into the flag that
 stops its output (`docs/notes/edg.md`, "No output, no message, status 0").
+
+## `'\e'`
+
+gcc and clang have `\e` for ESC. `cc/lex.c` read an escape it does not know as
+the letter itself, with no diagnostic, so php cut its stack traces with an `e`
+where the ESC belonged. It is 27 now; `escape-test.c`.

@@ -68,6 +68,9 @@ extern void	xs_clipset(xs_cliplist *cl, Image *dst, Drawable d, GC gc, Point org
 			Rectangle clip);
 extern void	xs_clipwin(xs_cliplist *cl, xs_win *w, Rectangle clip, int inferiors);
 extern int	xs_clipnext(xs_cliplist *cl);
+/* draw() through the GC's pixmap clip mask, if it has one (draw.c) */
+extern void	xs_maskdraw(Image *dst, Rectangle r, Image *src, Point p, GC gc,
+			Point org);
 
 /* clear w to its background pixel (draw.c) */
 extern void	xs_clearwin(xs_win *w);

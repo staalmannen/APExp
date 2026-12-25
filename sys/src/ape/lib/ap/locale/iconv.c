@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <stdint.h>
-#include "locale_impl.h"
 
 #define UTF_32BE    0300
 #define UTF_16LE    0301
@@ -193,9 +192,59 @@ static void put_32(unsigned char *s, unsigned c, int e)
 	s[e^3] = c;
 }
 
-/* Adapt as needed */
-#define mbrtowc_utf8 mbrtowc
-#define wctomb_utf8 wctomb
+/*
+ * musl switches the thread to its UTF-8 locale for mbrtowc() and wctomb().
+ * There is no such pointer here (one was used that pointed nowhere), so
+ * UTF-8 is read and written without a locale.
+ */
+static size_t mbrtowc_utf8(wchar_t *wc, const char *src, size_t n)
+{
+	const unsigned char *s = (const void *)src;
+	unsigned c, min;
+	size_t i, l;
+
+	if (*s < 0xc2 || *s > 0xf4) return -1;
+	if (*s < 0xe0) l = 2, c = *s & 0x1f, min = 0x80;
+	else if (*s < 0xf0) l = 3, c = *s & 0xf, min = 0x800;
+	else l = 4, c = *s & 7, min = 0x10000;
+	for (i = 1; i < l; i++) {
+		if (i >= n) return -2;
+		if ((s[i] & 0xc0) != 0x80) return -1;
+		c = c<<6 | s[i] & 0x3f;
+		/* already certain after the second byte */
+		if (i == 1 && (c << 6*(l-2)) + ((1U << 6*(l-2)) - 1) < min) return -1;
+		if (i == 1 && l == 3 && c-0x360 < 0x20) return -1;	/* surrogates */
+		if (i == 1 && l == 4 && c > 0x10f) return -1;
+	}
+	*wc = c;
+	return l;
+}
+
+static size_t wctomb_utf8(char *s, unsigned c)
+{
+	if (c < 0x80) {
+		*s = c;
+		return 1;
+	}
+	if (c < 0x800) {
+		*s++ = 0xc0 | c>>6;
+		*s = 0x80 | c & 0x3f;
+		return 2;
+	}
+	if (c < 0x10000) {
+		if (c-0xd800 < 0x800) return -1;
+		*s++ = 0xe0 | c>>12;
+		*s++ = 0x80 | c>>6 & 0x3f;
+		*s = 0x80 | c & 0x3f;
+		return 3;
+	}
+	if (c >= 0x110000) return -1;
+	*s++ = 0xf0 | c>>18;
+	*s++ = 0x80 | c>>12 & 0x3f;
+	*s++ = 0x80 | c>>6 & 0x3f;
+	*s = 0x80 | c & 0x3f;
+	return 4;
+}
 
 static unsigned legacy_map(const unsigned char *map, unsigned c)
 {
@@ -226,9 +275,7 @@ static unsigned uni_to_jis(unsigned c)
 
 size_t iconv(iconv_t cd, char **in, size_t *inb, char **out, size_t *restrict outb)
 {
-	char *hkscs_in;
 	size_t hkscs_inb, hkscs_outb, tmpx;
-	locale_t *ploc, loc;
 	size_t x=0;
 	struct stateful_cd *scd=0;
 	if (!((size_t)cd & 1)) {
@@ -239,19 +286,14 @@ size_t iconv(iconv_t cd, char **in, size_t *inb, char **out, size_t *restrict ou
 	unsigned from = extract_from(cd);
 	const unsigned char *map = charmaps+from+1;
 	const unsigned char *tomap = charmaps+to+1;
-	mbstate_t st = {0};
 	wchar_t wc;
 	unsigned c, d;
 	size_t k, l;
 	int err;
 	unsigned char type = map[-1];
 	unsigned char totype = tomap[-1];
-	*ploc = (locale_t) UTF8_LOCALE;
-	loc = *ploc;
 
 	if (!in || !*in || !*inb) return 0;
-
-	*ploc = UTF8_LOCALE;
 
 	for (; *inb; *in+=l, *inb-=l) {
 		c = *(unsigned char *)*in;
@@ -260,7 +302,7 @@ size_t iconv(iconv_t cd, char **in, size_t *inb, char **out, size_t *restrict ou
 		switch (type) {
 		case UTF_8:
 			if (c < 128) break;
-			l = mbrtowc_utf8(&wc, *in, *inb, &st);
+			l = mbrtowc_utf8(&wc, *in, *inb);
 			if (l == (size_t)-1) goto ilseq;
 			if (l == (size_t)-2) goto starved;
 			c = wc;
@@ -684,7 +726,6 @@ size_t iconv(iconv_t cd, char **in, size_t *inb, char **out, size_t *restrict ou
 			break;
 		}
 	}
-	*ploc = loc;
 	return x;
 ilseq:
 	err = EILSEQ;
@@ -699,6 +740,5 @@ starved:
 	x = -1;
 end:
 	errno = err;
-	*ploc = loc;
 	return x;
 }

@@ -1147,6 +1147,128 @@ main(void)
 			XNextEvent(dpy, &got);
 	}
 
+	/* Q: what xfile found.  Its icons are pixmaps and it asks XGetGeometry for
+	 * their size without looking at the answer; and one Motif window makes
+	 * more events than the 64 the queue used to hold before it dropped the
+	 * rest, the resize of the shell and the menu bar's exposures among them. */
+	{
+		Pixmap pm;
+		Window rr, qw;
+		int x, y, i, n, last;
+		unsigned int w, h, b, d;
+		XEvent got;
+
+		pm = XCreatePixmap(dpy, XDefaultRootWindow(dpy), 21, 13, 1);
+		x = y = 77;
+		w = h = b = d = 7777;
+		check(XGetGeometry(dpy, pm, &rr, &x, &y, &w, &h, &b, &d)
+			&& rr == XDefaultRootWindow(dpy) && x == 0 && y == 0
+			&& w == 21 && h == 13 && b == 0 && d == 1,
+			"Q1: XGetGeometry answers for a pixmap");
+		XFreePixmap(dpy, pm);
+
+		qw = rootwin(dpy, 0, 0, 30, 30, 0, 0, 0xFFFFFF);
+		XSelectInput(dpy, qw, StructureNotifyMask);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
+		for(i = 1; i <= 300; i++)
+			XResizeWindow(dpy, qw, 30 + i, 30);
+		n = last = 0;
+		while(XCheckTypedWindowEvent(dpy, qw, ConfigureNotify, &got)){
+			n++;
+			if(got.xconfigure.width == last + (last ? 1 : 31))
+				last = got.xconfigure.width;
+		}
+		printf("INFO: %d of 300 resizes seen, in order up to %d\n", n, last);
+		check(n == 300 && last == 330,
+			"Q2: 300 events queued at once all arrive, in order");
+		XDestroyWindow(dpy, qw);
+		while(XPending(dpy))
+			XNextEvent(dpy, &got);
+	}
+
+	/* Q3-Q5: a pixmap clip mask, which xshim used to ignore: xfile's icons had
+	 * a black strip where their mask is 0, and its arrow was a black square.
+	 * 4x2, the left half set (the low bits come first), at origin 10,20. */
+	{
+		static char half[] = { 0x03, 0x03 };
+		Pixmap mask, dst, src;
+		XImage *im;
+		GC g;
+
+		mask = XCreateBitmapFromData(dpy, XDefaultRootWindow(dpy), half, 4, 2);
+		dst = XCreatePixmap(dpy, XDefaultRootWindow(dpy), 40, 40, 24);
+		src = XCreatePixmap(dpy, XDefaultRootWindow(dpy), 40, 40, 24);
+		g = XCreateGC(dpy, dst, 0, NULL);
+		XSetForeground(dpy, g, 0x0000FF);
+		XFillRectangle(dpy, dst, g, 0, 0, 40, 40);
+		XSetForeground(dpy, g, 0x00FF00);
+		XFillRectangle(dpy, src, g, 0, 0, 40, 40);
+		XSetForeground(dpy, g, 0xFF0000);
+		XSetClipOrigin(dpy, g, 10, 20);
+		XSetClipMask(dpy, g, mask);
+		XFillRectangle(dpy, dst, g, 8, 20, 10, 5);
+		im = XGetImage(dpy, dst, 0, 0, 40, 40, AllPlanes, ZPixmap);
+		check(im != NULL && XGetPixel(im, 10, 20) == 0xFF0000
+			&& XGetPixel(im, 11, 21) == 0xFF0000
+			&& XGetPixel(im, 12, 20) == 0x0000FF
+			&& XGetPixel(im, 9, 20) == 0x0000FF
+			&& XGetPixel(im, 10, 22) == 0x0000FF,
+			"Q3: XFillRectangle paints only where the clip mask is set");
+		if(im != NULL)
+			XDestroyImage(im);
+		XSetClipOrigin(dpy, g, 30, 5);
+		XCopyArea(dpy, src, dst, g, 0, 0, 4, 2, 30, 5);
+		im = XGetImage(dpy, dst, 0, 0, 40, 40, AllPlanes, ZPixmap);
+		check(im != NULL && XGetPixel(im, 30, 5) == 0x00FF00
+			&& XGetPixel(im, 31, 6) == 0x00FF00
+			&& XGetPixel(im, 32, 5) == 0x0000FF
+			&& XGetPixel(im, 33, 6) == 0x0000FF,
+			"Q4: ... and so does XCopyArea");
+		if(im != NULL)
+			XDestroyImage(im);
+		XSetClipMask(dpy, g, None);
+		XFillRectangle(dpy, dst, g, 0, 0, 40, 40);
+		im = XGetImage(dpy, dst, 0, 0, 40, 40, AllPlanes, ZPixmap);
+		check(im != NULL && XGetPixel(im, 12, 20) == 0xFF0000,
+			"Q5: without the mask all of it is painted again");
+		if(im != NULL)
+			XDestroyImage(im);
+		{
+			/* as Tk draws an image: a region, and then its origin */
+			Region rg = XCreateRegion();
+			XRectangle q[2] = {{0, 0, 2, 8}, {6, 0, 2, 8}};
+
+			XUnionRectWithRegion(&q[0], rg, rg);
+			XUnionRectWithRegion(&q[1], rg, rg);
+			XSetForeground(dpy, g, 0x0000FF);
+			XFillRectangle(dpy, dst, g, 0, 0, 40, 40);
+			XSetForeground(dpy, g, 0xFF0000);
+			XSetRegion(dpy, g, rg);
+			XSetClipOrigin(dpy, g, 20, 10);
+			XFillRectangle(dpy, dst, g, 0, 0, 40, 40);
+			im = XGetImage(dpy, dst, 0, 0, 40, 40, AllPlanes, ZPixmap);
+			check(im != NULL && XGetPixel(im, 0, 0) == 0x0000FF
+				&& XGetPixel(im, 20, 10) == 0xFF0000
+				&& XGetPixel(im, 27, 17) == 0xFF0000
+				&& XGetPixel(im, 28, 17) == 0x0000FF,
+				"Q6: a clip region is moved by the clip origin");
+			check(im != NULL && XGetPixel(im, 21, 12) == 0xFF0000
+				&& XGetPixel(im, 22, 12) == 0x0000FF
+				&& XGetPixel(im, 25, 12) == 0x0000FF
+				&& XGetPixel(im, 26, 12) == 0xFF0000,
+				"Q7: ... and keeps its holes");
+			if(im != NULL)
+				XDestroyImage(im);
+			XSetClipMask(dpy, g, None);
+			XDestroyRegion(rg);
+		}
+		XFreeGC(dpy, g);
+		XFreePixmap(dpy, src);
+		XFreePixmap(dpy, dst);
+		XFreePixmap(dpy, mask);
+	}
+
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");
 
 	/* nothing has been typed or moved yet, so nothing should be queued;

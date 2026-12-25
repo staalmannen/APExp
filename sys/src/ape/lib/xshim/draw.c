@@ -2,6 +2,7 @@
 #include <libc.h>
 #include <draw.h>
 #include "xshim_p.h"
+#include "xs_region.h"
 
 /*
  * Drawing.  A GC holds a TrueColor pixel (0xRRGGBB).  libdraw draws from an
@@ -155,13 +156,13 @@ xs_clipset(xs_cliplist *cl, Image *dst, Drawable d, GC gc, Point org, Rectangle 
 			cl->r[cl->n++] = clip;
 	}
 	cl->dst = dst;
-	/* the GC's clip region, which is a bounding box (xs_region.c) */
+	/* the box of the GC's clip region; xs_maskdraw does the rest */
 	if(gc != nil && gc->clip_mask != None
 	&& (cm = xs_clip_get(gc->clip_mask)) != nil && cm->type == XS_CLIP_REGION
 	&& cm->value.region != nil){
 		XClipBox(cm->value.region, &b);
-		g = Rect(org.x + b.x, org.y + b.y, org.x + b.x + b.width,
-			org.y + b.y + b.height);
+		g = rectaddpt(Rect(b.x, b.y, b.x + b.width, b.y + b.height),
+			Pt(org.x + gc->clip_x_origin, org.y + gc->clip_y_origin));
 		n = 0;
 		for(i = 0; i < cl->n; i++)
 			if(rectclip(&cl->r[i], g))
@@ -503,6 +504,47 @@ xs_win_cover(xs_win *w)
 	return Rect(x0, y0, x1, y1);
 }
 
+/*
+ * draw() for a request that the GC's clip mask applies to: only where the
+ * pixmap has a 1, or where the region is, with the GC's clip origin added.
+ * org is the drawable's origin in dst, as xs_target gives it.  xs_clipset has
+ * cut everything to the region's box, so only one with holes needs a mask.
+ */
+void
+xs_maskdraw(Image *dst, Rectangle r, Image *src, Point p, GC gc, Point org)
+{
+	xs_clip *cm;
+	Image *m, *tmp;
+	Point mp;
+	XRectangle b;
+	uchar *bits;
+	int bpl;
+
+	m = tmp = nil;
+	if(gc != nil && gc->clip_mask != None && (cm = xs_clip_get(gc->clip_mask)) != nil){
+		mp = Pt(r.min.x - org.x - gc->clip_x_origin,
+			r.min.y - org.y - gc->clip_y_origin);
+		if(cm->type == XS_CLIP_PIXMAP)
+			m = xs_pixmap_image(cm->value.pixmap);
+		else if((bits = xs_region_bits(cm->value.region, &bpl)) != nil){
+			XClipBox(cm->value.region, &b);
+			tmp = allocimage(xs_dpy, Rect(0, 0, b.width, b.height), GREY1, 0, DBlack);
+			if(tmp != nil){
+				loadimage(tmp, tmp->r, bits, bpl*b.height);
+				mp = subpt(mp, Pt(b.x, b.y));
+				m = tmp;
+			}
+			free(bits);
+		}
+	}
+	if(m == nil)
+		draw(dst, r, src, nil, p);
+	else
+		gendraw(dst, r, src, p, m, mp);
+	if(tmp != nil)
+		freeimage(tmp);
+}
+
 int
 XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	unsigned int width, unsigned int height)
@@ -523,7 +565,7 @@ XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	r = Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height);
 	xs_clipset(&cl, dst, d, gc, org, clip);
 	while(xs_clipnext(&cl)){
-		draw(dst, r, c, nil, xs_gcsp(c, r.min, torg));
+		xs_maskdraw(dst, r, c, xs_gcsp(c, r.min, torg), gc, org);
 	}
 	xs_gcdone(c, how);
 	return 1;
@@ -668,7 +710,7 @@ xs_writergb(Drawable d, GC gc, int x, int y, int w, int h, uchar *buf)
 	r = Rect(org.x + x, org.y + y, org.x + x + w, org.y + y + h);
 	xs_clipset(&cl, dst, d, gc, org, clip);
 	while(xs_clipnext(&cl))
-		draw(dst, r, tmp, nil, ZP);
+		xs_maskdraw(dst, r, tmp, ZP, gc, org);
 	freeimage(tmp);
 	return 1;
 }

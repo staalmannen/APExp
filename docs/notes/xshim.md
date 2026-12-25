@@ -1689,7 +1689,7 @@ fix: they would pass with Adobe's metrics and fail with any other
 face, which is why upstream already globs some of them.
 
 
-## A window-manager policy: a top-level fills the rio window (not yet on 9front)
+## A window-manager policy: a top-level fills the rio window
 
 **Before**, xshim had no window manager and a top-level got exactly the
 size it asked for: xfile's `XFile.geometry: 480x320` sat in the corner of
@@ -1720,3 +1720,38 @@ their own geometry. A user choice, "always fill" over an opt-in switch.
 - **Expected to move Tk's suite**: every Tk toplevel is managed now, so
   `wm geometry` and `winfo` tests that expect the requested size will see
   the rio window's. Re-measure against run 14 (105) by NAME.
+
+### On 9front, with xfile: three faults
+
+The policy worked in `xshim-test` and not in xfile: a small window in the
+corner, a menu bar without texts and an empty file list; a rio resize mended
+the first two. Seen in rio on the emulated 9front (`local-9front.md`,
+Graphics), and all three were xshim's:
+
+- **The event queue held 64 events and dropped the newest in silence.** Motif
+  creates and maps some hundred windows before it reads its first event, so
+  the `ConfigureNotify` that sizes the shell and the menu bar's Exposes were
+  lost. The queue grows now (`qroom()` in `event.c`), and `XEventsQueued`
+  reads at most 64 device events in one call, so that a fast mouse cannot keep
+  it there. `Q2` queues 300.
+- **`XGetGeometry` failed for a pixmap and wrote nothing.** xfile asks its icons
+  how large they are and laid out the list from what was on the stack: the
+  names were drawn at y=-10608. `Q1`.
+- **A GC's pixmap clip mask was ignored**, so every icon had a black strip and
+  the "up" arrow was a black square. `xs_maskdraw()` applies it in
+  `XFillRectangle`, `XCopyArea` and `XPutImage` (`Q3`-`Q5`). **Not** in
+  `XCopyPlane`, text and lines, which nothing here has asked for.
+
+xfile fills its window from the start now, lists its files and follows a
+resize.
+
+**Tk's images on a canvas were missing**, or a corner of them was all that
+showed: the clip origin was not added to a clip REGION, and `XSetRegion` plus
+`XSetClipOrigin` is how Tk draws every photo. Labels and buttons draw at the
+origin and looked right. And regions were bounding boxes with stubs beside them
+(`XUnionRegion` did nothing, `XPolygonRegion` was nil), so a photo with holes had
+black ones. `xs_region.c` keeps lists of rectangles now, and `xs_maskdraw()` makes a
+mask of one that is more than a box (text and lines still use the box).
+`region-xcheck.sh` checks them against a grid of pixels on the host; `Q6`, `Q7`.
+`xshim-test` is 141 of 141 on 9front. Tk's suite saw none of this: it asks
+Tk for coordinates and not the screen for pixels.

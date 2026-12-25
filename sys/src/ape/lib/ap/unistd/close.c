@@ -7,7 +7,7 @@
 int
 close(int d)
 {
-	int n;
+	int n, lpid;
 	Fdinfo *f;
 
 	n = -1;
@@ -24,7 +24,7 @@ close(int d)
 		 * ap/network/_sock_listenpid.c for why it is keyed on the
 		 * file and the owner rather than on the number.
 		 */
-		_sock_killlisten(d);
+		lpid = _sock_takelisten(d);
 		if(f->flags&(FD_BUFFERED|FD_BUFFEREDX)) {
 			if(f->flags&FD_BUFFERED)
 				_closebuf(d);
@@ -39,6 +39,8 @@ close(int d)
 		n = _CLOSE(d);
 		if(n < 0)
 			_syserrno();
+		if(lpid > 0)
+			_sock_endlisten(lpid);
 	}
 	return n;
 }

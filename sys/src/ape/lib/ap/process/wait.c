@@ -19,8 +19,10 @@ typedef struct Waited Waited;
 struct Waited {
 	Waitmsg*	msg;
 	Waited*	next;
+	ulong	seq;
 };
 static Waited *wd;
+ulong	_waitseq;	/* messages kept so far */
 
 static Waitmsg *
 lookpid(int pid)
@@ -52,7 +54,28 @@ _waitsave(Waitmsg *msg)
 	}
 	w->msg = msg;
 	w->next = wd;
+	w->seq = ++_waitseq;
 	wd = w;
+}
+
+/*
+ * After fork: a message kept for this pid BEFORE the fork (seq says which)
+ * is an earlier process's, one that nobody waited for, such as a killed
+ * select() helper.  Left there, it became the new child's exit status as
+ * soon as the pids had come round: php's test driver saw its tests "killed".
+ */
+void
+_waitforget(int pid, ulong seq)
+{
+	Waited **wl, *w;
+
+	for(wl = &wd; (w = *wl) != nil; )
+		if(w->msg->pid == pid && w->seq <= seq){
+			*wl = w->next;
+			free(w->msg);
+			free(w);
+		}else
+			wl = &w->next;
 }
 
 /*
