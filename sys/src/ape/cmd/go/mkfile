@@ -9,10 +9,12 @@
 all:V:
 	mk install
 
+# go-dist and go_bootstrap are run, so in a cross build they are this
+# machine's; GOARCH says what they compile for.
 install:V:
-	mk $MKFLAGS -f mkfile.bootstrap install
-	mk $MKFLAGS -f mkfile.bootstrap clean
-	mk $MKFLAGS -f mkfile.rebuild install
+	GOARCH=$objtype objtype=$cputype mk $MKFLAGS -f mkfile.bootstrap install
+	GOARCH=$objtype objtype=$cputype mk $MKFLAGS -f mkfile.bootstrap clean
+	GOARCH=$objtype objtype=$cputype mk $MKFLAGS -f mkfile.rebuild install
 	mk $MKFLAGS -f mkfile.lib install
 
 installall:V:
