@@ -25,7 +25,10 @@ struct __locale_struct {
 	const struct __locale_map *cat[6];
 };
 
+#ifndef _LOCALE_T
+#define _LOCALE_T
 typedef struct __locale_struct *locale_t;
+#endif
 
 #define ABDAY_1 0x20000
 #define ABDAY_2 0x20001

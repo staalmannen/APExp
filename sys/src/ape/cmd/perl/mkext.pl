@@ -27,6 +27,11 @@ BEGIN {
 	# the one that will be installed, not $PERLSRC's
 	require './Config.pm';
 	$INC{'Config.pm'} = './Config.pm';
+	# a cross build runs an installed perl, and one from before `re' was
+	# linked in cannot load it; ParseXS wants only the pragma
+	*re::bootstrap = sub { 1 } if $^O eq 'plan9'
+		&& defined &DynaLoader::boot_DynaLoader
+		&& !defined &re::bootstrap;
 }
 use strict;
 use warnings;
@@ -52,6 +57,12 @@ my @ext = (
 	['Opcode', 'ext/Opcode', 'Opcode.pm'],
 	# else it makes macros of <math.h>'s functions, which HUGE_VAL calls
 	['POSIX', 'ext/POSIX', 'lib/POSIX.pm', def => ['Inf Inf', 'NaN NaN']],
+	# a second copy of the regexp compiler and engine, with its debug output;
+	# mkfile compiles re_*.c with the same three names
+	['re', 'ext/re', 're.pm', def => [qw(PERL_EXT_RE_BUILD
+		PERL_EXT_RE_DEBUG PERL_EXT PERL_EXT_RE_STATIC)],
+		copy => [qw(regcomp.c regcomp_invlist.c regcomp_study.c
+			regcomp_trie.c regcomp_debug.c regexec.c)]],
 	['Socket', 'cpan/Socket', 'Socket.pm'],
 	['Storable', 'dist/Storable', 'lib/Storable.pm'],
 	['Sys::Hostname', 'ext/Sys-Hostname', 'Hostname.pm'],
@@ -148,6 +159,10 @@ sub make
 				for grep { /\.[ch]$/ } ls("$abs/$dir/src");
 		}
 
+		for my $f (@{$o{copy} || []}){
+			(my $to = $f) =~ s/^reg/re_/;
+			spew($to, slurp("$abs/$f"));
+		}
 		if(($o{const} || '') eq 'fallback'){
 			spew($_, slurp("$abs/$dir/fallback/$_"))
 				for 'const-c.inc', 'const-xs.inc';
@@ -216,6 +231,9 @@ sub errno
 	}
 	die "$h: no errors\n" if keys %e < 50;
 	spew('errno.out', map { qq("$_" [[$e{$_}]]\n) } sort keys %e);
+	# no check of the architecture: /sys/lib/perl is every one's, and so is
+	# <errno.h>
+	local $ENV{PERL_BUILD_EXPAND_CONFIG_VARS} = 1;
 	runpl($pl, sub {
 		s/= get_files\(\);/= ('$h');/ or die "$pl: changed\n";
 		s/open\(CPPO,"\$cpp < errno.c \|"\)/open(CPPO, '<', 'errno.out') or die "errno.out: \$!"/g

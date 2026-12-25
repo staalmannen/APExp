@@ -4,6 +4,7 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 
 OFILES=\
+	clock_getcpuclockid.$O\
 	clock.$O\
 	clock_gettime.$O\
 	clock_nanosleep.$O\

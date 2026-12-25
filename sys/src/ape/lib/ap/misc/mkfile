@@ -4,6 +4,9 @@ APE=$APEXPROOT/sys/src/ape
 
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
+	getsubopt.$O\
+	ftw.$O\
+	wordexp.$O\
 	getopt.$O\
 	getprogname.$O\
 	getrusage.$O\

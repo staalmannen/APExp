@@ -68,7 +68,7 @@ extern int	_RFORK(int);
  * other, where only its creator could.
  */
 int
-pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
+pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*f)(void*), void *arg)
 {
 	void *p;
 	int pid;
@@ -81,7 +81,7 @@ pthread_create(pthread_t *t, pthread_attr_t *attr, void *(*f)(void*), void *arg)
 	priv->created = 1;
 	_threadsinit();
 	sigprocmask(SIG_BLOCK, NULL, &priv->sigset);
-	priv->detached = attr != NULL && *attr == PTHREAD_CREATE_DETACHED;
+	priv->detached = attr != NULL && attr->detach == PTHREAD_CREATE_DETACHED;
 	tag = (void *)priv;
 	/*
 	 * No RFFDG: descriptors belong to the process. With a copy a file

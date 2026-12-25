@@ -8,11 +8,12 @@ APE=$APEXPROOT/sys/src/ape
 # (libedg.a) and `sys/src/ape/cmd/edg' (cpfe) have been.
 #
 
+# archivers and code generators. Not for 32 bits: see _CXX_APPS in
+# ../cmd/mkfile
+_CXX=`{if(~ $objtype amd64 arm64 power64) echo unrar re2c}
+
 DIRS= \
-# archivers \
-	unrar \
-# code generators \
-	re2c \
+	$_CXX \
 # always last :) \
 	celebrate_finish
 

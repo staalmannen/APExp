@@ -3,6 +3,10 @@ APE=$APEXPROOT/sys/src/ape
 <$APE/config
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
+	vscanf.$O\
+	vsscanf.$O\
+	tempnam.$O\
+	open_wmemstream.$O\
 	_dtoa.$O\
 	_fconv.$O\
 	clearerr.$O\

@@ -8,7 +8,7 @@ TEXT	setjmp(SB), 1, $-8
 TEXT	sigsetjmp(SB), 1, $-8
 	MOVW	savemask+4(FP), R4
 	MOVW	R4, 0(RARG)
-	MOVW	$_psigblocked(SB), R4
+	MOVW	_psigblocked(SB), R4
 	MOVW	R4, 4(RARG)
 	MOVD	LR, R4
 	MOVD	R1, 8(RARG)

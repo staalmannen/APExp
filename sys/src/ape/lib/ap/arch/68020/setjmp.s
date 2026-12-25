@@ -7,10 +7,10 @@ TEXT	setjmp(SB), 1, $0
 
 TEXT	sigsetjmp(SB), 1, $0
 	MOVL	b+0(FP), A0
-	MOVW	savemask+4(FP), R1
-	MOVW	R1, (A0)+
-	MOVW	$_psigblocked(SB), R1
-	MOVW	R1, (A0)+
+	MOVL	savemask+4(FP), R1
+	MOVL	R1, (A0)+
+	MOVL	_psigblocked(SB), R1
+	MOVL	R1, (A0)+
 	MOVL	A7, (A0)+
 	MOVL	(A7), (A0)
 	CLRL	R0

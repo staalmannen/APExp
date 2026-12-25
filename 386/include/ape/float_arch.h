@@ -4,14 +4,16 @@
 
 #define FLT_ROUNDS	1
 #define FLT_RADIX	2
+/* the x87 unit, set to 53 bits (main9.s): a float is computed as a double */
+#define FLT_EVAL_METHOD	1
 
 #define FLT_DIG		6
-#define FLT_EPSILON	1.19209290e-07
+#define FLT_EPSILON	1.19209289550781250000000000000000000e-07F
 #define FLT_MANT_DIG	24
-#define FLT_MAX		3.40282347e+38
+#define FLT_MAX		3.40282346638528859811704183484516925440e+38F
 #define FLT_MAX_10_EXP	38
 #define FLT_MAX_EXP	128
-#define FLT_MIN		1.17549435e-38
+#define FLT_MIN		1.17549435082228750796873653722224568e-38F
 #define FLT_MIN_10_EXP	-37
 #define FLT_MIN_EXP	-125
 
@@ -47,7 +49,6 @@ union FPdbleword
 #ifdef _RESEARCH_SOURCE
 /* define stuff needed for floating conversion */
 #define IEEE_8087	1
-#define Sudden_Underflow 1
 #endif
 #ifdef _PLAN9_SOURCE
 /* FCR */

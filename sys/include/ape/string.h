@@ -44,6 +44,14 @@ extern char *strtok_r(char *, const char *, char **);
 extern char *strchrnul(const char*, int);
 extern int strerror_r(int, char *, size_t);
 
+#ifndef _LOCALE_T
+#define _LOCALE_T
+typedef struct __locale_struct *locale_t;
+#endif
+extern int strcoll_l(const char *, const char *, locale_t);
+extern size_t strxfrm_l(char *, const char *, size_t, locale_t);
+extern char *strerror_l(int, locale_t);
+
 /* GNU extensions */
 extern int ffsl(long);
 extern int ffsll(long long);

@@ -111,7 +111,16 @@
  */
 
 #define SIZEOF_OFF_T 8
+/*
+ * What a pointer is depends on the target; _apetypes.h of its architecture
+ * says so, in macros only.
+ */
+#include <_apetypes.h>
+#ifdef _BITS64
 #define SIZEOF_SIZE_T 8
+#else
+#define SIZEOF_SIZE_T 4
+#endif
 
 #define HAVE_STDBOOL_H
 #define HAVE_STRINGS_H

@@ -5,6 +5,8 @@ LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 
 # originally from "gen", "bsd", "posix" now "string"
 OFILES=\
+	wcstoimax.$O\
+	strcasecmp_l.$O\
 	basename.$O\
 	dirname.$O\
 	ffs.$O\
@@ -17,7 +19,6 @@ OFILES=\
 	strcat.$O\
 	strchr.$O\
 	strcmp.$O\
-	strcoll.$O\
 	streq.$O\
 	strcpy.$O\
 	strcspn.$O\
@@ -40,7 +41,6 @@ OFILES=\
 	strtoll.$O\
 	strtoul.$O\
 	strtoull.$O\
-	strxfrm.$O\
 #	musl\
 	bcmp.$O\
 	bcopy.$O\

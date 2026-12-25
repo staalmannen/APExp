@@ -1,4 +1,5 @@
 #include <pthread.h>
+#include <errno.h>
 
 int
 pthread_mutex_lock(pthread_mutex_t *mutex)
@@ -11,6 +12,10 @@ pthread_mutex_lock(pthread_mutex_t *mutex)
 		mutex->ref++;
 		unlock(&mutex->mu);
 		return 0;
+	}
+	if(mutex->attr == PTHREAD_MUTEX_ERRORCHECK && mutex->pid == pid){
+		unlock(&mutex->mu);
+		return EDEADLK;
 	}
 	unlock(&mutex->mu);
 

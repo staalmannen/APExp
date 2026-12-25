@@ -375,10 +375,20 @@
 #define SIZEOF_LONG 4
 
 /* The number of bytes in a pointer to char.  */
+/*
+ * What a pointer is depends on the target; _apetypes.h of its architecture
+ * says so, in macros only.
+ */
+#include <_apetypes.h>
+#ifdef _BITS64
 #define SIZEOF_CHAR_P 8
+#define SIZEOF_SIZE_T 8
+#else
+#define SIZEOF_CHAR_P 4
+#define SIZEOF_SIZE_T 4
+#endif
 
 /* The number of bytes in a size_t.  */
-#define SIZEOF_SIZE_T 8
 
 /* The number of bytes in a double (hopefully 8). */
 #define SIZEOF_DOUBLE 8

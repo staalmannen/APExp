@@ -12,7 +12,9 @@ GOROOTABS=`{cd $APEXPROOT && pwd}
 GOSRCABS=$GOROOTABS/sys/src/external/go1.4
 BIN=$APEXPROOT/$objtype/bin/ape
 GOARCH=$objtype
-GOTOOLDIR=$GOSRCABS/pkg/tool/plan9_$GOARCH
+GOTOOLDIR=$GOSRCABS/pkg/tool/plan9_$cputype
+# where cmd/go puts a program for another machine
+GOBINDIR=`{if(~ $objtype $cputype) echo bin; if not echo bin/plan9_$objtype}
 
 # cmd/go's second bootstrap round leaves go_bootstrap and the Go compiler
 # tools in GOTOOLDIR. This pass runs only after ape/cmd, so it can use
@@ -48,7 +50,15 @@ all:V:
 install:V:
 	cd $GOSRC/src && $GOTOOLDIR/go_bootstrap install std
 	cd $GOSRC/src && $GOTOOLDIR/go_bootstrap install cmd/go
-	cp $GOSRCABS/bin/go $BIN/go
+	cp $GOSRCABS/$GOBINDIR/go $BIN/go
+
+# The compilers and linker that $objtype's go runs. mkfile.rebuild makes them
+# for the machine it runs on; these are for $objtype, by 9front's own
+# compiler and linker, which want /$objtype/lib/lib{c,stdio}.a. Without them `go build' over there
+# says: no such tool.
+tools:V:
+	mkdir -p $GOSRCABS/pkg/obj/plan9_$objtype $GOSRCABS/pkg/tool/plan9_$objtype
+	cd $GOSRC/src && GOHOSTARCH=$objtype GOARCH=$objtype $GOROOTABS/$cputype/bin/ape/go-dist install -v lib9 libbio liblink cmd/cc cmd/gc cmd/$O^l cmd/$O^a cmd/$O^c cmd/$O^g
 
 installall:V:
 	mk install

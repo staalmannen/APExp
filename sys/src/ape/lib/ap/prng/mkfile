@@ -4,6 +4,8 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 
 OFILES=\
+	rand48.$O\
+	rand_r.$O\
 	arc4random.$O\
 	getrandom.$O\
 	rand.$O\

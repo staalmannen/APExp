@@ -10,7 +10,7 @@
  *                longer note above it for why the name matters even
  *                though the behaviour never changes
  * newlocale()  - returns the one global UTF-8 locale
- * uselocale()  - returns the one global UTF-8 locale
+ * uselocale()  - remembers what it was given, and nothing looks at that
  * duplocale()  - returns the one global UTF-8 locale
  * freelocale() - no-op (nothing to free)
  * __get_locale() - always returns the UTF-8 locale map or NULL for C
@@ -294,21 +294,26 @@ newlocale(int mask, const char *name, locale_t base)
 
 
 /* ------------------------------------------------------------------ */
-/* uselocale: ignore the request, always return UTF-8 locale           */
+/* uselocale: returns what it was given last, for all threads together  */
 /* ------------------------------------------------------------------ */
+
+static locale_t curloc = LC_GLOBAL_LOCALE;
 
 locale_t
 __uselocale(locale_t new)
 {
-	(void)new;
-	return UTF8_LOCALE;
+	return uselocale(new);
 }
 
 locale_t
 uselocale(locale_t new)
 {
-	(void)new;
-	return UTF8_LOCALE;
+	locale_t old;
+
+	old = curloc;
+	if(new != 0)
+		curloc = new;
+	return old;
 }
 
 /* ------------------------------------------------------------------ */

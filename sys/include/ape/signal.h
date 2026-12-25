@@ -187,6 +187,14 @@ struct sigaction {
 #define SI_ASYNCIO	-3	/* async I/O completion */
 #define SI_MESGQ	-4	/* message queue arrival */
 
+/* and for SIGCHLD; nothing stops, and nothing leaves a core file */
+#define CLD_EXITED	1
+#define CLD_KILLED	2
+#define CLD_DUMPED	3
+#define CLD_TRAPPED	4
+#define CLD_STOPPED	5
+#define CLD_CONTINUED	6
+
 /* first argument to sigprocmask */
 #define SIG_BLOCK	1
 #define SIG_UNBLOCK	2
@@ -233,6 +241,7 @@ extern int sigsuspend(const sigset_t *);
  * missing.*
  */
 extern int sigwait(const sigset_t *__restrict, int *__restrict);
+extern void psiginfo(const siginfo_t *, const char *);
 extern int sigwaitinfo(const sigset_t *__restrict, siginfo_t *__restrict);
 struct timespec;	/* avoid pulling in time.h */
 extern int sigtimedwait(const sigset_t *__restrict, siginfo_t *__restrict, const struct timespec *__restrict);
@@ -246,7 +255,7 @@ extern int sigqueue(pid_t, int, const union sigval);
  */
 #ifndef _PTHREAD_ATTR_T
 #define _PTHREAD_ATTR_T
-typedef int pthread_attr_t;
+typedef struct pthread_attr pthread_attr_t;
 #endif
 
 /* sigev_notify values */

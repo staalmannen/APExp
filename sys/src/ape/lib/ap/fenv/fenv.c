@@ -1,7 +1,7 @@
-#include <sys/types.h>	/* __x86_64__ */
+#include <sys/types.h>	/* __x86_64__, __i386__ */
 #include <fenv.h>
 
-#ifdef __x86_64__
+#if defined(__x86_64__) || defined(__i386__)
 /*
  * amd64, over Plan 9's getfcr and friends (arch/amd64/getfcr.s), which
  * read and write MXCSR.  All floating point is SSE under kencc, so the
@@ -10,13 +10,20 @@
  * The status bits are the FE_* values as they stand; the rounding bits
  * are FE_* moved up by three.  The trap enables of the control word have
  * the opposite sense of MXCSR's masks; getfcr.s sees to that.
+ *
+ * 386 is the x87 unit, with the same bits and the rounding ones in the
+ * place that FE_* has.  Its precision is that of a double, as main9.s has it.
  */
 extern unsigned long	getfcr(void);
 extern unsigned long	getfsr(void);
 extern void	setfcr(unsigned long);
 extern void	setfsr(unsigned long);
 
-enum { Rshift = 3 };
+#ifdef __i386__
+enum { Rshift = 0, Fcrdfl = 0x200 };
+#else
+enum { Rshift = 3, Fcrdfl = 0 };
+#endif
 
 int feclearexcept(int mask)
 {
@@ -32,7 +39,7 @@ int feraiseexcept(int mask)
 
 int fetestexcept(int mask)
 {
-	return getfsr() & mask & FE_ALL_EXCEPT;
+	return (int)getfsr() & mask & FE_ALL_EXCEPT;
 }
 
 int fegetround(void)
@@ -58,7 +65,7 @@ int fesetenv(const fenv_t *envp)
 {
 	/* as main9.s starts every program: nearest, no traps, no flags */
 	if(envp == FE_DFL_ENV){
-		setfcr(0);
+		setfcr(Fcrdfl);
 		setfsr(0);
 		return 0;
 	}

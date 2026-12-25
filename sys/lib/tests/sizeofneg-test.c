@@ -163,7 +163,9 @@ main(void)
 		unsigned long long wide;
 
 		wide = (unsigned long long)(-sizeof(value));
-		if (wide == 0xFFFFFFF8ULL) {
+		if (sizeof(void *) == 4) {
+			printf("SKIP 6: a size_t of 32 bits is right here\n");
+		} else if (wide == 0xFFFFFFF8ULL) {
 			printf("FAIL 6 -sizeof(value) is 0xFFFFFFF8:"
 				" 32-bit negation, zero-extends to +4294967288\n");
 			failures++;
@@ -206,7 +208,9 @@ main(void)
 		value got;
 
 		got = env + k * sizeof(value);
-		if (got == env - 8) {
+		if (sizeof(void *) == 4) {
+			printf("SKIP 6b: a size_t of 32 bits is right here\n");
+		} else if (got == env - 8) {
 			printf("PASS 6b (int)-1 * sizeof(value) offsets by -8"
 				" (0x%llx)\n", got);
 		} else if (got == env + 0xFFFFFFF8ULL) {

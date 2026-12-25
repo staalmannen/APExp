@@ -3,6 +3,8 @@ APE=$APEXPROOT/sys/src/ape
 <$APE/config
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
+	posix_fallocate.$O\
+	posix_fadvise.$O\
 	creat.$O\
 	fcntl.$O\
 	flock.$O\

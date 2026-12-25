@@ -1187,7 +1187,27 @@
  *	the compiler supports (void *); otherwise it will be
  *	sizeof(char *).
  */
-#define PTRSIZE 8		/**/
+/*
+ * What a pointer is depends on the target; _apetypes.h of its architecture
+ * says so, in macros only.
+ */
+#include <_apetypes.h>
+#ifdef _BITS64
+#define PTRSIZE 8
+#define Size_t_size 8
+#else
+#define PTRSIZE 4
+#define Size_t_size 4
+#endif
+#if defined(__x86_64__)
+#define APEXP_OBJTYPE "amd64"
+#elif defined(__i386__)
+#define APEXP_OBJTYPE "386"
+#elif defined(__arm64__)
+#define APEXP_OBJTYPE "arm64"
+#else
+#define APEXP_OBJTYPE "power64"
+#endif
 
 /* Drand01:
  *	This macro is to be used to generate uniformly distributed
@@ -1222,7 +1242,11 @@
  *	to get any typedef'ed information.
  *	We will pick a type such that sizeof(SSize_t) == sizeof(Size_t).
  */
+#ifdef _BITS64
 #define SSize_t long long	/* Plan9: ssize_t=long(32-bit); use long long for 64-bit signed size */
+#else
+#define SSize_t ssize_t
+#endif
 
 /* EBCDIC:
  *	This symbol, if defined, indicates that this system uses
@@ -1243,8 +1267,8 @@
  *	This symbol contains the ~name expanded version of ARCHLIB, to be used
  *	in programs that are not prepared to deal with ~ expansion at run-time.
  */
-#define ARCHLIB "/amd64/lib/ape"		/**/
-#define ARCHLIB_EXP "/amd64/lib/ape"		/**/
+#define ARCHLIB "/" APEXP_OBJTYPE "/lib/ape"		/**/
+#define ARCHLIB_EXP "/" APEXP_OBJTYPE "/lib/ape"		/**/
 
 /* BIN:
  *	This symbol holds the path of the bin directory where the package will
@@ -1315,8 +1339,8 @@
  *	This symbol contains the ~name expanded version of SITEARCH, to be used
  *	in programs that are not prepared to deal with ~ expansion at run-time.
  */
-#define SITEARCH "/amd64/lib/ape/"		/**/
-#define SITEARCH_EXP "/amd64/lib/ape/"		/**/
+#define SITEARCH "/" APEXP_OBJTYPE "/lib/ape/"		/**/
+#define SITEARCH_EXP "/" APEXP_OBJTYPE "/lib/ape/"		/**/
 
 /* SITELIB:
  *	This symbol contains the name of the private library for this package.
@@ -4376,7 +4400,7 @@
 #ifndef USE_64_BIT_INT
 #define USE_64_BIT_INT		/**/
 #endif
-#ifndef USE_64_BIT_ALL
+#if !defined(USE_64_BIT_ALL) && defined(_BITS64)
 #define USE_64_BIT_ALL		/**/
 #endif
 
@@ -4566,7 +4590,7 @@
  *	where library files may be held under a private library, for
  *	instance.
  */
-#define ARCHNAME "amd64-plan9-ld"		/**/
+#define ARCHNAME APEXP_OBJTYPE "-plan9-ld"		/**/
 
 /* HAS_ASCTIME_R:
  *	This symbol, if defined, indicates that the asctime_r routine
@@ -5423,7 +5447,6 @@
 /* Size_t_size:
  *	This symbol holds the size of a Size_t in bytes.
  */
-#define Size_t_size 8		/**/
 
 /* Size_t:
  *	This symbol holds the type used to declare length parameters
@@ -5431,7 +5454,11 @@
  *	unsigned long, int, etc.  It may be necessary to include
  *	<sys/types.h> to get any typedef'ed information.
  */
+#ifdef _BITS64
 #define Size_t unsigned long long	/* Plan9: size_t alias; use concrete 64-bit type */
+#else
+#define Size_t size_t
+#endif
 
 /* Uid_t_f:
  *	This symbol defines the format string used for printing a Uid_t.

@@ -4,6 +4,11 @@ APE=$APEXPROOT/sys/src/ape
 LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 
 OFILES=\
+	pthread_attr.$O\
+	pthread_shared.$O\
+	pthread_condattr.$O\
+	pthread_timedlock.$O\
+	pthread_sched.$O\
 	_condwait.$O\
 	_pthread.$O\
 	cond_broadcast.$O\

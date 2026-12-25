@@ -22,6 +22,9 @@ ginit(void)
 
 	typeswitch = typechlv;
 	typecmplx = typesuv;
+	gdynstk = dynstkfix;
+	gspsave = spsave;
+	gsprestore = sprestore;
 
 	zprog.link = P;
 	zprog.as = AGOK;
@@ -87,8 +90,6 @@ gclean(void)
 	Sym *s;
 
 	reg[D_SP]--;
-	if(vlanest > 0)
-		gvla_epilogue();
 	for(i=D_AX; i<=D_DI; i++)
 		if(reg[i])
 			diag(Z, "reg %R left allocated", i);
@@ -602,13 +603,13 @@ gmove(Node *f, Node *t)
 		print("gop: %O %O[%s],%O[%s]\n", OAS,
 			f->op, tnames[ft], t->op, tnames[tt]);
 	if(typefd[ft] && f->op == OCONST) {
-		if(f->fconst == 0)
+		if(f->fconst == 0 && !fpnegzero(f->fconst))
 			gins(AFLDZ, Z, Z);
 		else
 		if(f->fconst == 1)
 			gins(AFLD1, Z, Z);
-		else
-			gins(AFMOVD, f, &fregnode0);
+		else	/* a constant of type float may have more digits here */
+			gins(ft == TFLOAT? AFMOVF: AFMOVD, f, &fregnode0);
 		gmove(&fregnode0, t);
 		return;
 	}
@@ -931,8 +932,14 @@ gmove(Node *f, Node *t)
 /*
  * float to float
  */
-	case CASE(	TFLOAT,	TFLOAT):
 	case CASE(	TDOUBLE,TFLOAT):
+		/* a register keeps all of the double */
+		regsalloc(&nod, t);
+		gins(AFMOVFP, f, &nod);
+		gins(AFMOVF, &nod, t);
+		return;
+
+	case CASE(	TFLOAT,	TFLOAT):
 
 	case CASE(	TFLOAT,	TDOUBLE):
 	case CASE(	TDOUBLE,TDOUBLE):
@@ -1498,48 +1505,3 @@ long	ncast[NTYPE] =
 	BUNION,				/*[TUNION]*/
 	0,				/*[TENUM]*/
 };
-
-/*
- * VLA frame management for i386.
- *
- * gvla_prologue – called at function entry when vlanest > 0:
- *   pushl %ebp
- *   movl  %esp, %ebp
- *
- * gvla_epilogue – called before every RET when vlanest > 0:
- *   movl  %ebp, %esp
- *   popl  %ebp
- *
- * gret – wrapper for gbranch(ORETURN) that inserts the epilogue first.
- */
-void
-gvla_prologue(void)
-{
-	Node nbp, nsp;
-
-	nodreg(&nbp, &regnode, D_BP);
-	nodreg(&nsp, &regnode, D_SP);
-	reg[D_BP]++;
-	gins(APUSHL, &nbp, Z);
-	gmove(&nsp, &nbp);
-}
-
-void
-gvla_epilogue(void)
-{
-	Node nbp, nsp;
-
-	nodreg(&nbp, &regnode, D_BP);
-	nodreg(&nsp, &regnode, D_SP);
-	gmove(&nbp, &nsp);
-	gins(APOPL, &nbp, Z);
-	reg[D_BP]--;
-}
-
-void
-gret(void)
-{
-	if(vlanest > 0)
-		gvla_epilogue();
-	gbranch(ORETURN);
-}

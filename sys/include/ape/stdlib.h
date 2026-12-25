@@ -51,6 +51,17 @@ extern long long int strtoll(const char *, char **, int);
 extern unsigned long long int strtoull(const char *, char **, int);
 extern int rand(void);
 extern void srand(unsigned int seed);
+extern int rand_r(unsigned int *);
+extern double drand48(void);
+extern double erand48(unsigned short [3]);
+extern long lrand48(void);
+extern long nrand48(unsigned short [3]);
+extern long mrand48(void);
+extern long jrand48(unsigned short [3]);
+extern void srand48(long);
+extern unsigned short *seed48(unsigned short [3]);
+extern void lcong48(unsigned short [7]);
+extern int getsubopt(char **, char *const *, char **);
 /*
  * POSIX/XSI. A different generator from rand() above, not a wider
  * spelling of it: see `lib/ap/prng/random.c'. bacon is what found

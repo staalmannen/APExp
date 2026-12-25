@@ -6,10 +6,13 @@ TARG=perl
 # The extensions, linked in: there is no dlopen. mkext.pl has the same list
 # with their directories, and says so if the two differ.
 EXTS=DynaLoader attributes B Cwd DataDumper DigestMD5 DigestSHA Fcntl\
-	FileGlob HashUtil IO ListUtil MIMEBase64 mro Opcode POSIX Socket\
+	FileGlob HashUtil IO ListUtil MIMEBase64 mro Opcode POSIX re Socket\
 	Storable SysHostname TimeHiRes TimePiece
 
-OFILES=perlmain.$O op.$O perl.$O universal.$O ${EXTS:%=ext-%.$O}
+# the regexp engine again, for `use re'; see mkext.pl
+RE=comp comp_invlist comp_study comp_trie comp_debug exec
+
+OFILES=perlmain.$O op.$O perl.$O universal.$O ${EXTS:%=ext-%.$O} ${RE:%=re_%.$O}
 
 LIB=$APEXPROOT/$objtype/lib/ape/libperl.a
 BIN=$APEXPROOT/$objtype/bin/ape
@@ -43,18 +46,26 @@ universalmini.$O: $PERLSRC/universal.c
 	$CC $CFLAGS -DPERL_IS_MINIPERL -DPERL_EXTERNAL_GLOB $PERLSRC/universal.c -o $target
 
 # Everything that perl's own build makes with miniperl: see mkext.pl.
+#
+# A cross build cannot run the miniperl it makes; the perl of an earlier
+# native build, in /bin, does the same.
+MINI=`{if(~ $objtype $cputype) echo ./miniperl; if not echo perl}
+
 ext/made: miniperl mkext.pl
 	rm -rf ext
 	mkdir ext
-	./miniperl mkext.pl make $PERLSRC
+	$MINI mkext.pl make $PERLSRC
 	touch $target
 
 # no -Iext/$stem: IO has a poll.h that includes <poll.h>
 ext-%.$O: ext/made
 	$CC -c -I$PERLSRC -D_POSIX_SOURCE -DHAVE_CONFIG_H -D_PLAN9_SOURCE -D_BSD_EXTENSION ext/$stem/$stem.c -o $target
 
+re_%.$O: ext/made
+	$CC -c -I$PERLSRC -D_POSIX_SOURCE -DHAVE_CONFIG_H -D_PLAN9_SOURCE -D_BSD_EXTENSION -DPERL_EXT_RE_BUILD -DPERL_EXT_RE_DEBUG -DPERL_EXT -DPERL_EXT_RE_STATIC ext/re/re_$stem.c -o $target
+
 perlmain.c: miniperl mkext.pl
-	./miniperl mkext.pl main $PERLSRC $"EXTS
+	$MINI mkext.pl main $PERLSRC $"EXTS
 
 # ---------------------------------------------------------------------
 # The module library.
@@ -183,7 +194,7 @@ perllib:V:	$BIN/$TARG miniperl ext/made
 	@{cd $PERLSRC/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
 	for(d in $PUREDIST)
 		@{cd $PERLSRC/$d/lib && $P9TAR cf /fd/1 .} | @{cd $PERLLIB && $P9TAR xf /fd/0}
-	./miniperl mkext.pl install $PERLSRC $PERLLIB
+	$MINI mkext.pl install $PERLSRC $PERLLIB
 	cp Config.pm $PERLLIB/Config.pm
 	# $PERLSRC/lib carries its own tests -- 84 .t files and four
 	# directories named t. Nothing else copied above has any. Depth

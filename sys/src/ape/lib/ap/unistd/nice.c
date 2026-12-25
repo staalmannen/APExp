@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <sys/resource.h>
 
 /*
  * nice -- Plan 9 HAS process priorities, so this is not a stub.
@@ -60,25 +61,17 @@ basepri(int pid)
 	return atoi(f[nf-2]);
 }
 
-int
-nice(int incr)
+/* base priority pri for the process, within what there is */
+static int
+setpri(int pid, int pri)
 {
 	char buf[32];
-	int pid, pri, fd, n;
+	int fd, n;
 
-	pid = getpid();
-	pri = basepri(pid);
-	if(pri < 0){
-		errno = ENOSYS;
-		return -1;
-	}
-	/* clamp in the nice domain, as POSIX says an increment beyond the limit does */
-	pri -= incr;
 	if(pri < 0)
 		pri = 0;
 	if(pri > PriMax)
 		pri = PriMax;
-
 	snprintf(buf, sizeof buf, "/proc/%d/ctl", pid);
 	fd = open(buf, O_WRONLY);
 	if(fd < 0){
@@ -92,5 +85,61 @@ nice(int incr)
 		errno = EPERM;
 		return -1;
 	}
+	return pri;
+}
+
+int
+nice(int incr)
+{
+	int pid, pri;
+
+	pid = getpid();
+	pri = basepri(pid);
+	if(pri < 0){
+		errno = ENOSYS;
+		return -1;
+	}
+	/* setpri clamps, as POSIX says an increment beyond the limit does */
+	pri = setpri(pid, pri - incr);
+	if(pri < 0)
+		return -1;
 	return PriNormal - pri;
+}
+
+/* one process at a time: POSIX's groups and users are not here */
+static int
+prio(int which, id_t who)
+{
+	int pid;
+
+	if(which != PRIO_PROCESS){
+		errno = EINVAL;
+		return -1;
+	}
+	pid = who == 0? getpid(): (int)who;
+	if(basepri(pid) < 0){
+		errno = ESRCH;
+		return -1;
+	}
+	return pid;
+}
+
+int
+getpriority(int which, id_t who)
+{
+	int pid;
+
+	if((pid = prio(which, who)) < 0)
+		return -1;
+	return PriNormal - basepri(pid);
+}
+
+int
+setpriority(int which, id_t who, int value)
+{
+	int pid;
+
+	if((pid = prio(which, who)) < 0)
+		return -1;
+	return setpri(pid, PriNormal - value) < 0? -1: 0;
 }

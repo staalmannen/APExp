@@ -97,6 +97,7 @@ extern Rune fgetwc(struct _IO_FILE *);
 extern Rune fputwc(wchar_t, struct _IO_FILE *);
 extern wchar_t *fgetws(wchar_t *, int, struct _IO_FILE *);
 extern int fputws(const wchar_t *, struct _IO_FILE *);
+extern struct _IO_FILE *open_wmemstream(wchar_t **, size_t *);
 
 /* Variadic wide stdio: delegate to narrow counterparts via __VA_ARGS__ */
 extern int fwprintf(struct _IO_FILE *, const wchar_t *, ...);
@@ -151,6 +152,10 @@ extern wchar_t *wcsstr(const wchar_t *, const wchar_t *);
 extern wchar_t *wcstok(wchar_t *, const wchar_t *, wchar_t **);
 extern wchar_t *wcswcs(const wchar_t *, const wchar_t *);
 extern size_t wcsxfrm(wchar_t *, const wchar_t *, size_t);
+extern int wcscasecmp_l(const wchar_t *, const wchar_t *, locale_t);
+extern int wcsncasecmp_l(const wchar_t *, const wchar_t *, size_t, locale_t);
+extern int wcscoll_l(const wchar_t *, const wchar_t *, locale_t);
+extern size_t wcsxfrm_l(wchar_t *, const wchar_t *, size_t, locale_t);
 extern wchar_t *wmemchr(const wchar_t *, wchar_t, size_t);
 extern int wmemcmp(const wchar_t *, const wchar_t *, size_t);
 extern wchar_t *wmemcpy(wchar_t *, const wchar_t *, size_t);

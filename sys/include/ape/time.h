@@ -85,6 +85,7 @@ extern size_t strftime(char *, size_t, const char *, const struct tm *);
 extern int clock_gettime(clockid_t, struct timespec *);
 extern int clock_settime(clockid_t, struct timespec *);
 extern int clock_getres(clockid_t, struct timespec *);
+extern int clock_getcpuclockid(int, clockid_t *);
 extern int timespec_get(struct timespec *, int);
 
 extern struct tm *gmtime_r(const time_t *, struct tm *);

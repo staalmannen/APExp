@@ -65,6 +65,16 @@ extern int fcntl(int, int, ...);
 extern int open(const char *, int, ...);
 extern int creat(const char *, mode_t);
 
+/* these two return the error number, not -1 */
+extern int posix_fallocate(int, off_t, off_t);
+extern int posix_fadvise(int, off_t, off_t, int);
+#define POSIX_FADV_NORMAL	0
+#define POSIX_FADV_RANDOM	1
+#define POSIX_FADV_SEQUENTIAL	2
+#define POSIX_FADV_WILLNEED	3
+#define POSIX_FADV_DONTNEED	4
+#define POSIX_FADV_NOREUSE	5
+
 /* POSIX extensions / portability */
 #define O_SEARCH	O_RDONLY	/* open dir for search; no-op on Plan 9 */
 /* O_PATH is deliberately NOT defined: gnulib and coreutils test for it

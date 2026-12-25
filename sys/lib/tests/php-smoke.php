@@ -92,8 +92,15 @@ echo "\nSection 1: the integer width, which is the suspect\n";
  * clean 64 bits and the high half is not junk.  If either is wrong,
  * stop reading here -- everything below is downstream of it.
  */
-eq("PHP_INT_SIZE", PHP_INT_SIZE, 8);
-eq("PHP_INT_MAX", PHP_INT_MAX, 9223372036854775807);
+/*
+ * Where a pointer has 4 bytes (386) PHP's integer has 4 too, as it has on
+ * every 32-bit system, and what does not fit is a float.
+ */
+$w64 = PHP_INT_SIZE == 8;
+if ($argc > 1) eq("PHP_INT_SIZE is the one asked for", PHP_INT_SIZE, (int)$argv[1]);
+eq("PHP_INT_SIZE", $w64 || PHP_INT_SIZE == 4, true);
+eq("PHP_INT_MAX", PHP_INT_MAX, $w64 ? 9223372036854775807 : 2147483647);
+$min = $w64 ? -9223372036854775807 - 1 : -2147483647 - 1;
 /*
  * ***THE FIRST VERSION OF THIS CASE PUT ITS FINDING IN THE `want'
  * COLUMN, WHICH IS BACKWARDS.***  It was
@@ -113,13 +120,13 @@ eq("PHP_INT_MAX", PHP_INT_MAX, 9223372036854775807);
 eq("PHP_INT_MIN + PHP_INT_MAX is -1", PHP_INT_MIN + PHP_INT_MAX, -1);
 eq("PHP_INT_MIN is an int", is_int(PHP_INT_MIN), true);
 eq("LONG_MIN by subtraction stays an int",
-   is_int(-9223372036854775807 - 1), true);
-eq("...and equals PHP_INT_MIN", (-9223372036854775807 - 1) === PHP_INT_MIN, true);
+   is_int($min), true);
+eq("...and equals PHP_INT_MIN", $min === PHP_INT_MIN, true);
 eq("a literal above 2**32", 4294967296 + 4096, 4294971392);
-eq("1 << 32", 1 << 32, 4294967296);
+eq("1 << 32", 1 << 32, $w64 ? 4294967296 : 0);
 eq("a 2**32 round trip through a variable", (function () { $x = 4294967296; return $x; })(), 4294967296);
 eq("int overflow becomes float", is_float(PHP_INT_MAX + 1), true);
-eq("PHP_INT_SIZE matches pack()", strlen(pack('J', 1)), 8);
+if ($w64) eq("PHP_INT_SIZE matches pack()", strlen(pack('J', 1)), 8);
 
 /* ---------------------------------------------------------------- */
 echo "\nSection 2: strlen, which is half of the failing expression\n";
@@ -172,16 +179,16 @@ echo "\nSection 3b: MULTIPLICATION, which the first version never asked\n";
  */
 eq("small product is an int", 6 * 7, 42);
 eq("product just under 2**31", 46340 * 46340, 2147395600);
-eq("PRODUCT OVER 2**32 STAYS AN INT", is_int(2000000 * 2000000), true);
-eq("...and is right", 2000000 * 2000000, 4000000000000);
+eq("PRODUCT OVER 2**32 STAYS AN INT", is_int(2000000 * 2000000), $w64);
+eq("...and is right", 2000000 * 2000000, $w64 ? 4000000000000 : 4e12);
 eq("a product near PHP_INT_MAX stays an int",
-   is_int(1000000007 * 1000000009), true);
-eq("...and is right", 1000000007 * 1000000009, 1000000016000000063);
+   is_int(1000000007 * 1000000009), $w64);
+eq("...and is right", 1000000007 * 1000000009, $w64 ? 1000000016000000063 : 1000000016000000063.0);
 eq("a negative product over 2**32 stays an int",
-   is_int(-2000000 * 2000000), true);
-eq("...and is right", -2000000 * 2000000, -4000000000000);
+   is_int(-2000000 * 2000000), $w64);
+eq("...and is right", -2000000 * 2000000, $w64 ? -4000000000000 : -4e12);
 eq("unary minus on a big literal stays an int",
-   is_int(-9223372036854775807), true);
+   is_int(-9223372036854775807), $w64);
 /*
  * And the check must still FIRE when there is a real overflow -- a
  * fix that simply never reports one would pass everything above.
@@ -240,7 +247,7 @@ eq("sort", (function () { $a = [3, 1, 2]; sort($a); return $a; })(), [1, 2, 3]);
 eq("foreach sums", (function () { $s = 0; foreach ([1, 2, 3] as $v) $s += $v; return $s; })(), 6);
 eq("sprintf %d", sprintf("%d", 42), "42");
 eq("sprintf %s width", sprintf("[%-6s]", "ab"), "[ab    ]");
-eq("sprintf a wide int", sprintf("%d", 4294971392), "4294971392");
+if ($w64) eq("sprintf a wide int", sprintf("%d", 4294971392), "4294971392");
 eq("substr", substr("abcdef", 2, 3), "cde");
 eq("string offset", "abcdef"[2], "c");
 eq("float arithmetic", 0.1 + 0.2 > 0.29999 && 0.1 + 0.2 < 0.30001, true);

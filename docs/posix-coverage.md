@@ -1,6 +1,33 @@
 # APExp POSIX/musl coverage assessment
 
-*Last updated: 2026-09*
+*Last updated: 2026-12-25, for 0.8: the next section is measured. The table of
+files under it is from 2026-09, and its counts and percentages are older than 0.7.*
+
+## Measured: which functions are there
+
+`sys/lib/tests/posix-sweep.py` asks a built `libap.a` for every function that glibc
+declares under `_XOPEN_SOURCE=700`. **0.8 has 1032 of 1085, 95%**, counting macros;
+0.7 had 936. That is a count of names; `posix-names-test.c` asks the new ones for one
+thing each, and *Known limitations* in `docs/releases/0.6.md` has those that do less.
+
+| missing | names | why |
+|---|---|---|
+| message queues, System V IPC, utmpx, `dlopen`, pseudoterminals | 35 | Plan 9 has nothing under them |
+| `sighold`, `sigset`, `sigpause` and their like, `siginterrupt`, `ulimit` | 7 | obsolete; `sigaction` and `getrlimit` are there |
+| `inet_network`, `inet_netof` and their like, `gethostid`, `getdate` | 6 | nobody has asked |
+| mutex priority ceilings | 4 | one kind of scheduling |
+| `sigaltstack` | 1 | a note handler runs on the stack that was in use |
+
+**There, but less than POSIX asks**: `waitid` has no `P_PGID` and `getpriority` no
+group or user (EINVAL); `getsid` answers the process group; `lockf` locks nobody
+out, as `fcntl`; `mkfifoat` is ENOSYS; a lock cannot be `PROCESS_SHARED`, robust or
+priority-inheriting (ENOTSUP); `pthread_mutex_timedlock` and the timed rwlocks try
+again every 10 ms at most; `pselect` can notice a signal up to a second late;
+`uselocale` is one for all threads.
+
+**What matters more than any name**: a thread does not see its creator's stack;
+`connect()` to a Unix socket waits for `accept()`; `recvmsg` cannot pass a
+descriptor.
 
 ## File count comparison vs musl src/
 
@@ -197,7 +224,8 @@ and collation stubs (`strcoll.c`, `wcscoll.c`, `strxfrm.c`, `wcsxfrm.c`).
 
 ## Overall assessment
 
-**Weighted POSIX compatibility: approximately 90-93%**
+**Weighted POSIX compatibility: approximately 90-93%** (an estimate of 2026-09; the
+measured count is at the top)
 
 Unchanged from the 2026-05 estimate — this update is a file-count refresh
 and a correctness pass, not new surface. The per-directory table above
@@ -322,15 +350,3 @@ Updated priorities (2026-09):
 14. `thread/` — `pthread_attr` full coverage (setstacksize wired to Plan9 thread stack)
 15. `complex/` — long double variants (`l` suffix functions) for full musl parity
 16. **`mq/` — not a priority. Deliberately unimplemented; see the table note above.**
-
-### Not a coverage gap, but the next place to look for bugs
-
-`signal/` at 33% is the thinnest directory with real, active consumers,
-and it is where the outstanding GNU tar (`suicide: bad address in
-notify`) and bash-script-crash bugs most likely live — `signal/signal.c`
-and `arch/amd64/notetramp.c` are the note-handler registration and
-trampoline, the same machinery behind the amd64 `sigsetjmp`/`siglongjmp`
-fixes documented in CLAUDE.md. This is bug-hunting, not a missing-file
-gap, so it will not move the percentage in this table much even when
-fixed — but it is worth doing before adding more musl surface to a
-signal path that is already known to be fragile.

@@ -4,6 +4,7 @@
 #pragma lib "/$M/lib/ape/libap.a"
 
 #include <stdint.h>
+#include <stddef.h>	/* wchar_t */
 
 #define PRId8 "d"
 #define PRId16 "d"
@@ -48,6 +49,8 @@ extern "C" {
 
 extern intmax_t strtoimax(const char *, char **, int);
 extern uintmax_t strtoumax(const char *, char **, int);
+extern intmax_t wcstoimax(const wchar_t *, wchar_t **, int);
+extern uintmax_t wcstoumax(const wchar_t *, wchar_t **, int);
 extern intmax_t imaxabs(intmax_t);
 extern imaxdiv_t imaxdiv(intmax_t, intmax_t);
 
