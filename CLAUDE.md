@@ -322,6 +322,8 @@ paid once and not on every import.
 `posix-gaps-test`, `getgroups-test`, `strptime-test`, `sockmsg-test`, `pthread-cond-test`,
 `pthread-join-test`, `pthread-fd-test` (threads SHARE descriptors), `fork-thread-test`, `pthread-exit-test`,
 `posix-names-test`, `scaneof-test`, `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
+`cursesx11-test` (curses and X11 in one program; a library sets `_eresizedhook`, never defines `eresized`),
+`helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
 **libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
