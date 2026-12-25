@@ -99,6 +99,10 @@ ASSIGN = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*\s*=')
 LEADING = re.compile(
     r"(^|[;&|{}()]|\|\||&&)\s*!?\s*[A-Za-z_*][A-Za-z0-9_]*\s*=")
 
+SEVERAL = re.compile(
+    r"(^|[;&|{}()]|\|\||&&)\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|{}()'=]+\s+)+"
+    r"(?=[A-Za-z_][A-Za-z0-9_]*=)")
+
 
 BACKQ = re.compile(r'`\{([^}]*)\}')
 
@@ -163,7 +167,9 @@ def bare_eq(line):
                                           # first version of this file
                                           # skipped this and reported its
                                           # OWN comments as findings.
-    s = LEADING.sub(r'\1 ', s)            # leading assignments are legal
+    # a leading assignment is legal, and so are several: a=1 b=2 cmd
+    s = SEVERAL.sub(r'\1 ', s)
+    s = LEADING.sub(r'\1 ', s)
     return '=' in s
 
 
