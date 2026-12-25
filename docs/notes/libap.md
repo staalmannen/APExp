@@ -4960,3 +4960,15 @@ number it got and set no errno. `pathconf(_PC_NAME_MAX)` wants the file to exist
 to it. What would not change is left out of the wstat now. `fchown()` was a stub that
 failed and does the same; `getrusage()` was a stub that answered 0 and has the times
 of `/dev/cputime`. `posix-gaps-test`, section 8.
+
+## `nl_langinfo` gave everybody "Sun", and `strptime` is musl's
+
+musl keeps the strings of a category in one block and steps to the one it wants; the
+step was missing here, so every item was the first of its category: `MON_1` and `AM_STR`
+were "Sun", `NOEXPR` was `^[yY]` and `THOUSEP` was ".". Coreutils' `ls` and `date` take
+their names from it.
+
+`strptime()` was a small one of our own. `%Y` took every digit there was, so `%Y%m%d`
+never matched `20240115`; a format it did not know was passed over in silence. It is
+musl's now, and like glibc's it works out the day of the week and of the year.
+`strptime-test`, which found the first of these.

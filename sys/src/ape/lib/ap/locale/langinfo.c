@@ -1,4 +1,5 @@
 #include <locale.h>
+#include <string.h>
 #include <nl_types.h>
 #include <langinfo.h>
 #include "../include/locale_impl.h"
@@ -74,6 +75,8 @@ char *nl_langinfo_l(nl_item item, locale_t loc)
 		return "";
 	}
 
+	/* the idx-th string of the list */
+	for (; idx > 0; idx--) str += strlen(str) + 1;
 	return (char *)str;
 }
 
@@ -110,6 +113,8 @@ char *nl_langinfo(nl_item item)
 		return "";
 	}
 
+	/* the idx-th string of the list */
+	for (; idx > 0; idx--) str += strlen(str) + 1;
 	return (char *)str;
 }
 

@@ -1917,6 +1917,9 @@ What it found, the last three in php and its configuration, the others in APExp:
   is a monotonic clock, so `hrtime()` was false.
 - A socket that is still connecting was read from, `getgroups()` and `setuid(getuid())`
   failed, `ttyname()` called a file a terminal (`libap.md`).
+- An integer product above 2**52 could become a float although it fitted: the test for
+  overflow in `zend_multiply.h` compared doubles.
+- `strptime()` and `nl_langinfo()` (`libap.md`).
 - libgd refused `GD_BICUBIC`.
 - php sets a certificate's serial number through a `long` when it sees LibreSSL, so
   `PHP_INT_MAX` was -1 (`bug52093`). LibreSSL has had the 64-bit call since 3.5.
@@ -1939,8 +1942,11 @@ What fails and is to be expected:
 | `pcntl/tests/001`, `pcntl_wait*rusage1`, `pcntl_wait` | no stopped processes |
 | `bug39367`, `bug68825`, `spl_fileinfo_getlinktarget_basic`, `gh20582` | no symbolic links, no FIFOs |
 | `bug65272`, `bug72666_variation2`, `chmod_basic` | locks are not enforced, `ctime` is `mtime`, no set-uid bits |
-| `fread_variation2`, `fread_variation4` | want `EBADF` to be 9; it is 4 |
-| `ReflectionZendExtension`, `dl-full-path-not-supported` | no opcache, no `dl()` |
+| `fread_variation2`, `fread_variation4`, `007_variation*`, `bug35781` | want `EBADF` to be 9; it is 4 |
+| `*_variation1` and others with links, `open_basedir_*link` | no links |
+| `open_basedir_scandir` | wants `EPERM` to be 1; it is 30 |
+| `gh22782`, `gh16508`, `bug71273`, `ReflectionZendExtension`, `dl-full-path-not-supported` | no opcache, no `dl()` |
+| `bug26615` | from a plain window: 9front's `tr` does not know `\n` |
 | `posix_getsid*`, `posix_getrlimit_single_resource`, `posix_getgrgid`, `posix_errno_variation2` | no sessions to ask about, no limits, no group 0, and `ESRCH` is 34 |
 | `session_meta_capture`, `stream_crypto_flags_002` | LibreSSL has no TLS 1.0 and 1.1 |
 | `cve-2013-6420`, `gh13343`, `bug72336` | LibreSSL refuses, or takes, what OpenSSL does not |

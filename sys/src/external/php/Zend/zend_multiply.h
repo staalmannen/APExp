@@ -151,15 +151,20 @@
  * amd64 and `size_t`/`zend_long` are not -- reaching upstream code
  * that is correct on every LP64 platform. `docs/notes/php.md'.
  */
+/*
+ * And the test for overflow is exact: upstream's compares doubles, and with no
+ * long double wider than those a product near 2**62 that fits became a float.
+ */
 #define ZEND_SIGNED_MULTIPLY_LONG(a, b, lval, dval, usedval) do {	\
-	zend_long __lres  = (a) * (b);									\
-	long double __dres  = (long double)(a) * (long double)(b);		\
-	long double __delta = (long double) __lres - __dres;			\
-	if ( ((usedval) = (( __dres + __delta ) != __dres))) {			\
-		(dval) = __dres;											\
-	} else {														\
-		(lval) = __lres;											\
+	zend_long __a = (a), __b = (b);									\
+	zend_long __lres = (zend_long)((zend_ulong)__a * (zend_ulong)__b);	\
+	(usedval) = 0;													\
+	if (__a != (int)__a || __b != (int)__b) {						\
+		if (__a == -1) (usedval) = __b == ZEND_LONG_MIN;			\
+		else if (__a != 0) (usedval) = __lres / __a != __b;			\
 	}																\
+	if (usedval) (dval) = (double)__a * (double)__b;				\
+	else (lval) = __lres;											\
 } while (0)
 
 #endif
