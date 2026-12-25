@@ -321,6 +321,7 @@ paid once and not on every import.
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
 `posix-gaps-test`, `getgroups-test`, `strptime-test`, `sockmsg-test`, `pthread-cond-test`,
 `pthread-join-test`, `pthread-fd-test` (threads SHARE descriptors), `fork-thread-test`, `pthread-exit-test`,
+`cursesx11-test` (curses and X11 in one program; a library sets `_eresizedhook`, never defines `eresized`),
 `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 

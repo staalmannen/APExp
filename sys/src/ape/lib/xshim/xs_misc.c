@@ -34,6 +34,20 @@ XSetErrorHandler(XErrorHandler h)
 	return old;
 }
 
+/* kept and returned like the one above, and never called: there is no
+ * connection to a server here that could be lost */
+static XIOErrorHandler	ioerrorhandler;
+
+XIOErrorHandler
+XSetIOErrorHandler(XIOErrorHandler h)
+{
+	XIOErrorHandler old;
+
+	old = ioerrorhandler;
+	ioerrorhandler = h;
+	return old;
+}
+
 /*
  * A protocol error, reported as X reports one: to the installed handler, with
  * the serial of the request that failed -- counted, as xs_serial counts, so a

@@ -144,6 +144,8 @@ xs_nofill(void)
 	return xs_traceflag("XS_NOFILL", &nofillcache);
 }
 
+static void	xs_eresized(int new);
+
 Display*
 XOpenDisplay(char *name)
 {
@@ -156,6 +158,7 @@ XOpenDisplay(char *name)
 	if(initdraw(nil, nil, "xshim") < 0)
 		return nil;
 	xs_win_setroot(screen->r.min.x, screen->r.min.y, Dx(screen->r), Dy(screen->r));
+	_eresizedhook = xs_eresized;
 	einit(xs_emask = inputmask());
 	xs_dpy = display;
 	xs_xdpy = xs_newxdisplay(Dx(screen->r), Dy(screen->r));
@@ -189,9 +192,11 @@ XCloseDisplay(Display *dpy)
 	return 1;
 }
 
-/* libdraw calls this when rio resizes the window; the application owns it */
-void
-eresized(int new)
+/* libdraw's eresized calls this, through _eresizedhook, when rio resizes the
+ * window.  Not named eresized: PDCurses handles resizes too, and a program with
+ * both (NetHack) then had two definitions and did not link. */
+static void
+xs_eresized(int new)
 {
 	if(new && getwindow(xs_dpy, Refnone) < 0)
 		sysfatal("xshim: getwindow: %r");

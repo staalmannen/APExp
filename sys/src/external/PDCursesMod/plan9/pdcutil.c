@@ -255,7 +255,9 @@ static int transk(Rune k)
 
 static int resized;
 
-void eresized(int)
+/* APExp: called by libdraw's eresized through _eresizedhook.  It was eresized
+ * itself, which xshim also had, so nothing could use curses and X11 at once. */
+static void curses_eresized(int)
 {
 	if (getwindow(display, Refnone) < 0)
 		fatal("can't reattach to window");
@@ -356,6 +358,7 @@ void p9init(void)
 			fatal("can't allocate image");
 	}
 	draw(screen, screen->r, colors[Cpaper], nil, ZP);
+	_eresizedhook = curses_eresized;
 	einit(Ekeyboard | Emouse);
 }
 

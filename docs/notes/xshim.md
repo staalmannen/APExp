@@ -1770,3 +1770,28 @@ the reader can be there before it; X would ask the owner.
 - **Fonts**: an open font is shared, and the last 12 closed ones are kept with their
   widths. Each button and label opened its font anew and measured 200 characters.
 - **A 96-point font** did not load: linux-abiemu refused an image wider than 16384.
+
+## After 0.7: one program with curses and X11
+
+NetHack with `-DCURSES_GRAPHICS` and `-DX11_GRAPHICS` did not link:
+`redefinition: eresized`, and `XSetIOErrorHandler` undefined.
+
+- **`eresized` is the PROGRAM's to define**, as libdraw has it, and two libraries
+  defined it: xshim and PDCurses. Now `lib/draw/eresized.c` holds a default that
+  calls `_eresizedhook` (declared in our `<event.h>`), and each library sets the
+  hook just before its `einit()`. The default is alone in its file, and the hook
+  is in `event.c`, so a program with an `eresized` of its own still links; it then
+  gets the resizes and the library does not. A library that draws must not define
+  `eresized`. With neither, the default reattaches to the window.
+- **`XSetIOErrorHandler`** keeps the handler and returns the old one. It is never
+  called: there is no connection that could be lost.
+
+`cursesx11-test.c`, in two builds (plain and `-DOWN_ERESIZED`); against the old
+libraries it does not link.
+
+**And `<event.h>` and `<keyboard.h>` are our own copies now.** They included
+9front's, whose `#pragma lib "libdraw.a"` is 9front's native library. With xshim
+before curses on the link, 6l looked there for `runestringnbg` before it came
+back to APE's libdraw, and a native object brought 9front's `libc.a`: `malloc`,
+`free` and `ctime` defined twice. The order of the libraries decides it, and
+curses or xshim alone never showed it.
