@@ -4894,3 +4894,12 @@ demonstrated: the case that was measured was the emulated kernel's own.
 `sbrk(0)` and a `brk` each; that was 70% of all system calls in php's suite. It
 takes 64 KB now. php starts in 0.34 s in the emulator where it needed 0.6.
 `malloc-xcheck` section 5.
+
+## `iconv()`
+
+It crashed for every character set but the ones libxml2 has itself: musl's code
+sets the thread's locale to UTF-8 through `ploc`, and here `ploc` pointed
+nowhere. It reads and writes UTF-8 without a locale now. Against glibc on the
+host, byte by byte: no difference for windows-125x, KOI8-R, ISO-8859-x and GBK;
+in EUC-JP, Shift_JIS, Big5 and EUC-KR the tables are musl's, which differ from
+glibc's for some characters. `iconv-test.c`.
