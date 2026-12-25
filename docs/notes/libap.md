@@ -4953,3 +4953,10 @@ failed even for the id the process has, so a program that drops its privileges g
 up; to become somebody else is still `EPERM`. `ttyname()` gave `/fd/N` for any
 descriptor; it is `/dev/cons` or `ENOTTY`. `isatty()` indexed `_fdinfo` with whatever
 number it got and set no errno. `pathconf(_PC_NAME_MAX)` wants the file to exist.
+
+## `chown(path, -1, gid)`, `fchown`, `getrusage`
+
+`-1` is "as it is", but Plan 9 has a user -1, `adm`, so `chgrp` tried to give the file
+to it. What would not change is left out of the wstat now. `fchown()` was a stub that
+failed and does the same; `getrusage()` was a stub that answered 0 and has the times
+of `/dev/cputime`. `posix-gaps-test`, section 8.

@@ -1936,6 +1936,11 @@ What fails and is to be expected:
 | `libxml_get_external_entity_loader_error_callback_name` | no pseudo terminals |
 | `RecursiveDirectoryIterator_hasChildren` | no symbolic links |
 | those that end with "process timed out" | the emulator: one RSA key takes 25 seconds |
+| `pcntl/tests/001`, `pcntl_wait*rusage1`, `pcntl_wait` | no stopped processes |
+| `bug39367`, `bug68825`, `spl_fileinfo_getlinktarget_basic`, `gh20582` | no symbolic links, no FIFOs |
+| `bug65272`, `bug72666_variation2`, `chmod_basic` | locks are not enforced, `ctime` is `mtime`, no set-uid bits |
+| `fread_variation2`, `fread_variation4` | want `EBADF` to be 9; it is 4 |
+| `ReflectionZendExtension`, `dl-full-path-not-supported` | no opcache, no `dl()` |
 | `posix_getsid*`, `posix_getrlimit_single_resource`, `posix_getgrgid`, `posix_errno_variation2` | no sessions to ask about, no limits, no group 0, and `ESRCH` is 34 |
 | `session_meta_capture`, `stream_crypto_flags_002` | LibreSSL has no TLS 1.0 and 1.1 |
 | `cve-2013-6420`, `gh13343`, `bug72336` | LibreSSL refuses, or takes, what OpenSSL does not |
