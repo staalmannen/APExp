@@ -1233,7 +1233,11 @@
  *	to get any typedef'ed information.
  *	We will pick a type such that sizeof(SSize_t) == sizeof(Size_t).
  */
+#ifdef _BITS64
 #define SSize_t long long	/* Plan9: ssize_t=long(32-bit); use long long for 64-bit signed size */
+#else
+#define SSize_t ssize_t
+#endif
 
 /* EBCDIC:
  *	This symbol, if defined, indicates that this system uses
@@ -5441,7 +5445,11 @@
  *	unsigned long, int, etc.  It may be necessary to include
  *	<sys/types.h> to get any typedef'ed information.
  */
+#ifdef _BITS64
 #define Size_t unsigned long long	/* Plan9: size_t alias; use concrete 64-bit type */
+#else
+#define Size_t size_t
+#endif
 
 /* Uid_t_f:
  *	This symbol defines the format string used for printing a Uid_t.
