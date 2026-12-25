@@ -1963,3 +1963,11 @@ After "timed out" `run-tests.php` runs the test again while the first php is sti
 going, and that one then deletes the files of the second. So a slow test can also fail
 with "Certificate Signing Request cannot be retrieved" and a `.cnf` that is not there
 (`bug68920`, `openssl_x509_verify`): both pass with `TEST_TIMEOUT=200`.
+
+### A fix in `sys/lib` that the next build undid
+
+`openssl.cnf` got its `default_bits` in `sys/lib/ape/ssl`, which is where
+`cmd/openssl`'s mkfile copies LibreSSL's own file to. So `openssl_pkey_new()` worked
+until the next `mk install`. The file is in `cmd/openssl` now. *After a full build,
+compare the tracked files with git*: of 6996 only this one and an old `Config.pm`
+differed. **What is in `sys/lib` may be build output: look for the `cp` first.**
