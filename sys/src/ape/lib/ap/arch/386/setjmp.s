@@ -21,7 +21,8 @@ TEXT	sigsetjmp(SB), $0
 	MOVL	buf+0(FP), AX
 	MOVL	savemask+4(FP),BX
 	MOVL	BX,0(AX)
-	MOVL	$_psigblocked(SB),4(AX)
+	MOVL	_psigblocked(SB),BX	/* its value, not its address */
+	MOVL	BX,4(AX)
 	MOVL	SP, 8(AX)	/* store sp */
 	MOVL	0(SP), BX	/* store return pc */
 	MOVL	BX, 12(AX)

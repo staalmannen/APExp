@@ -53,6 +53,8 @@ regopt(Prog *p)
 	lastr = R;
 	nvar = 0;
 	regbits = RtoB(D_SP) | RtoB(D_AX);
+	if(dynstack)
+		regbits |= RtoB(D_BP);		/* see 8c_vla.c */
 	for(z=0; z<BITS; z++) {
 		externs.b[z] = 0;
 		params.b[z] = 0;

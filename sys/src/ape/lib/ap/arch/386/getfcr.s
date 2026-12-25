@@ -21,7 +21,19 @@ TEXT	getfsr(SB), $0
 	FSTSW	AX
 	RET
 
-TEXT	setfsr(SB), $0
+/*
+ * There is no instruction that writes the status word alone.  FSTENV masks
+ * all exceptions, FLDENV puts back what they were.
+ */
+TEXT	setfsr(SB), $28
 	WAIT
-	FCLEX
+	FSTENV	0(SP)
+	WAIT
+	MOVL	p+0(FP), AX
+	ANDL	$0x3f, AX
+	MOVL	4(SP), CX
+	ANDL	$~0x80ff, CX
+	ORL	AX, CX
+	MOVL	CX, 4(SP)
+	FLDENV	0(SP)
 	RET

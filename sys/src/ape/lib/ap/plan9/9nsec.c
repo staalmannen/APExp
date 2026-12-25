@@ -18,6 +18,10 @@
  * The kernel has the call "for binary compatibility" (9/port/sysproc.c).
  * It returns the time in a register where a register has 64 bits, and
  * stores it through its argument where it has not.
+ *
+ * That argument is the compiler's: for a function that returns a long long
+ * it passes where to put it, before all others, where a register has not
+ * room for one.  A pointer of our own came second there, and _NSEC() was 0.
  */
 extern long long _SYSNSEC(long long*);
 
@@ -26,11 +30,7 @@ _NSEC(void)
 {
 	long long t;
 
-	if(sizeof(char*) == sizeof(long long))
-		return _SYSNSEC(&t);
-	t = 0;
-	_SYSNSEC(&t);
-	return t;
+	return _SYSNSEC(&t);
 }
 
 int _nsecmark = 1;

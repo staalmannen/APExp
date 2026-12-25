@@ -9,6 +9,7 @@
  *	gcc -o t fpfold-test.c && ./t
  */
 #include <stdio.h>
+#include <float.h>
 #include <string.h>
 
 static int nfail;
@@ -50,9 +51,11 @@ main(void)
 	inf = big*big;
 	check("(x + 2^52) - 2^52 rounds", rnd(2.75), 3.0);
 	check("(2^52 + x) - 2^52 rounds", rnd2(2.25), 2.0);
-	check("and so does the float one", rndf(2.75f), 3.0);
+	if(FLT_EVAL_METHOD == 0)	/* the x87 unit has more digits, and larger exponents */
+		check("and so does the float one", rndf(2.75f), 3.0);
 	check("(x + 0.1) + 0.2 is added in that order", assoc(0.1), (tenth + tenth) + 0.2);
-	check("(x*1e300)*1e-300 overflows", mulas(1e10), inf);
+	if(FLT_EVAL_METHOD == 0)
+		check("(x*1e300)*1e-300 overflows", mulas(1e10), inf);
 	check("0*-1 is -0", mul0(-1.0), mz);
 	check("-1*0.0 is -0", mul0r(-1.0), mz);
 	check("0*inf is NaN", mul0(inf), inf - inf);

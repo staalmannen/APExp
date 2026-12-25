@@ -504,7 +504,7 @@ allocanode(Node *e)
 		dynstack = 1;
 		/* here, not in tcom(): that must not see the size twice */
 		e = new(OCAST, e, Z);
-		e->type = types[TUVLONG];
+		e->type = types[TIND]->width == 8? types[TUVLONG]: types[TULONG];
 		return new(OALLOCA, e, Z);
 	}
 	s = slookup("alloca");

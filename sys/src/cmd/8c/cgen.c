@@ -107,6 +107,12 @@ cgen(Node *n, Node *nn)
 			nullwarn(l, Z);
 			break;
 		}
+		if(typefd[n->type->etype]) {	/* 0-x has the wrong zero */
+			cgen(l, &fregnode0);
+			gins(AFCHS, Z, Z);
+			gmove(&fregnode0, nn);
+			break;
+		}
 		regalloc(&nod, l, nn);
 		cgen(l, &nod);
 		gopcode(o, n->type, Z, &nod);
@@ -115,35 +121,17 @@ cgen(Node *n, Node *nn)
 		break;
 
 	case OALLOCA:
-		/*
-		 * VLA stack allocation: subtract rounded-up size from SP,
-		 * store new SP in nn.
-		 *
-		 *   MOVL  size, tmp
-		 *   ADDL  $3, tmp
-		 *   ANDL  $-4, tmp
-		 *   SUBL  tmp, SP
-		 *   MOVL  SP, nn
-		 */
-		{
-			Node nsize;
-			regalloc(&nsize, l, Z);
-			cgen(l, &nsize);
-			gins(AADDL, nodconst(3), &nsize);
-			gins(AANDL, nodconst(-4), &nsize);
-			nodreg(&nod, &nsize, D_SP);
-			gins(ASUBL, &nsize, &nod);
-			regfree(&nsize);
-			if(nn != Z) {
-				nodreg(&nod, n, D_SP);
-				gmove(&nod, nn);
-			}
-		}
+		cgalloca(l, nn);
 		goto done;
 
 	case OAS:
 		if(typefd[n->type->etype]) {
 			cgen(r, &fregnode0);
+			if(nn != Z && l->type->etype == TFLOAT) {
+				nod = fregnode0;	/* its value is a float */
+				nod.type = l->type;
+				gmove(&fregnode0, &nod);
+			}
 			if(nn != Z)
 				gins(AFMOVD, &fregnode0, &fregnode0);
 			if(l->addable < INDEXED) {

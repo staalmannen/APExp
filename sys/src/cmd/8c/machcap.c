@@ -22,8 +22,10 @@ machcap(Node *n)
 		}
 		break;
 
-	case OCOM:
 	case ONEG:
+		if(typefd[n->left->type->etype])
+			return 1;
+	case OCOM:
 	case OADD:
 	case OAND:
 	case OOR:

@@ -113,7 +113,13 @@ static void *realp(void) { return big; }
  * only converted -- so any non-null bit pattern will do, and this one
  * is the pattern a byte-wise or int-wise truncation gets wrong.
  */
-static void *alignedp(void) { return (void *)(unsigned long long)0x0000555500000000ULL; }
+static void *
+alignedp(void)
+{
+	if(sizeof(void *) == 4)		/* two bytes are what there is */
+		return (void *)0x55550000;
+	return (void *)(unsigned long long)0x0000555500000000ULL;
+}
 
 static int
 section(const char *name, void *(*f)(void), int want)

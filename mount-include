@@ -72,5 +72,19 @@ if(! test -e /sys/include/ape/THIS_IS_APExp) {
     bind -a rc/bin/ape /bin
     echo "APExp mounted"
     }
-if not echo "APExp already mounted"
+if not {
+    # Mounted for WHAT?  A build for another $objtype in here would compile
+    # against the headers of the first, and nothing would say so.  Only the
+    # directory of an architecture has an _apetypes.h.
+    if(! cmp -s $objtype/include/ape/_apetypes.h /sys/include/ape/_apetypes.h) {
+        bind -b $objtype/include/ape /sys/include/ape
+        bind -b sys/include/ape /sys/include/ape
+        for(i in $objtype $cputype) {
+            bind -b $i/include/ape /$i/include/ape
+            bind -b $i/lib/ape /$i/lib/ape
+        }
+        echo "APExp already mounted, now for" $objtype
+    }
+    if not echo "APExp already mounted"
+}
 
