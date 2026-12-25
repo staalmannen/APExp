@@ -883,8 +883,8 @@ static inline int php_tcp_sockop_accept(php_stream *stream, php_netstream_data_t
 
 		memcpy(clisockdata, sock, sizeof(*clisockdata));
 		clisockdata->socket = clisock;
-#ifdef __linux__
-		/* O_NONBLOCK is not inherited on Linux */
+#if defined(__linux__) || defined(_PLAN9_SOURCE)
+		/* O_NONBLOCK is not inherited on Linux, nor on Plan 9 */
 		clisockdata->is_blocked = true;
 #endif
 

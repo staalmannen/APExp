@@ -1954,6 +1954,15 @@ What fails and is to be expected:
 | `session_meta_capture`, `stream_crypto_flags_002` | LibreSSL has no TLS 1.0 and 1.1 |
 | `cve-2013-6420`, `gh13343`, `bug72336` | LibreSSL refuses, or takes, what OpenSSL does not |
 | `ext/pcre/tests/bug72685` | must take less than half a second |
+| `file/umask_variation1` and `2`, `touch_*`, `lstat_stat_variation4`, `5`, `16`, `17` | the directory limits the mode, no access times, `ctime` is `mtime` |
+| `fseek_ftell_rewind_variation1` and `3`, `fwrite_variation3`, `fscanf_variation53` | where a file opened for append starts |
+| `bug79000`, `bug72333`, `network/shutdown`, `bug60455_01`, `stream_copy_to_stream_socket` | a write to a full pipe or connection waits, and nothing closes one direction |
+| `stream_get_line_nb`, `bug70198` | a non-blocking read gets what a copy process has read, a moment later |
+| `unixloop`, `udgloop`, `gh10406`, `bug74556`, `bug60106-001` | Unix sockets: `connect()` waits for `accept()`, no datagrams, no file |
+| `stream_socket_recvfrom`, `sha1_file_stream_error`, `file_get_contents_error_folder` | ours, open: see 0.6's list |
+| `tls*_wrapper`, `stream_crypto_flags_*`, `stream_security_level` | LibreSSL: no TLS 1.0 and 1.1, no security levels |
+| `mail_*`, `popen_pclose_basic`, `mkdir-002`, `SplFileInfo_getInode` | 9front's `cat` and `ls`, from a plain window |
+| `gethostbyname*`, `getserv*`, `realpath_bug77484` | the emulator's `/net/cs` and `fd2path` |
 | `sapi/cli/022` | an `AF_UNIX` address is a name in `/srv`, not a file that `unlink()` finds, and its socket does not survive `exec` |
 
 `GHSA-xr7j-rvgx-xq5p` has a name `a*aaaa`, which LibreSSL refuses like one that ends
@@ -1971,3 +1980,16 @@ with "Certificate Signing Request cannot be retrieved" and a `.cnf` that is not 
 until the next `mk install`. The file is in `cmd/openssl` now. *After a full build,
 compare the tracked files with git*: of 6996 only this one and an old `Config.pm`
 differed. **What is in `sys/lib` may be build output: look for the `cp` first.**
+
+### The whole suite: 14189 pass, 178 fail
+
+221 groups, then the 341 that failed again with the last php and 300 seconds each: 163 of
+them passed. Not counting opcache. No failure is a crash.
+
+The second run found one more of ours. **An accepted socket does not take over
+`O_NONBLOCK` from the one that listens**; php thinks that only Linux is like that, so a
+server that does not block had connections that said they did not either, and hung in
+`fread()` (`gh8472`; `xp_socket.c`, `xp_ssl.c`).
+
+*A test that says "Address already in use" may be the second run of one that hung.* The
+lab has no `pkill`, which looked like processes that could not be killed.
