@@ -24,6 +24,26 @@
 extern int	_muxsid;
 
 /*
+ * The process that opened the socket has closed it or is leaving, and has
+ * sent us SIGTERM.  But a child of its fork() may still hold the socket, or
+ * a dup() of it: then we go on, as a listening socket does on Unix, and look
+ * now and again whether anybody has it still.  tick() comes back by itself,
+ * so that one that arrives just before the open() is not lost.
+ */
+static volatile int orphan;
+static int tickwait;
+
+static void
+tick(int sig)
+{
+	USED(sig);
+	orphan = 1;
+	if(tickwait < 500)
+		tickwait += 10 + tickwait/2;
+	_ALARM(tickwait);
+}
+
+/*
  * replace the fd with a pipe and start a process to
  * accept calls in.  this is all to make select work.
  */
@@ -174,12 +194,29 @@ listenproc(Rock *r, int fd)
 			_CLOSE(i);
 	_CLOSE(fd);	/* the dup2'd pipe end, in case _fdinfo disagrees */
 
+	sigemptyset(&all);
+	sigaddset(&all, SIGTERM);
+	sigaddset(&all, SIGALRM);
+	signal(SIGALRM, tick);
+	signal(SIGTERM, tick);
+
 	dfd = -1;
 	for(;;){
 		cfd = open(listen, O_RDWR);
-		if(cfd < 0)
-			break;
+		if(cfd < 0){
+			if(errno != EINTR)
+				break;
+			/*
+			 * Nothing can come here before a call has been
+			 * announced, so this is end of file or nothing.
+			 */
+			_ALARM(5);
+			if(read(pfd[1], name, sizeof(name)) == 0)
+				break;
+			continue;
+		}
 
+		sigprocmask(SIG_BLOCK, &all, 0);
 		/* _sock_data closes cfd itself, on success and on failure */
 		dfd = _sock_data(cfd, net, r->domain, r->stype, r->protocol, &nr);
 		if(dfd < 0)
@@ -187,7 +224,10 @@ listenproc(Rock *r, int fd)
 
 		if(write(pfd[1], nr->ctl, strlen(nr->ctl)) < 0)
 			break;
-		if(read(pfd[1], name, sizeof(name)) <= 0)
+		sigprocmask(SIG_UNBLOCK, &all, 0);
+		while((i = read(pfd[1], name, sizeof(name))) < 0 && errno == EINTR)
+			;
+		if(i <= 0)
 			break;
 
 		close(dfd);

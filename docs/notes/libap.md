@@ -4866,3 +4866,31 @@ entry is, without those two bytes. The second try asked for just that length, wa
 two short, and got the size once more; `fstat()` returned -1 with errno as it was.
 From 47 characters of file name on, with `glenda` as owner, group and muid.
 `_dirstat()` had the `BIT16SZ`, as 9front's libc has in both. `longname-test`.
+
+## A listening socket after `fork()`
+
+`listen()` puts a pipe in the socket's place and a process of ours holds the
+announcement. `close()` killed that process, so a program that listens, forks
+its server and closes its own copy left the child with a dead socket:
+`accept()` said -1 with no errno. On Unix the child has a socket of its own.
+php's http tests found it.
+
+`close()` and the end of the process send `SIGTERM` now. The listener then looks,
+at growing intervals up to half a second, whether anybody has the other end of
+its pipe, and ends when nobody does (`tick()` in `network/listen.c`). Nobody
+polls until then. `close()` waits for it as before, but not for long when there
+has been a `fork()`. The last section of `listenleak-test.c`; `_sock_listenmark` is 9.
+
+## Kept exit messages and reused pids
+
+`wait.c` keeps messages of children nobody has asked for yet. If a pid came
+round again, the new child was given the old message. `fork()` drops kept
+messages for its pid that are older than itself (`_waitforget`). Reasoned, not
+demonstrated: the case that was measured was the emulated kernel's own.
+
+## `malloc` and `brk`
+
+`malloc` took what it needed from the system 480 bytes at a time, with an
+`sbrk(0)` and a `brk` each; that was 70% of all system calls in php's suite. It
+takes 64 KB now. php starts in 0.34 s in the emulator where it needed 0.6.
+`malloc-xcheck` section 5.

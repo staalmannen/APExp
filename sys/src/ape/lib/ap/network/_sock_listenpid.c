@@ -69,6 +69,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <signal.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -86,17 +87,6 @@ struct Lproc {
 static Lproc lproc[OPEN_MAX];
 
 /*
- * kill() below opens /proc/N/note and closes it, and close() calls this
- * function, so a kill from here re-enters it. The dev/ino check already
- * makes that harmless; this makes it impossible, so that the reasoning
- * needed to see it is safe does not have to be redone by the next
- * reader. Not a lock: there is one thread of control in a process here,
- * and a fork copies the flag clear because it is only ever set across a
- * call that does not fork.
- */
-static int killing;
-
-/*
  * WHAT ACTUALLY HAPPENED, ON DEMAND. Two rounds went on guesses about
  * why a closed listener still held its port -- an ordering that turned
  * out not to matter, and a teardown that turned out not to close the
@@ -110,7 +100,7 @@ static int killing;
 int
 _sock_listenmark(void)
 {
-	return 8;	/* 8: read() ignores O_NONBLOCK on a regular file */
+	return 9;	/* 9: a child keeps the socket that its parent closes */
 }
 
 /*
@@ -150,14 +140,18 @@ listendbg(void)
 	return on;
 }
 
-void
-_sock_killlisten(int fd)
+/*
+ * close() is about to close fd: the process that listens for it, if it is
+ * ours to end, for _sock_endlisten() once fd is closed.  Otherwise 0.
+ */
+int
+_sock_takelisten(int fd)
 {
 	struct stat st;
-	int pid, i;
+	int pid;
 
 	if(fd < 0 || fd >= OPEN_MAX)
-		return;
+		return 0;
 	if((pid = lproc[fd].pid) <= 0){
 		/*
 		 * NOT under the general $APEXP_DEBUG: every close of every
@@ -171,7 +165,7 @@ _sock_killlisten(int fd)
 		 */
 		if(listendbg() != 0)
 			dbg("close of a descriptor with no listener", fd, 0);
-		return;
+		return 0;
 	}
 	/*
 	 * IS THIS STILL THE SAME FILE? If the number has come back as
@@ -186,7 +180,7 @@ _sock_killlisten(int fd)
 		lproc[fd].pid = 0;
 		lproc[fd].owner = 0;
 		dbg("STALE: fstat says this is a different file now", fd, pid);
-		return;
+		return 0;
 	}
 	/*
 	 * Forget it either way: an inherited entry must not be retried,
@@ -195,43 +189,42 @@ _sock_killlisten(int fd)
 	lproc[fd].pid = 0;
 	if(lproc[fd].owner != getpid()){
 		dbg("NOT OURS: recorded by another process", fd, pid);
-		return;			/* not ours to kill -- see above */
+		return 0;		/* not ours to kill -- see above */
 	}
 	lproc[fd].owner = 0;
-	if(killing){
-		dbg("RE-ENTERED: declining to kill", fd, pid);
-		return;
+	return pid;
+}
+
+/*
+ * The socket is closed: let its listener go, and wait until it has.
+ *
+ * SIGTERM and not SIGKILL.  A child of fork() may have the socket still, or a
+ * dup() of it: php's http tests open the socket, fork the server and close it
+ * in the parent, and the server lost its listener.  The listener (tick() in
+ * listen.c) sees whether anybody has the other end of its pipe, and ends when
+ * nobody does.
+ *
+ * Waiting is needed because a note is asynchronous: until the listener has
+ * gone, the very next bind() finds the port in use.  After a fork() it may
+ * well stay, so then we do not wait for long.
+ */
+void
+_sock_endlisten(int pid)
+{
+	extern int _forked;		/* fork.c */
+	int i, n, e;
+
+	e = errno;
+	dbg("ending the listener", -1, pid);
+	n = _forked ? 12 : 60;
+	for(i = 0; kill(pid, 0) == 0; i++){
+		if(i >= n){
+			dbg("...it goes on: somebody has the socket", -1, pid);
+			break;
+		}
+		if(i%10 == 0)
+			kill(pid, SIGTERM);
+		_SLEEP(i < 10 ? 1 : 20);
 	}
-	/*
-	 * KILL UNTIL IT IS ACTUALLY GONE, which is not what a single kill()
-	 * achieves. Posting a note is asynchronous: kill() returns 0 as
-	 * soon as the note is written to /proc/N/note, and the listener --
-	 * blocked in open("/net/tcp/N/listen") -- takes its own time to
-	 * notice, die, and have its descriptors closed. Until they are, the
-	 * announcement stands.
-	 *
-	 * That is not a deduction, it is what the machine said:
-	 *
-	 *	listenpid: killing the listener fd=4 pid=7898
-	 *	listenpid: ...kill returned 0 fd=4 pid=7898
-	 *	  note listen -> errno 42 (Address in use)
-	 *
-	 * -- kill succeeds, and the very next bind still finds the port
-	 * held. Two rounds of reasoning had put that down to the kill never
-	 * happening, and then to the approach being wrong; it was neither.
-	 *
-	 * So _killwait() waits until it has gone.
-	 *
-	 * The pid could in principle be reused inside that window and the
-	 * next note land on an innocent process. _closebuf accepts the same
-	 * risk for the same reason; the window is milliseconds and the
-	 * alternative is waiting for ever.
-	 */
-	killing = 1;
-	dbg("killing the listener", fd, pid);
-	if(_killwait(pid))
-		dbg("...gone", fd, pid);	/* pid, not i: the field says pid */
-	else
-		dbg("...STILL ALIVE after a second", fd, pid);
-	killing = 0;
+	errno = e;
 }

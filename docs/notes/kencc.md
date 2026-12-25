@@ -3737,3 +3737,9 @@ and a C++ test. The other linkers still have both.
 **`NHASH` stays 10007.** The data of a program lies in the order of the chains,
 so 100003 gave a big program another layout; `cpfe` then overran into the flag that
 stops its output (`docs/notes/edg.md`, "No output, no message, status 0").
+
+## `'\e'`
+
+gcc and clang have `\e` for ESC. `cc/lex.c` read an escape it does not know as
+the letter itself, with no diagnostic, so php cut its stack traces with an `e`
+where the ESC belonged. It is 27 now; `escape-test.c`.

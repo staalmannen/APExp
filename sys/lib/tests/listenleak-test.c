@@ -57,6 +57,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <sys/select.h>
 #include <sys/time.h>
 
@@ -212,8 +213,8 @@ main(void)
 		printf("  note built with gcc; libap is not involved\n");
 	else {
 		printf("  note libap listen bookkeeping: mark %d"
-			" (this tree is 8)\n", LISTENMARK);
-		printf("  note if that is not 8, `mk install' has not reached\n");
+			" (this tree is 9)\n", LISTENMARK);
+		printf("  note if that is not 9, `mk install' has not reached\n");
 		printf("  note the installed library and nothing below is\n");
 		printf("  note about the code you just pulled\n");
 	}
@@ -520,6 +521,67 @@ main(void)
 	if(i == 3)
 		ok("three rounds waited for with select()", 1);
 
+
+	printf("--- the PARENT closes it, a child of fork() still serves ---\n");
+	/*
+	 * php's http tests: the server is a child, the parent closes its copy.
+	 * The process that listens was killed with it, and the child's accept()
+	 * failed with no errno at all.
+	 */
+	for(i = 0; i < 2; i++){
+		int pid, st, dying;
+
+		port = 0;
+		if((ss = listenon(0, &port)) < 0){
+			ok("a socket to share", 0);
+			break;
+		}
+		dying = i;
+		fflush(stdout);
+		if((pid = fork()) == 0){
+			if(dying && fork() != 0)
+				_exit(0);	/* the one that opened it stays */
+			for(n = 0; n < 2; n++){
+				sleep(1);
+				if((as = accept(ss, 0, 0)) < 0)
+					_exit(1);
+				write(as, "hi", 2);
+				close(as);
+			}
+			_exit(0);
+		}
+		close(ss);
+		if(dying)
+			waitpid(pid, &st, 0);
+		memset(&a, 0, sizeof a);
+		a.sin_family = AF_INET;
+		a.sin_port = htons((unsigned short)port);
+		a.sin_addr.s_addr = htonl(0x7f000001);
+		again = 0;
+		for(n = 0; n < 2; n++){
+			cs = socket(AF_INET, SOCK_STREAM, 0);
+			stalled("a call to the child");
+			if(connect(cs, (struct sockaddr*)&a, sizeof a) == 0
+			&& read(cs, buf, sizeof buf) == 2)
+				again++;
+			arrived();
+			close(cs);
+		}
+		ok(dying ? "a grandchild answers two calls" : "the child answers two calls", again == 2);
+		if(!dying)
+			waitpid(pid, &st, 0);
+		for(n = 0; n < 30; n++){
+			if((fd = listenon(port, 0)) >= 0)
+				break;
+			usleep(100000);
+		}
+		/* glibc: the calls it answered are in TIME_WAIT */
+#ifndef __GNUC__
+		ok("the port is free when the last one has gone", fd >= 0);
+#endif
+		if(fd >= 0)
+			close(fd);
+	}
 
 done:
 	printf("%d failure(s)\n", failures);

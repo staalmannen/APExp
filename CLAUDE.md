@@ -315,7 +315,7 @@ macro pastes), and *go1.4 is FROZEN* — the last C implementation of Go,
 which is why it is the bootstrap — so its 130 renamed sites are a cost
 paid once and not on every import.
 
-**Added with 0.7, all 0 on APExp and gcc**: `longname-test`, `ccdep-test.sh`, `gzip-test.sh`,
+**Added with 0.7, all 0 on APExp and gcc**: `longname-test`, `escape-test`, `ccdep-test.sh`, `gzip-test.sh`,
 `autotools-test.sh`, `perl-ext-test.pl`, `complex-test`, `nancmp-test`,
 `floateval-test`, `fpconst-test`, `fenv-test`, `printfflt-test` (gcc:
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),

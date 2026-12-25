@@ -14,6 +14,7 @@ static void (*childhdlr[NHANDLERS])(void);
 static int nprepare;
 static int nparent;
 static int nchild;
+int _forked;			/* somebody else may have our files */
 extern int _nkids;		/* wait.c */
 extern ulong _waitseq;
 extern void _waitforget(int, ulong);
@@ -64,6 +65,7 @@ fork(void)
 		_sessleader = 0;
 		_nkids = 0;
 		_nokids = getpid();
+		_forked = 1;
 		for(i = 0; i < nchild; i++)
 			childhdlr[i]();
 		return 0;
@@ -71,6 +73,7 @@ fork(void)
 	if(n > 0){
 		_waitforget(n, seq);
 		_nkids++;
+		_forked = 1;
 	}
 	for(i = 0; i < nparent; i++)
 		parenthdlr[i]();

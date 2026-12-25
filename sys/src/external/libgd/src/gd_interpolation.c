@@ -315,6 +315,20 @@ static double filter_blackman_sinc(const double x, const double support)
 	return(filter_blackman(x/support,support)*filter_sinc(x,support));
 }
 
+/*
+ * APExp: as in php's copy of libgd.  gdImageScale() knows GD_BICUBIC, but
+ * gdImageSetInterpolationMethod() refused it, so nobody could ask for it.
+ */
+static double filter_bicubic(const double t, const double support)
+{
+	const double abs_t = fabs(t);
+	const double abs_t_sq = abs_t * abs_t;
+
+	if (abs_t < 1) return 1 - 2*abs_t_sq + abs_t_sq*abs_t;
+	if (abs_t < 2) return 4 - 8*abs_t + 5*abs_t_sq - abs_t_sq*abs_t;
+	return 0;
+}
+
 /**
  * Generalized cubic kernel (for a=-1 it is the same as BicubicKernel):
   \verbatim
@@ -2257,6 +2271,10 @@ BGD_DECLARE(int) gdImageSetInterpolationMethod(gdImagePtr im, gdInterpolationMet
 		case GD_BILINEAR_FIXED:
 		case GD_LINEAR:
 			im->interpolation = filter_linear;
+			break;
+		case GD_BICUBIC_FIXED:
+		case GD_BICUBIC:
+			im->interpolation = filter_bicubic;
 			break;
 		case GD_BELL:
 			im->interpolation = filter_bell;

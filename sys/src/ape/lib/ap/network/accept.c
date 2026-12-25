@@ -47,8 +47,11 @@ accept(int fd, void *a, int *alen)
 
 		/* get control file name from listener process */
 		n = read(fd, name, sizeof(name)-1);
-		if(n <= 0)
+		if(n <= 0){
+			if(n == 0)
+				errno = EINVAL;	/* nobody listens now */
 			return -1;
+		}
 		name[n] = 0;
 		cfd = open(name, O_RDWR);
 		if(cfd < 0)
