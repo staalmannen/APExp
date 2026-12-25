@@ -1269,6 +1269,39 @@ main(void)
 		XFreePixmap(dpy, mask);
 	}
 
+	/* fonts of one file share it, and closed ones stay open for a while */
+	{
+		XFontStruct *a, *b, *c;
+		char **names;
+		int i, n, bad = 0, wide, as;
+
+		a = XLoadQueryFont(dpy, "fixed");
+		b = XLoadQueryFont(dpy, "fixed");
+		wide = XTextWidth(a, "clock", 5);
+		as = a->ascent;
+		XFreeFont(dpy, a);
+		check(b != NULL && XTextWidth(b, "clock", 5) == wide
+			&& XDrawString(dpy, w, gc, 10, 50, "12", 2),
+			"Q8: a font works after another of the same file is freed");
+		names = XListFonts(dpy, "*", 40, &n);
+		for(i = 0; i < n; i++){
+			c = XLoadQueryFont(dpy, names[i]);
+			if(c == NULL || c->ascent <= 0)
+				bad++;
+			if(c != NULL)
+				XFreeFont(dpy, c);
+		}
+		XFreeFontNames(names);
+		check(bad == 0, "Q9: 40 fonts open and close one after the other");
+		check(XTextWidth(b, "clock", 5) == wide, "Q10: ... and the one in use is not among those");
+		XFreeFont(dpy, b);
+		a = XLoadQueryFont(dpy, "fixed");
+		check(a != NULL && a->ascent == as && XTextWidth(a, "clock", 5) == wide,
+			"Q11: opened again it measures the same");
+		if(a != NULL)
+			XFreeFont(dpy, a);
+	}
+
 	check(XFlush(dpy) && XSync(dpy, False), "XFlush and XSync succeed");
 
 	/* nothing has been typed or moved yet, so nothing should be queued;

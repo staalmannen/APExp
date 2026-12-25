@@ -30,6 +30,122 @@ static Font	**fonts;
 static char	**names;	/* the XLFD each id was loaded as, or nil */
 static ulong	nfonts;
 
+/*
+ * The open files.  Reading a font and measuring it takes a hundred messages to
+ * the file server, and Tk loads and frees one for every widget with a font of
+ * its own, so ids of one file share it, and the last few that nobody uses any
+ * more stay open.
+ */
+typedef struct Kept Kept;
+struct Kept {
+	char	*path;
+	Font	*f;
+	int	refs;
+	ulong	used;		/* when it was last let go */
+	int	measured;
+	int	widths[256];
+};
+enum { Nspare = 12 };		/* open and unused at most */
+
+static Kept	**kept;
+static int	nkept;
+static ulong	keptclock;
+
+static void
+closekept(int i)
+{
+	Kept *k;
+
+	k = kept[i];
+	kept[i] = kept[--nkept];
+	freefont(k->f);
+	free(k->path);
+	free(k);
+}
+
+/* takes path */
+static Font*
+getfont(char *path)
+{
+	Kept *k, **t;
+	Font *f;
+	int i;
+
+	for(i = 0; i < nkept; i++)
+		if(strcmp(kept[i]->path, path) == 0){
+			kept[i]->refs++;
+			free(path);
+			return kept[i]->f;
+		}
+	f = openfont(xs_dpy, path);
+	if(f == nil){
+		free(path);
+		return nil;
+	}
+	t = realloc(kept, (nkept + 1) * sizeof *t);
+	if(t != nil)
+		kept = t;
+	k = t != nil? mallocz(sizeof *k, 1): nil;
+	if(k == nil){
+		freefont(f);
+		free(path);
+		return nil;
+	}
+	k->path = path;
+	k->f = f;
+	k->refs = 1;
+	kept[nkept++] = k;
+	return f;
+}
+
+static Kept*
+keptof(Font *f)
+{
+	int i;
+
+	for(i = 0; i < nkept; i++)
+		if(kept[i]->f == f)
+			return kept[i];
+	return nil;
+}
+
+static void
+putfont(Font *f)
+{
+	Kept *k;
+	int i, n, old;
+
+	k = keptof(f);
+	if(k == nil)
+		return;
+	k->refs--;
+	k->used = ++keptclock;
+	n = 0;
+	old = -1;
+	for(i = 0; i < nkept; i++)
+		if(kept[i]->refs == 0){
+			n++;
+			if(old < 0 || kept[i]->used < kept[old]->used)
+				old = i;
+		}
+	if(n > Nspare)
+		closekept(old);
+}
+
+/* before the display goes: every id with it */
+void
+xs_closefonts(void)
+{
+	ulong i;
+
+	for(i = 0; i < nfonts; i++){
+		fonts[i] = nil;
+		names[i] = nil;
+	}
+	while(nkept > 0)
+		closekept(nkept - 1);
+}
+
 /* the X core aliases that must not fail: see above */
 static int
 corealias(char *name)
@@ -93,10 +209,8 @@ XLoadFont(Display *dpy, char *name)
 		return None;
 	f = nil;
 	path = xs_fontpath(name);
-	if(path != nil){
-		f = openfont(xs_dpy, path);
-		free(path);
-	}
+	if(path != nil)
+		f = getfont(path);
 	if(f == nil){
 		if(!corealias(name))
 			return None;
@@ -111,7 +225,8 @@ newfont(XID id)
 {
 	Font *f;
 	char *xlfd;
-	int w[256], i;
+	Kept *k;
+	int here[256], *w, i;
 	Rune r;
 
 	f = fontof(id);
@@ -127,10 +242,16 @@ newfont(XID id)
 	 * Latin-1); the C0 and C1 controls are 0, as an X font that has no
 	 * glyph for them says.  A two-byte font has none: see xs_newfont.
 	 */
-	stringwidth(f, "M");
-	for(i = 0; i < 256; i++){
-		r = i;
-		w[i] = (i < 0x20 || (i >= 0x7F && i < 0xA0)) ? 0 : runestringnwidth(f, &r, 1);
+	k = keptof(f);
+	w = k != nil? k->widths: here;
+	if(k == nil || !k->measured){
+		stringwidth(f, "M");
+		for(i = 0; i < 256; i++){
+			r = i;
+			w[i] = (i < 0x20 || (i >= 0x7F && i < 0xA0)) ? 0 : runestringnwidth(f, &r, 1);
+		}
+		if(k != nil)
+			k->measured = 1;
 	}
 	return xs_newfont(id, f->ascent, f->height - f->ascent,
 		f->width > 0 ? f->width : stringwidth(f, "M"), xlfd, w);
@@ -162,7 +283,7 @@ XUnloadFont(Display *dpy, XID id)
 	if(id == None || id > nfonts || fonts[id - 1] == nil)
 		return 0;
 	if(fonts[id - 1] != xs_dpy->defaultfont)
-		freefont(fonts[id - 1]);
+		putfont(fonts[id - 1]);
 	fonts[id - 1] = nil;
 	names[id - 1] = nil;
 	return 1;
