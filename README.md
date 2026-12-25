@@ -131,7 +131,7 @@ Install paths have been modified so that libraries and binaries are installed in
 - gettext utilities from Sabotage Linux "gettext-tiny" [14]
 - re2c (version 4.6), built with our own C++ compiler
 - unrar, built with our own C++ compiler
-- gzip and find with GNU's options
+- gzip with GNU's options, and find from sbase
 - muon, a meson in C
 - A "musl" iconv utility has been added from Alpine Linux.
 - GNU bison (version 3.8) introduced. Native yacc as "yacc" because it is sometimes needed
