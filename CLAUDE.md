@@ -3082,7 +3082,8 @@ Getting there took libdraw's
   Baseline `docs/notes/tk-xshim-baseline-failing.txt`;
   `docs/notes/xshim.md`, "On 9front: run 9".
 
-**php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
+**php — its own suite: 14189 tests pass, 178 fail, none ours but two small
+ones and none a crash (`docs/notes/php.md`, end). The history:** **php — ***IT LINKS, IT RUNS AND IT EVALUATES***: `PHP 8.5.12 (cli)
 (NTS)`, and `php-smoke.php` is **44 of 45** on the VM -- PHP_INT_SIZE
 8, strlen, max, str_repeat at 100k, preg, json, and `/net/tcp/stats`
 read as 404 bytes. Notes in `docs/notes/php.md`.**
