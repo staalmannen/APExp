@@ -52,6 +52,14 @@ install:V:
 	cd $GOSRC/src && $GOTOOLDIR/go_bootstrap install cmd/go
 	cp $GOSRCABS/$GOBINDIR/go $BIN/go
 
+# The compilers and linker that $objtype's go runs. mkfile.rebuild makes them
+# for the machine it runs on; these are for $objtype, by 9front's own
+# compiler and linker, which want /$objtype/lib/lib{c,stdio}.a. Without them `go build' over there
+# says: no such tool.
+tools:V:
+	mkdir -p $GOSRCABS/pkg/obj/plan9_$objtype $GOSRCABS/pkg/tool/plan9_$objtype
+	cd $GOSRC/src && GOHOSTARCH=$objtype GOARCH=$objtype $GOROOTABS/$cputype/bin/ape/go-dist install -v lib9 libbio liblink cmd/cc cmd/gc cmd/$O^l cmd/$O^a cmd/$O^c cmd/$O^g
+
 installall:V:
 	mk install
 

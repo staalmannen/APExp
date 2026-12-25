@@ -16,6 +16,7 @@ install:V:
 	GOARCH=$objtype objtype=$cputype mk $MKFLAGS -f mkfile.bootstrap clean
 	GOARCH=$objtype objtype=$cputype mk $MKFLAGS -f mkfile.rebuild install
 	mk $MKFLAGS -f mkfile.lib install
+	if(! ~ $objtype $cputype && test -f /$objtype/lib/libstdio.a) mk $MKFLAGS -f mkfile.lib tools
 
 installall:V:
 	mk $MKFLAGS -f mkfile.bootstrap installall

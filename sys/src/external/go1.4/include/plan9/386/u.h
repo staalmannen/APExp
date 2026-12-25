@@ -12,6 +12,6 @@ typedef	int	int32;
 typedef	uint	uint32;
 typedef	vlong	int64;
 typedef	uvlong	uint64;
-typedef	int	intptr;
+typedef	long	intptr;
 typedef	float	float32;
 typedef	double	float64;

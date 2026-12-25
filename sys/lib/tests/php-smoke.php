@@ -247,7 +247,7 @@ eq("sort", (function () { $a = [3, 1, 2]; sort($a); return $a; })(), [1, 2, 3]);
 eq("foreach sums", (function () { $s = 0; foreach ([1, 2, 3] as $v) $s += $v; return $s; })(), 6);
 eq("sprintf %d", sprintf("%d", 42), "42");
 eq("sprintf %s width", sprintf("[%-6s]", "ab"), "[ab    ]");
-eq("sprintf a wide int", sprintf("%d", 4294971392), "4294971392");
+if ($w64) eq("sprintf a wide int", sprintf("%d", 4294971392), "4294971392");
 eq("substr", substr("abcdef", 2, 3), "cde");
 eq("string offset", "abcdef"[2], "c");
 eq("float arithmetic", 0.1 + 0.2 > 0.29999 && 0.1 + 0.2 < 0.30001, true);
