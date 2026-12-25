@@ -56,7 +56,6 @@ _OPTIONAL_APPS=\
 	lua\
 	sqlite\
 	php\
-	clisp\
 	tclsh\
 	itclsh\
 	quickts\
@@ -82,6 +81,9 @@ _OPTIONAL_APPS=\
 	openssl\
 	curl\
 
+# clisp's build runs the clisp that it makes: not in a cross build
+_NATIVE_APPS=`{if(~ $objtype $cputype) echo clisp}
+
 # perl: see ../lib/mkfile
 # autoconf and automake are perl programs
 _PERL_APPS=`{if(~ $objtype 386 amd64 arm64 power64) echo perl autotools}
@@ -89,6 +91,7 @@ _PERL_APPS=`{if(~ $objtype 386 amd64 arm64 power64) echo perl autotools}
 DIRS=\
 	$_CORE_APPS\
 	$_OPTIONAL_APPS\
+	$_NATIVE_APPS\
 	$_PERL_APPS\
 
 

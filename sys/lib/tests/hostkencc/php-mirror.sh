@@ -121,6 +121,10 @@ mkvar() {
 }
 
 DEFS=$(mkvar DEFS)
+case $OBJ in
+amd64)	DEFS=$(echo "$DEFS" | sed 's/\$ARCHDEF/-D__x86_64__/');;
+*)	DEFS=$(echo "$DEFS" | sed 's/\$ARCHDEF//');;
+esac
 INCS=$(mkvar INCS)
 # `-Icfg' is relative to the port directory in the mkfile.
 INCS=$(echo "$INCS" | sed "s#-Icfg#-I$PORT/cfg#")

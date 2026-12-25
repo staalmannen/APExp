@@ -856,7 +856,10 @@ LD=pcc
 # `timelib.h' is reached by files that have not included the config
 # yet, and a macro defined for only some translation units is worse
 # than one defined for none.
-DEFS=-D__x86_64__ -DHAVE_TIMELIB_CONFIG_H=1 -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1\
+#
+# On 386 its absence gives the php of every 32-bit machine: PHP_INT_SIZE 4.
+ARCHDEF=`{if(~ $objtype amd64) echo -D__x86_64__}
+DEFS=$ARCHDEF -DHAVE_TIMELIB_CONFIG_H=1 -DZEND_ENABLE_STATIC_TSRMLS_CACHE=1\
 	-DSHADOW_STACK_SYSCALL=0 -D_POSIX_SOURCE -D_BSD_EXTENSION -D_PLAN9_SOURCE
 
 OBJDIRS=\
