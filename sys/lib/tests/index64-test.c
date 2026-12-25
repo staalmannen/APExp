@@ -41,6 +41,38 @@ dist(UV *s, UV i, UV j, unsigned long y, UV w)
 	return s[(i+1)*(y+2)+(j+1)];
 }
 
+/* webp's quant_enc.c: `unknown vlong INDEX', for an element of 64 bits that
+ * the compiler looks at twice */
+struct score {
+	IV score;
+	unsigned short *cost;
+};
+static const unsigned short cost[4] = {5, 6, 7, 8};
+
+static __inline__ int
+bitcost(int bit, unsigned char p)
+{
+	return !bit ? cost[p] : cost[3-p];
+}
+
+static __inline__ IV
+score(int lambda, IV rate, IV d)
+{
+	return rate * lambda + 256 * d;
+}
+
+static IV
+scores(struct score *cur, int ctx, unsigned char p, int lambda)
+{
+	int m;
+
+	for(m = -1; m <= 1; m++){
+		const IV rate = (ctx == 0) ? bitcost(1, p) : 0;
+		cur[m].score = score(lambda, rate, 0);
+	}
+	return cur[-1].score + cur[0].score * cur[1].score;
+}
+
 static int calls;
 static UV
 next(void)
@@ -93,6 +125,11 @@ main(void)
 		a[k] = 100 + k;
 	check("perl's edit_distance", dist(a, 1, 2, 3, 500), 108);
 	check("... the other arm", dist(a, 1, 2, 3, 50), 50);
+	{
+		struct score sc[3];
+
+		check("an element of 64 bits, set in a loop", scores(&sc[1], 0, 1, 3), 21 + 21*21);
+	}
 	printf("index64-test: %d failure(s)\n", fails);
 	return fails;
 }

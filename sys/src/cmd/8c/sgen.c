@@ -184,6 +184,9 @@ xcom(Node *n)
 		xcom(l);
 		xcom(r);
 		n->addable = 9;
+		/* seen before, and com64() does not know it (webp's quant_enc.c) */
+		if(typev[n->type->etype])
+			return;
 		break;
 
 	case OIND:
