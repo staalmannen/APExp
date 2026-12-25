@@ -278,8 +278,8 @@ extern unsigned long	inet_addr(char*);
 extern int		inet_aton(char*, struct in_addr*);
 extern char*		inet_ntoa(struct in_addr);
 
-extern char*		inet_ntop(int af, void *src, char *dst, int size);
-extern int		inet_pton(int af, char *src, void *dst);
+extern const char*	inet_ntop(int af, const void *src, char *dst, int size);
+extern int		inet_pton(int af, const char *src, void *dst);
 
 #define INET_ADDRSTRLEN		16
 #define INET6_ADDRSTRLEN	46

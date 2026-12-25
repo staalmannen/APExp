@@ -1,90 +1,74 @@
-/* posix */
-#include <sys/types.h>
-#include <unistd.h>
-#include <stdlib.h>
-#include <string.h>
-#include <ctype.h>
-
-/* bsd extensions */
-#include <sys/uio.h>
 #include <sys/socket.h>
+#include <arpa/inet.h>
 #include <netinet/in.h>
-
+#include <stdint.h>
+#include <ctype.h>
 #include <errno.h>
+#include <string.h>
 
-static int
-ipcharok(int c)
+static int hexval(unsigned c)
 {
-	return c == ':' || isascii(c) && isxdigit(c);
+	if (c-'0'<10) return c-'0';
+	c |= 32;
+	if (c-'a'<6) return c-'a'+10;
+	return -1;
 }
 
-static int
-delimchar(int c)
+int inet_pton(int af, const char *restrict s, void *restrict a0)
 {
-	if(c == '\0')
-		return 1;
-	if(c == ':' || isascii(c) && isalnum(c))
+	uint16_t ip[8];
+	unsigned char *a = a0;
+	int i, j, v, d, brk=-1, need_v4=0;
+
+	if (af==AF_INET) {
+		for (i=0; i<4; i++) {
+			for (v=j=0; j<3 && isdigit(s[j]); j++)
+				v = 10*v + s[j]-'0';
+			if (j==0 || (j>1 && s[0]=='0') || v>255) return 0;
+			a[i] = v;
+			if (s[j]==0 && i==3) return 1;
+			if (s[j]!='.') return 0;
+			s += j+1;
+		}
 		return 0;
-	return 1;
-}
-
-int
-inet_pton(int af, char *src, void *dst)
-{
-	int i, v4 = 1, elipsis = 0;
-	unsigned char *to;
-	unsigned long x;
-	char *p, *op;
-
-	if(af == AF_INET)
-		return inet_aton(src, (struct in_addr*)dst);
-
-	if(af != AF_INET6){
+	} else if (af!=AF_INET6) {
 		errno = EAFNOSUPPORT;
 		return -1;
 	}
 
-	to = ((struct in6_addr*)dst)->s6_addr;
-	memset(to, 0, 16);
+	if (*s==':' && *++s!=':') return 0;
 
-	p = src;
-	for(i = 0; i < 16 && ipcharok(*p); i+=2){
-		op = p;
-		x = strtoul(p, &p, 16);
-
-		if(*p == '.' || (*p == 0 && i == 0)){	/* ends with v4? */
-			struct in_addr in;
-
-			if(i > 16-4 || inet_aton(op, &in) == 0)
-				return 0;		/* parse error */
-
-			memmove(to+i, (unsigned char*)&in.s_addr, 4);
-			i += 4;
+	for (i=0; ; i++) {
+		if (s[0]==':' && brk<0) {
+			brk=i;
+			ip[i&7]=0;
+			if (!*++s) break;
+			if (i==7) return 0;
+			continue;
+		}
+		for (v=j=0; j<4 && (d=hexval(s[j]))>=0; j++)
+			v=16*v+d;
+		if (j==0) return 0;
+		ip[i&7] = v;
+		if (!s[j] && (brk>=0 || i==7)) break;
+		if (i==7) return 0;
+		if (s[j]!=':') {
+			if (s[j]!='.' || (i<6 && brk<0)) return 0;
+			need_v4=1;
+			i++;
+			ip[i&7]=0;
 			break;
 		}
-		if(x != (unsigned short)x || *p != ':' && !delimchar(*p))
-			return 0;			/* parse error */
-
-		to[i] = x>>8;
-		to[i+1] = x;
-		if(*p == ':'){
-			v4 = 0;
-			if(*++p == ':'){	/* :: is elided zero short(s) */
-				if (elipsis)
-					return 0;	/* second :: */
-				elipsis = i+2;
-				p++;
-			}
-		} else if (p == op)		/* strtoul made no progress? */
-			break;
+		s += j+1;
 	}
-	if (p == src || !delimchar(*p))
-		return 0;				/* parse error */
-	if(i < 16){
-		memmove(&to[elipsis+16-i], &to[elipsis], i-elipsis);
-		memset(&to[elipsis], 0, 16-i);
+	if (brk>=0) {
+		memmove(ip+brk+7-i, ip+brk, 2*(i+1-brk));
+		for (j=0; j<7-i; j++) ip[brk+j] = 0;
 	}
-	if(v4)
-		to[10] = to[11] = 0xff;
+	for (j=0; j<8; j++) {
+		*a++ = ip[j]>>8;
+		*a++ = ip[j];
+	}
+	if (need_v4 && inet_pton(AF_INET, (void *)s, a-4) <= 0) return 0;
 	return 1;
 }

@@ -4916,3 +4916,11 @@ type, so they returned `int`) and is `lgamma()` now; and `lgamma()` set a privat
 `signgam` that no program could see.
 
 `mathlib-test.c` has glibc's answers for 48 functions and 2000 arguments.
+
+## `inet_pton` took what is no address
+
+Plan 9's `inet_pton` took `1:2:3`, `:1::2`, `fe80::1%0` and, for IPv4, `1.2.3`;
+`inet_ntop` wrote `::ffff:10.2.0.1` as `10.2.0.1`. Both are musl's now (`inet6-test`,
+sections 5 to 7), with the `const` that POSIX has. `/net` does spell a mapped
+address as IPv4, so `_sock_ntop()` and `_sock_inaddr()` keep to that for dialling and
+for `remote`.

@@ -1,79 +1,61 @@
-/* posix */
-#include <sys/types.h>
-#include <unistd.h>
-#include <stdlib.h>
+#include <sys/socket.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdint.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
-/* bsd extensions */
-#include <sys/uio.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-
-#include <errno.h>
-
-char*
-inet_ntop(int af, void *src, char *dst, int size)
+const char *inet_ntop(int af, const void *restrict a0, char *restrict s, int l)
 {
-	static unsigned char v4prefix[12] = {
-		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-		0x00, 0x00, 0xff, 0xff, };
+	const unsigned char *a = a0;
+	int i, j, max, best;
+	char buf[100];
 
-	unsigned char *p;
-	char *t;
-	int i, j, best, bestn;
-
-	if(af == AF_INET){
-		p = (unsigned char*)&(((struct in_addr*)src)->s_addr);
-Dot4:
-		if(size < INET_ADDRSTRLEN){
-			errno = ENOSPC;
-			return 0;
+	switch (af) {
+	case AF_INET:
+		if (snprintf(s, l, "%d.%d.%d.%d", a[0],a[1],a[2],a[3]) < l)
+			return s;
+		break;
+	case AF_INET6:
+		if (memcmp(a, "\0\0\0\0\0\0\0\0\0\0\377\377", 12))
+			snprintf(buf, sizeof buf,
+				"%x:%x:%x:%x:%x:%x:%x:%x",
+				256*a[0]+a[1],256*a[2]+a[3],
+				256*a[4]+a[5],256*a[6]+a[7],
+				256*a[8]+a[9],256*a[10]+a[11],
+				256*a[12]+a[13],256*a[14]+a[15]);
+		else
+			snprintf(buf, sizeof buf,
+				"%x:%x:%x:%x:%x:%x:%d.%d.%d.%d",
+				256*a[0]+a[1],256*a[2]+a[3],
+				256*a[4]+a[5],256*a[6]+a[7],
+				256*a[8]+a[9],256*a[10]+a[11],
+				a[12],a[13],a[14],a[15]);
+		/* Replace longest /(^0|:)[:0]{2,}/ with "::" */
+		for (i=best=0, max=2; buf[i]; i++) {
+			if (i && buf[i] != ':') continue;
+			j = strspn(buf+i, ":0");
+			/* The leading sequence of zeros (best==0) is
+			 * disadvantaged compared to sequences elsewhere
+			 * as it doesn't have a leading colon. One extra
+			 * character is required for another sequence to
+			 * beat it fairly. */
+			if (j>max+(best==0)) best=i, max=j;
 		}
-		snprintf(dst, size, "%d.%d.%d.%d", p[0], p[1], p[2], p[3]);
-		return dst;
-	}
-
-	if(af != AF_INET6){
+		if (max>3) {
+			buf[best] = buf[best+1] = ':';
+			memmove(buf+best+2, buf+best+max, i-best-max+1);
+		}
+		if (strlen(buf) < l) {
+			strcpy(s, buf);
+			return s;
+		}
+		break;
+	default:
 		errno = EAFNOSUPPORT;
 		return 0;
 	}
-
-	p = (unsigned char*)((struct in6_addr*)src)->s6_addr;
-	if(memcmp(p, v4prefix, 12) == 0){
-		p += 12;
-		goto Dot4;
-	}
-
-	if(size < INET6_ADDRSTRLEN){
-		errno = ENOSPC;
-		return 0;
-	}
-
-	/* RFC 5952: `::' for the longest run of zeros, if of two or more */
-	best = -1;
-	bestn = 1;
-	for(i = 0; i < 8; i = j+1){
-		for(j = i; j < 8 && p[2*j] == 0 && p[2*j+1] == 0; j++)
-			;
-		if(j-i > bestn){
-			best = i;
-			bestn = j-i;
-		}
-	}
-	t = dst;
-	for(i = 0; i < 8; i++){
-		if(i == best){
-			*t++ = ':';
-			i += bestn-1;
-			if(i == 7)
-				*t++ = ':';
-			continue;
-		}
-		if(i > 0)
-			*t++ = ':';
-		t += sprintf(t, "%x", p[2*i]<<8 | p[2*i+1]);
-	}
-	*t = '\0';
-	return dst;
+	errno = ENOSPC;
+	return 0;
 }

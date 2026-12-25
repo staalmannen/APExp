@@ -201,13 +201,13 @@ connect(int fd, void *a, int alen)
 		 */
 		if(_sock_inport(&r->addr) > 0) {
 			snprintf(msg, sizeof msg, "connect %s!%d%s %d",
-				inet_ntop(sa->sa_family, _sock_inip(sa), file, sizeof(file)),
+				_sock_ntop(sa->sa_family, _sock_inip(sa), file, sizeof(file)),
 				_sock_inport(sa),
 				r->reserved ? "!r" : "",
 				_sock_inport(&r->addr));
 		} else {
 			snprintf(msg, sizeof msg, "connect %s!%d%s",
-				inet_ntop(sa->sa_family, _sock_inip(sa), file, sizeof(file)),
+				_sock_ntop(sa->sa_family, _sock_inip(sa), file, sizeof(file)),
 				_sock_inport(sa),
 				r->reserved ? "!r" : "");
 		}
