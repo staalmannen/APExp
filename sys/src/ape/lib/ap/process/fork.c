@@ -15,6 +15,8 @@ static int nprepare;
 static int nparent;
 static int nchild;
 extern int _nkids;		/* wait.c */
+extern ulong _waitseq;
+extern void _waitforget(int, ulong);
 extern int _nokids;		/* rfork.c */
 
 int
@@ -44,11 +46,13 @@ pid_t
 fork(void)
 {
 	int n, i;
+	ulong seq;
 	sigset_t mask;
 
 	sigprocmask(SIG_BLOCK, NULL, &mask);
 	for(i = nprepare-1; i >= 0; i--)
 		preparehdlr[i]();
+	seq = _waitseq;
 	n = _RFORK(RFENVG|RFFDG|RFPROC);
 	if(n < 0)
 		_syserrno();
@@ -64,8 +68,10 @@ fork(void)
 			childhdlr[i]();
 		return 0;
 	}
-	if(n > 0)
+	if(n > 0){
+		_waitforget(n, seq);
 		_nkids++;
+	}
 	for(i = 0; i < nparent; i++)
 		parenthdlr[i]();
 	return n;

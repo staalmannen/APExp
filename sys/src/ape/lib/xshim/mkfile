@@ -61,12 +61,12 @@ OFILES=\
 HFILES=\
 	$APEXPROOT/sys/include/ape/xshim_types.h\
 	$APEXPROOT/sys/include/ape/X11/Xlib.h\
+	xshim_p.h\
 
 UPDATE=\
 	mkfile\
 	$HFILES\
 	${OFILES:%.$O=%.c}\
-	xshim_p.h\
 	${LIB:/$objtype/%=/386/%}\
 
 <$APEXPROOT/sys/src/cmd/mksyslib

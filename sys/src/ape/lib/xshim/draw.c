@@ -503,6 +503,29 @@ xs_win_cover(xs_win *w)
 	return Rect(x0, y0, x1, y1);
 }
 
+/*
+ * draw() for a request the GC's pixmap clip mask applies to: only where the
+ * mask has a 1, and nothing outside the mask, whose origin is the GC's clip
+ * origin in the drawable.  org is the drawable's origin in dst, as xs_target
+ * gives it.  (A clip REGION is in the clip list already.)
+ */
+void
+xs_maskdraw(Image *dst, Rectangle r, Image *src, Point p, GC gc, Point org)
+{
+	xs_clip *cm;
+	Image *m;
+
+	m = nil;
+	if(gc != nil && gc->clip_mask != None
+	&& (cm = xs_clip_get(gc->clip_mask)) != nil && cm->type == XS_CLIP_PIXMAP)
+		m = xs_pixmap_image(cm->value.pixmap);
+	if(m == nil)
+		draw(dst, r, src, nil, p);
+	else
+		gendraw(dst, r, src, p, m, Pt(r.min.x - org.x - gc->clip_x_origin,
+			r.min.y - org.y - gc->clip_y_origin));
+}
+
 int
 XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	unsigned int width, unsigned int height)
@@ -523,7 +546,7 @@ XFillRectangle(Display *dpy, Drawable d, GC gc, int x, int y,
 	r = Rect(org.x + x, org.y + y, org.x + x + width, org.y + y + height);
 	xs_clipset(&cl, dst, d, gc, org, clip);
 	while(xs_clipnext(&cl)){
-		draw(dst, r, c, nil, xs_gcsp(c, r.min, torg));
+		xs_maskdraw(dst, r, c, xs_gcsp(c, r.min, torg), gc, org);
 	}
 	xs_gcdone(c, how);
 	return 1;
@@ -668,7 +691,7 @@ xs_writergb(Drawable d, GC gc, int x, int y, int w, int h, uchar *buf)
 	r = Rect(org.x + x, org.y + y, org.x + x + w, org.y + y + h);
 	xs_clipset(&cl, dst, d, gc, org, clip);
 	while(xs_clipnext(&cl))
-		draw(dst, r, tmp, nil, ZP);
+		xs_maskdraw(dst, r, tmp, ZP, gc, org);
 	freeimage(tmp);
 	return 1;
 }

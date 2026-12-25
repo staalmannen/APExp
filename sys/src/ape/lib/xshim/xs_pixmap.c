@@ -96,8 +96,8 @@ XCopyArea(Display *dpy, Drawable src, Drawable dst, GC gc, int sx, int sy,
 		return 0;
 	xs_clipset(&cl, di, dst, gc, dorg, dclip);
 	while(xs_clipnext(&cl)){
-		draw(di, Rect(dorg.x + dx, dorg.y + dy, dorg.x + dx + width, dorg.y + dy + height),
-			si, nil, Pt(so.x + sx, so.y + sy));
+		xs_maskdraw(di, Rect(dorg.x + dx, dorg.y + dy, dorg.x + dx + width, dorg.y + dy + height),
+			si, Pt(so.x + sx, so.y + sy), gc, dorg);
 	}
 	if(gc != nil && gc->graphics_exposures)
 		xs_event_copyexpose(dst, Rect(so.x + sx, so.y + sy, so.x + sx + width, so.y + sy + height),
