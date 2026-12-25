@@ -1919,7 +1919,10 @@ What it found, the last three in php and its configuration, the others in APExp:
   failed, `ttyname()` called a file a terminal (`libap.md`).
 - An integer product above 2**52 could become a float although it fitted: the test for
   overflow in `zend_multiply.h` compared doubles.
-- `strptime()` and `nl_langinfo()` (`libap.md`).
+- `strptime()`, `nl_langinfo()`, `ftruncate()`, `rename()`, `nanosleep()`, `mmap()` of
+  nothing, `syslog()` (`libap.md`).
+- `number_format()` with -20 places: `-(sizeof(a)/sizeof(b) - 1)` is 32 bits here and
+  was compared with 64, one more spelling of the `sizeof` rule in `kencc.md`.
 - libgd refused `GD_BICUBIC`.
 - php sets a certificate's serial number through a `long` when it sees LibreSSL, so
   `PHP_INT_MAX` was -1 (`bug52093`). LibreSSL has had the 64-bit call since 3.5.

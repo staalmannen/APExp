@@ -59,6 +59,7 @@ enum {
 	LOG_DEBUG,
 };
 
+#define LOG_PERROR	LOG_PERROR	/* programs ask with #ifdef */
 enum {
 	/* option */
 	LOG_PID		= 0x01,
@@ -66,6 +67,7 @@ enum {
 	LOG_ODELAY	= 0x04,
 	LOG_NDELAY	= 0x08,
 	LOG_NOWAIT	= 0x10,
+	LOG_PERROR	= 0x20,
 };
 
 #ifdef __cplusplus

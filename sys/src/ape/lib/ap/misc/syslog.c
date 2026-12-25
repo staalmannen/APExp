@@ -5,6 +5,7 @@
 #include <string.h>
 #include <time.h>
 #include <syslog.h>
+#include <errno.h>
 
 static struct {
 	const char *ident;
@@ -27,40 +28,37 @@ openlog(const char *ident, int option, int facility)
 	closelog();
 	if(gethostname(flags.hostname, sizeof(flags.hostname)) < 0)
 		return;
+	flags.ident = ident;
+	flags.option = option;
+	flags.facility = facility;
 	if(ident){
 		snprintf(buf, sizeof(buf), "/sys/log/%s", ident);
 		fd = open(buf, O_WRONLY);
-		if(fd < 0)
-			return;
-		if(fcntl(fd, F_SETFD, FD_CLOEXEC) < 0){
+		if(fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) < 0){
 			close(fd);
-			return;
+			fd = -1;
 		}
-		flags.fd = fd;
+		flags.fd = fd;	/* without a file of that name there is stderr yet */
 	}
 	if(option&LOG_CONS){
 		fd = open("/dev/cons", O_WRONLY);
 		if(fd < 0){
-			closelog();
 			return;
 		}
 		if(fcntl(fd, F_SETFD, FD_CLOEXEC) < 0){
-			closelog();
+			close(fd);
 			return;
 		}
 		flags.consfd = fd;
 	}
-	flags.ident = ident;
-	flags.option = option;
-	flags.facility = facility;
 }
 
 void
 syslog(int priority, const char *format, ...)
 {
-	char buf[128], *s, *p;
+	char buf[2048], *s, *p, *m, *e;
 	time_t t;
-	int n;
+	int n, err;
 	va_list arg;
 
 	/* syslog => Mar 10 01:45:50 $hostname $prog[$pid]: $msg */
@@ -68,6 +66,8 @@ syslog(int priority, const char *format, ...)
 
 	USED(priority);
 
+	err = errno;	/* %m, and a caller that looks at it later */
+	e = buf + sizeof buf - 1;	/* the newline goes there at the latest */
 	/* TODO: lock */
 	t = time(NULL);
 	s = ctime(&t);
@@ -75,9 +75,21 @@ syslog(int priority, const char *format, ...)
 	strncpy(p, s+4, 15);
 	p += 15;
 	*p++ = ' ';
+	m = p;
+	if(flags.ident)
+		p += snprintf(p, e-p, "%.100s", flags.ident);
+	if(flags.option&LOG_PID)
+		p += snprintf(p, e-p, "[%d]", (int)getpid());
+	if(p != m)
+		p += snprintf(p, e-p, ": ");
+	errno = err;
 	va_start(arg, format);
-	p += vsnprintf(p, buf+sizeof(buf)-p-1, format, arg);
+	n = vsnprintf(p, e-p, format, arg);
 	va_end(arg);
+	if(n > 0)
+		p += n < e-p ? n : e-p-1;
+	if(p > m && p[-1] == '\n')
+		p--;
 	*p++ = '\n';
 	n = p - buf;
 	if(flags.fd >= 0){
@@ -86,6 +98,9 @@ syslog(int priority, const char *format, ...)
 	}
 	if(flags.consfd >= 0)
 		write(flags.consfd, buf, n);
+	if(flags.option&LOG_PERROR)
+		write(2, m, p-m);
+	errno = err;
 }
 
 void

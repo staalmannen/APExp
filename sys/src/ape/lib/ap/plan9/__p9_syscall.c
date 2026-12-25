@@ -211,6 +211,11 @@ p9_mmap_impl(void *addr, size_t len, int prot, int flags, int fd, off_t off,
 	int is_seg;
 	(void)prot;  /* Plan9 has no per-page protection */
 
+	if(len == 0){
+		errno = EINVAL;
+		return MAP_FAILED;
+	}
+
 	/* MAP_FIXED to a specific non-NULL address is not supportable */
 	if((flags & MAP_FIXED) && addr != NULL){
 		errno = EINVAL;
