@@ -3,7 +3,7 @@
 *Covers: `sys/src/cmd/cc/` (common front-end) and all arch backends (`6c`, `8c`,
 `5c`, `7c`, `kc`, `vc`, `qc`, `tc`, `zc`, etc.)*
 
-*Last updated: 2026-05*
+*Last updated: 2026-05; Part XV: 2026-12, for 0.8*
 
 ---
 
@@ -810,3 +810,63 @@ will pinpoint the exact code path that set the wrong target.
    reference to a label in the next function, suggesting the linked list boundary
    is wrong.
 5. Remove the `-N` workaround from the libtk mkfile once fixed.
+
+---
+
+## Part XV — What to do next (0.8)
+
+### 1. `sizeof` should be a `size_t`
+
+It is 32 bits on the 64-bit targets. That has broken php (every `exit()`) and ocaml
+(two addresses), always in silence, and it is the one known fault that makes correct C
+wrong on amd64. The cost is `printf("%d", sizeof x)`, which the format check of `-F`
+should find (to be tried); so: warn first, build the tree, correct what it names, then change
+`cc/com.c`. `docs/notes/kencc.md` has the tests to run.
+
+### 2. 8c
+
+What the first 386 programs showed: `-0.0`, a `float` negated inside `complex`, 80-bit
+results, perhaps `alloca`. `docs/notes/0.8-log.md`.
+
+### 3. GNU's builtins
+
+`__builtin_bswap*`, `clz`, `ctz`, `popcount`, `add_overflow` and `__atomic_*`/`__sync_*`
+are named by 5 to 22 packages in `external/`, and kencc has none but `__builtin_expect`.
+Nearly all of those test for GCC first and have another way, so they build; the gain is
+`<stdbit.h>`, `<stdckdint.h>` and fewer patches. Most can be libap functions behind a
+macro. `<stdatomic.h>` works through a lock around `tas()`; a compare-and-swap
+instruction would make it faster and right between processes.
+
+### 4. `asm` with operands
+
+**Possible, and simpler here than in most compilers.** `asmout-sweep.py`'s count is 433 uses
+with an output in `external/`: 302 sit behind a test for GCC, and none is compiled now,
+so nothing in the tree waits for it. They are mostly `cpuid`, `rdtsc`, `bswap`,
+rotations and locked instructions.
+
+GCC must fit an `asm` between live registers. kencc keeps nothing in a register over a
+call, so an `asm` can BE a call, and the list of what it destroys can be ignored:
+
+1. `cc` parses `asm(template : outputs : inputs : clobbers)` into a node.
+2. It writes the body as a function of its own: load the inputs from the frame into the
+   registers that the constraints name (`a b c d S D`, `r` and `q` from what is left,
+   `0`-`9` as the same one, `m` by address, `i` as the constant), the template with
+   `%0`, `%k1`, `%[name]` replaced, and store the outputs.
+3. The template is GAS syntax, so the body goes through `ape/cmd/as` to `6a`, and `pcc`
+   links that object with the C one (`ld -r` is not there: a second `.6`, or an archive).
+4. The use becomes a call with the addresses of the outputs and the values of the inputs.
+
+Not to be had this way: `asm goto`, an `asm` that uses the caller's stack pointer or
+return address, and speed: a call is slower than one `bswap`. An empty `asm` is already
+taken for what it is. `ape/cmd/as` needs its three known faults fixed first
+(`docs/releases/0.6.md`). To begin with, amd64 and the constraints of php's and
+libwebp's headers would do as a test.
+
+**Do it after 1 to 3**: today it unblocks no package, and the refusal with an output
+(`asmout-probe.c`) is loud.
+
+### 5. Smaller
+
+`__thread` is dropped without a word and should at least warn; `__attribute__((weak))`
+in place of `-C`; `static inline` runs on amd64 since 0.7 and expands nothing in `1c`
+and `2c`; `typeof_unqual`.

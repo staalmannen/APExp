@@ -964,7 +964,15 @@ SHA-3 vectors, run by `mk test` there.
 Beyond that, testing is still mostly ad-hoc — compile a program under
 APExp and see whether it builds and runs.
 
-## Current Development Focus: 0.7
+## Current Development Focus: 0.8
+
+**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 first (it builds
+AND runs in the lab: 24 of 40 tests), then the missing POSIX names
+(`sys/lib/tests/posix-sweep.py LIBAP.A`: 936 of 1085), then `sizeof`. **Cross-compile
+from a plain window**: in an amd64 `apexp-sh`, `mount-include` keeps amd64's headers
+and says nothing. What follows is 0.7's.
+
+## 0.7
 
 **The plan and the running state are in `docs/notes/0.7-log.md`**; 0.6's
 open-bug inventory stays in `docs/releases/0.6.md`. Five items:
