@@ -1934,6 +1934,10 @@ What fails and is to be expected:
 | `libxml_get_external_entity_loader_error_callback_name` | no pseudo terminals |
 | `RecursiveDirectoryIterator_hasChildren` | no symbolic links |
 | those that end with "process timed out" | the emulator: one RSA key takes 25 seconds |
+| `posix_getsid*`, `posix_getrlimit_single_resource`, `posix_getgrgid`, `posix_errno_variation2` | no sessions to ask about, no limits, no group 0, and `ESRCH` is 34 |
+| `session_meta_capture`, `stream_crypto_flags_002` | LibreSSL has no TLS 1.0 and 1.1 |
+| `cve-2013-6420`, `gh13343`, `bug72336` | LibreSSL refuses, or takes, what OpenSSL does not |
+| `ext/pcre/tests/bug72685` | must take less than half a second |
 | `sapi/cli/022` | an `AF_UNIX` address is a name in `/srv`, not a file that `unlink()` finds, and its socket does not survive `exec` |
 
 `GHSA-xr7j-rvgx-xq5p` has a name `a*aaaa`, which LibreSSL refuses like one that ends

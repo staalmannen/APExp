@@ -4939,3 +4939,9 @@ While a connect is under way `select()` is `_sock_select()` (`network/connect.c`
 through `_selecthook`, so that programs without sockets do not link it): the pipe that
 brings the result stands in for the socket. A second `connect()` answers `EALREADY`,
 `EISCONN` or the error, as POSIX has it.
+
+## `getgroups`, `getgrent` and `getpwent`
+
+`getgroups()` failed with EINVAL whatever it was asked, and `getgrent()` and
+`getpwent()` read `/etc/group` and `/etc/passwd`, which are not there. All three read
+`/adm/users` now, like `getgrnam()` and `getpwnam()` (`getgroups-test`).
