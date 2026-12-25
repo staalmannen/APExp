@@ -1932,5 +1932,10 @@ What fails and is to be expected:
 | those that end with "process timed out" | the emulator: one RSA key takes 25 seconds |
 | `sapi/cli/022` | an `AF_UNIX` address is a name in `/srv`, not a file that `unlink()` finds, and its socket does not survive `exec` |
 
-Do not run one of its tests while the suite runs it too: they write the same files
-(`bug68920` failed that way and is fine).
+`GHSA-xr7j-rvgx-xq5p` has a name `a*aaaa`, which LibreSSL refuses like one that ends
+in a dot.
+
+After "timed out" `run-tests.php` runs the test again while the first php is still
+going, and that one then deletes the files of the second. So a slow test can also fail
+with "Certificate Signing Request cannot be retrieved" and a `.cnf` that is not there
+(`bug68920`, `openssl_x509_verify`): both pass with `TEST_TIMEOUT=200`.
