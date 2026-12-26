@@ -3476,24 +3476,25 @@ properties and no guards. It is in `docs/notes/php.md` with how it was
 found, and the local fix is to compute in `ptrdiff_t`, which makes
 kencc emit `MOVLQSX` / `SUBQ` / `SALQ` and agree.
 
-### Why the compiler is not being changed, and what it would take
+### Fixed in 0.8, and the reason not to was wrong
 
-**The conformant fix is one line**: give `OSIZE` the target's `size_t`
-type -- `TUVLONG` where `ewidth[TIND]` is 8, `TULONG` where it is 4.
-*It is not obviously safe*, and the comment already in `com.c` says
-why: `print("%d", sizeof(x))` is ordinary in Plan 9 and in old C, and
-with a 64-bit `sizeof` it hands a variadic `%d` eight bytes and
-corrupts every argument after it. **That trade is a tree-wide decision
-with a new silent failure mode on the other side of it**, so it is
-recorded rather than taken.
+`sizetype()` in `cc/sub.c` is what `sizeof` and `_Alignof` yield: `TUVLONG` for `pcc`
+(`-J`) where a pointer has 8 bytes, `TULONG` otherwise. `6c` without `-J` is as it
+was: Plan 9's own libraries take a `long` for a size and print it with `%ld`.
 
-If anyone does take it, the control set is unusually good and should
-all be run: `agree.c` (codegen identical but for the two known
-orderings), `hostkencc.sh --probe` (ten `regpair-min`, eight
-`regpair-probe`, `kc` and `vc` at `:242`), `clisp-mirror.sh --compile`
-(31 TUs), `php-mirror.sh --compile` (515 TUs) and `--undefined` (283
-symbols), plus a sweep for `%d`/`%u` against a `sizeof` argument,
-which is the regression the change would introduce.
+It had been put off for `print("%d", sizeof x)`, which was said to hand a variadic
+`%d` eight bytes and corrupt every argument after it. **On the 64-bit targets that
+does not happen**: `Aarg2` in `6c/swt.c` gives every argument 8 bytes, and
+`va_arg(ap, int)` reads the low half and steps by 8. Nobody had looked. On the 32-bit
+targets `size_t` is an `unsigned long` and nothing changed. (Big-endian, power64 and
+sparc64, `%d` would read the high half. Nothing is built for those.)
+
+What did need care is `enum { N = sizeof(x) }`: an enumeration takes the widest type
+of its constants, so that one would have become 64 bits wide and moved every struct
+that has it. C makes such a constant an `int` when it fits, and `doenum` does now, for
+any constant of 64 bits.
+
+`sizeof-test.c` asks all of that; `sizeofneg-test.c` is the bug itself.
 
 **The idiom recurs**, and the local fix does not cover it:
 `zend_call_graph.c:72` is `sizeof(zend_send_arg_info) * ((int)opline->extended_value - 1)`

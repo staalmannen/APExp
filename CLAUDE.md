@@ -217,40 +217,9 @@ input.
 
 **kencc** — `bool-test`, `bitfield-test`, `compound-assign-test`,
 `compound-literal-test`, `designated-init-test`, `charptr-test`,
-`rol64-test`, `u64float-test`, **`sizeofneg-test`** (*expected to
-FAIL on APExp today, and section 6 is the one MEASURED so far*: negating
-`sizeof` is 32-bit here and zero-extends, so `p[-sizeof(T)]` reads
-`p + 4294967288` -- ocaml's `Tag_val`, `fault read addr=0x100b77bc8`.
-**Section 5 is the control** that separates "negating `sizeof` is
-broken" from "`sizeof` in a subscript is broken", section 3 asserts
-the workaround every caller here must use, and section 4 checks it is
-still an L-VALUE, which is why a helper function is not the fix.
-`hostkencc` cannot run this one -- its `long` is 64 bits.
-***ITS FIRST VERSION PASSED SECTIONS 1 AND 2 FOR THE WRONG REASON***:
-they read `(long)(&p[-sizeof(value)] - p)` and **`long` is 32 bits
-here**, so a genuinely wrong `p + 4294967288` truncates to
-`0xFFFFFFF8` and reads back as `-8` -- *the same number the right
-address gives*, through the very width bug being measured. **A pointer
-difference cannot measure this**: addresses are compared as
-`unsigned long long` now, and the last section writes a byte and READS
-IT BACK through the bare subscript, which no arithmetic can disguise.
-***THE CORRECTED RUN CONFIRMS THE MECHANISM***: 1 and 2 FAIL and the
-read FAULTS at `addr=0x100407910`, whose low 32 bits are the byte it
-meant to read. **But it was numbered 2b and so killed sections 3-6**,
-and *section 3 is the only one that measures whether the WORKAROUND
-works* -- this file's own can-hang rule, violated in a comment that
-stated the reason. It is section 7 now.
-***AND SECTION 3 ANSWERED: THE PREDICTION WAS REFUTED BY ITS OWN
-STATED CONDITION AND THE CAST IS A REAL FIX.*** 3, 4, 4b and 5 PASS,
-6 FAILS, and 7 faults last by design -- so `[- (intnat) sizeof(value)]`
-does widen the negation, and the identical `pc` across the ocaml
-rebuild was neither a stale build nor a failed fix but a line that
-does not use `Tag_val`: `acid: src(0x210d24)` named `interp.c:445`,
-`pc = Code_val(accu)`, whose macro is `[0]`. **Sections 6b and 6c are
-the SECOND SPELLING** -- `int32 * sizeof`, the shape a grep for unary
-minus cannot match -- and 6c is that spelling's discriminator as 3 was
-for `Tag_val`. *Expected on APExp: 1, 2, 6 and 6b fail; 3, 4, 4b, 5
-and 6c must pass on both compilers.*), `initzero-test` (a compound literal must
+`rol64-test`, `u64float-test`, `sizeof-test` and `sizeofneg-test` (`sizeof` is a `size_t` since 0.8, for
+`pcc`; the second is ocaml's crash, and *a pointer difference cast to `long`
+cannot measure it*: the 32 bits kept are the right ones), `initzero-test` (a compound literal must
 zero the members its list omits — muon's crash), `longconst-test` (an
 `L` is a floor on a constant's type, not a ceiling), `switchcase-test`
 (a wide case LABEL is truncated, not discarded), `structalign-test`
@@ -321,9 +290,8 @@ paid once and not on every import.
 `-DHOST`), `vla-test` (***a VLA had no storage at all***; stack `alloca`; also with `pcc -N`),
 `posix-gaps-test`, `getgroups-test`, `strptime-test`, `sockmsg-test`, `pthread-cond-test`,
 `pthread-join-test`, `pthread-fd-test` (threads SHARE descriptors), `fork-thread-test`, `pthread-exit-test`,
-`posix-names-test`, `scaneof-test`, `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
-`cursesx11-test` (curses and X11 in one program; a library sets `_eresizedhook`, never defines `eresized`),
-`helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`; on the host `strtodhex-xcheck.c`,
+`posix-names-test`, `scaneof-test`, `helperproc-test`, `faultsig-test`, `select-race-test`, `getcbuf-test`, `sigmask-test`,
+`cursesx11-test` (curses and X11 in one program; a library sets `_eresizedhook`, never defines `eresized`); on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
 **libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
@@ -970,7 +938,7 @@ APExp and see whether it builds and runs.
 
 **0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 runs in the
 lab like amd64 (`index64-test`; what it took is in that note), the POSIX names are done
-(`sys/lib/tests/posix-sweep.py LIBAP.A`: 1032 of 1085; `posix-names-test`), then `sizeof`.
+(`sys/lib/tests/posix-sweep.py LIBAP.A`: 1032 of 1085; `posix-names-test`), and so is `sizeof`.
 **Two sources of one name in two directories of libap are ONE member of the archive**
 (`apdup-sweep.py` gates): give a new file a name nobody has. What follows is 0.7's.
 
@@ -3853,55 +3821,16 @@ the index, so that nothing here is a surprise.
 - **The fenv API is real on amd64 and 386 only** (`lib/ap/fenv/fenv.c`,
   `fenv-test`). The other `arch/*/fenv.s` define no symbols, so there the
   same file's stubs answer: nothing raised, rounding unchanged.
-- `sizeof` is 32-bit, so a call with **no prototype in scope** corrupts
-  the argument. An argument that arrives half right means a missing
-  prototype. **And the RETURN value is the half that bites hardest**:
-  an undeclared function returns implicit `int`, so a `char *`, a
-  `double`, a `size_t` or a `long long` arrives truncated or
-  sign-extended with no diagnostic. `strtoumax` calling `strtoull`
-  without `<stdlib.h>` is what made bash print `FFFFFFFF9B3A59A5`;
-  `sys/lib/tests/apdecl-sweep.py` sweeps libap for the shape.
-  ***AND THE ARGUMENT IS ONLY HALF OF IT: `sizeof` BREAKS ARITHMETIC
-  TOO, WITH NO MISSING PROTOTYPE AND NO DIAGNOSTIC.*** C requires
-  `sizeof` to yield `size_t`, which is 64 bits here; `cc/com.c:894`
-  gives it TULONG, which is 32. So `sizeof(T) * (n - 1)` with `n == 0`
-  -- php's `zend_object_properties_size`, ordinary correct C that
-  relies on the wraparound -- multiplies in 32 bits and then
-  **ZERO-extends**: `SUBL` / `SALL $4` / `MOVLQZX`, 4294967280 where
-  gcc gives 2**64-16. **Every `exit()` in every php script then asked
-  the allocator for 4GB.**
-  ***AND NEGATING IT GIVES A WRONG ADDRESS, WHICH IS THE THIRD SYMPTOM
-  AND THE WORST-LOOKING***: `-sizeof(T)` is C's 64-bit
-  `0xFFFFFFFFFFFFFFF8`, which as a subscript wraps to `p-8`; kencc
-  negates in 32 bits, gets `0xFFFFFFF8` and **ZERO-extends** it, so
-  `p[-sizeof(T)]` reads `p + 4294967288`. ocaml's `Tag_val` is that
-  macro and `boot/ocamlc` faulted at `addr=0x100b77bc8`, **whose LOW 32
-  BITS are exactly the byte it meant to read** -- *that shape is the
-  family's signature and is what to recognise, not the arithmetic.*
-  Fixed in the package (`[- (intnat) sizeof(value)]`), and ***`hostkencc`
-  cannot see any of it***, its `long` being 64 bits, which is that
-  harness's own stated limit biting where it was written down.
-  ***AND THE FOURTH SYMPTOM PROVED THE FAMILY IS WIDER THAN THE
-  PATTERN: `-sizeof` IS ONLY ONE SPELLING.*** A grep for unary minus on
-  `sizeof` answered **one occurrence in the whole tree**, so
-  `sizeofneg-test.c` was made the guard instead of a sweep -- and the
-  NEXT ocaml crash was the same root with no minus sign anywhere near
-  `sizeof`: `interp.c:591`'s `accu = env + *pc++ * sizeof(value)`,
-  where `opcode_t` is `int32_t` and the operand is NEGATIVE for a
-  closure pointing back at an earlier infix block. `int32 * (32-bit
-  unsigned)` multiplies in 32 bits, so `-1 * 8` is `0xFFFFFFF8` and
-  zero-extends. *The family is "a negative value meets `sizeof` in an
-  expression", and a pattern narrow enough to give a clean sweep is
-  narrow enough to miss the next member.* **The re-sweep on the wider
-  shape is still one site and is measured**: every other product of
-  `sizeof` under `byterun` has a count, length, dimension, pointer
-  difference or shift width on the other side. Sections **6b and 6c**
-  are that spelling and its workaround; the signature held a third
-  time, `0x10065a3a8` low 32 bits being `env-8` to the digit.
-  The conformant fix is one line and is NOT
-  taken, because a 64-bit `sizeof` hands a variadic `%d` eight bytes;
-  `docs/notes/kencc.md` has the measurement, the trade and the control
-  set to run if anyone takes it.
+- A call with **no prototype in scope** passes an `int` where a `size_t`
+  belongs, and only 4 of its 8 bytes are written. An argument that arrives
+  half right means a missing prototype. **The RETURN value bites hardest**:
+  an undeclared function returns `int`, so a `char *`, a `double`, a `size_t`
+  or a `long long` arrives cut off with no diagnostic (`strtoumax` calling
+  `strtoull` without `<stdlib.h>`); `apdecl-sweep.py` looks for it.
+- **`sizeof` is a `size_t` for `pcc`** (0.8) **and a 32-bit `ulong` for `6c`
+  without `-J`**. A negative value that meets a 32-bit unsigned one gives an
+  address 4 GB away whose LOW 32 BITS are right: that is how to recognise it,
+  and `sizeof` was only one way to get there.
 - A variadic sentinel must be a pointer, never `0`.
 - **An enum-typed bit-field is SIGNED under kencc** (every enum is the
   shared `int` type) and unsigned under gcc when no enumerator is

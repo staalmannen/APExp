@@ -70,7 +70,11 @@ the sentinel before anything else. `execl`, `execle`, `execlp` and
 gnulib's `version_etc` are the common ones; all call sites of those in
 the tree are correct today.
 
-### sizeof is 32-bit, so a call with no prototype in scope corrupts it
+### A call with no prototype in scope corrupts a `size_t` argument
+
+*Since 0.8 `sizeof` itself is a `size_t` for `pcc` and arrives whole. An `int` or a
+`long` passed for a `size_t` still does not, and that is the rule here; the story below
+is how `sizeof` showed it.*
 
 `cc/com.c`'s `OSIZE` case ends with
 

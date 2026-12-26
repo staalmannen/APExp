@@ -943,6 +943,7 @@ int	stcompat(Node*, Type*, Type*, long[]);
 int	tcompat(Node*, Type*, Type*, long[]);
 void	tinit(void);
 Type*	typ(int, Type*);
+Type*	sizetype(void);
 Type*	copytyp(Type*);
 void	typeext(Type*, Node*);
 void	typeext1(Type*, Node*);

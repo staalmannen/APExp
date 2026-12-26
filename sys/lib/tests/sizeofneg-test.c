@@ -40,11 +40,9 @@
  *    biting exactly as its own warning says.  So this has to run on the
  *    VM, and it is correct on gcc, where every section passes.
  *
- * EXPECTED: 0 failures on gcc.  On APExp today, sections 1, 2, 6 and 6b FAIL
- * and that is the point -- they are the compiler deviation, recorded in
- * 0.6's inventory and not fixed in kencc, because making `sizeof' 64-bit
- * hands a variadic `%d' eight bytes.  Section 3 is the WORKAROUND and
- * must pass on both: it is the spelling every caller has to use here.
+ * EXPECTED: 0 failures, on gcc and on pcc. Until 0.8 sections 1, 2, 6 and
+ * 6b failed on 64-bit APExp and 7 crashed; sizeof is a size_t now
+ * (sizeof-test.c). Section 3 is the spelling that was right all along.
  *
  *	gcc  -o sizeofneg-test sizeofneg-test.c && ./sizeofneg-test
  *	pcc  -o sizeofneg-test sizeofneg-test.c && ./sizeofneg-test
@@ -118,10 +116,10 @@ main(void)
 	 * would both fail section 1.
 	 */
 	{
-		unsigned long neg;
+		size_t neg;	/* not a long, which has 32 bits here */
 
 		neg = -sizeof(value);
-		ck("2 negated into unsigned long, then indexed",
+		ck("2 negated into a size_t, then indexed",
 			(long)(ap(&p[neg]) == ap(p) - sizeof(value)), 1);
 	}
 

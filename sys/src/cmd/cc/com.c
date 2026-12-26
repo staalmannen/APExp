@@ -1078,13 +1078,8 @@ tcomo(Node *n, int f)
 		n->op = OCONST;
 		n->left = Z;
 		n->right = Z;
-		/* Plan9: long is always 32-bit, even on amd64.  sizeof must return
-		 * TULONG (unsigned long, 32-bit) so it matches the ABI width of
-		 * every long/int parameter without corrupting the call stack.
-		 * Assignments to size_t (uvlong, 64-bit) zero-extend automatically
-		 * at the call site when the prototype is visible. */
 		n->vconst = convvtox(n->type->width, TULONG);
-		n->type = types[TULONG];
+		n->type = sizetype();
 		break;
 
 	case OTYPEOF:
@@ -1147,7 +1142,7 @@ tcomo(Node *n, int f)
 		n->left = Z;
 		n->right = Z;
 		n->vconst = align(1, n->type, Ael1);
-		n->type = types[TULONG];
+		n->type = sizetype();
 		break;
 
 	case OALLOCA:

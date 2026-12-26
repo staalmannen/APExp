@@ -815,13 +815,9 @@ will pinpoint the exact code path that set the wrong target.
 
 ## Part XV — What to do next (0.8)
 
-### 1. `sizeof` should be a `size_t`
+### 1. `sizeof` is a `size_t`: done
 
-It is 32 bits on the 64-bit targets. That has broken php (every `exit()`) and ocaml
-(two addresses), always in silence, and it is the one known fault that makes correct C
-wrong on amd64. The cost is `printf("%d", sizeof x)`, which the format check of `-F`
-should find (to be tried); so: warn first, build the tree, correct what it names, then change
-`cc/com.c`. `docs/notes/kencc.md` has the tests to run.
+For `pcc`, on the 64-bit targets. `docs/notes/kencc.md`, `sizeof-test.c`.
 
 ### 2. 8c: done
 
