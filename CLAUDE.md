@@ -1429,7 +1429,7 @@ silent:
   time*, and **the static-init gap is still open but has stopped being
   the suspect for either crash** — the only evidence pointing it at one
   was that backtrace.
-    ***THE CRASH IS FIXED AND THE C++ LIBRARY IS MEASURED FOR THE FIRST
+  ***THE CRASH IS FIXED AND THE C++ LIBRARY IS MEASURED FOR THE FIRST
   TIME.*** `cxx-bisect` answers **19 ok, 16 error, 0 CRASH**, and all
   16 are fixed. **Eleven of them were ONE SHAPE**: four files chose an
   implementation with `#if defined(_MSC_VER)` ... `#else /* clang and
