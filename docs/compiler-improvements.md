@@ -99,7 +99,7 @@ file(s) it touches and any traps worth remembering.
 | `_Alignof`/`__alignof__` | `lex.c` LALIGNOF; `cc.y`; `com.c` | Was swallowed; now returns `align(1,T,Ael1)` |
 | `[[attributes]]` | `lex.c` case `'['` | Depth-counts `[[` to `]]`; ignores content |
 | `__builtin_*` | `lex.c` swallow block | Swallows argument list; returns LCONST 0 |
-| `_Atomic`/`__atomic_*` | `lex.c` drop-silently | Dropped like `__thread` |
+| `_Atomic`/`__atomic_*` | `lex.c` drop-silently | Dropped; `__thread` is an error since 0.8 |
 | `_Generic` | `lex.c` LGENERIC; `cc.y` | See §_Generic below |
 | `#elifdef`/`#elifndef` | `cpp/cpp.h`; `cpp/nlist.c`; `cpp/cpp.c` | Also fixed skipping-block dispatch |
 | `static_assert` (C23 spelling) | `lex.c` | Alias for `_Static_assert` |
@@ -863,6 +863,6 @@ libwebp's headers would do as a test.
 
 ### 5. Smaller
 
-`__thread` is dropped without a word and should at least warn; `__attribute__((weak))`
+`__thread` is an error since 0.8 (it was dropped without a word); `__attribute__((weak))`
 in place of `-C`; `static inline` runs on amd64 since 0.7 and expands nothing in `1c`
 and `2c`; `typeof_unqual`.

@@ -268,6 +268,8 @@ conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
 operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
 old compiler refuses the file*, so the first result is whether it compiles).
+**`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
+storage; `-D__thread=` shares the variable on purpose. gcc fails three).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not
 `pcc` — and has to be: APE's `<stdbool.h>` `#define`s `true`/`false`, so
 a TU that INCLUDES that header never reaches kencc's own C23 keywords.
@@ -1427,8 +1429,7 @@ silent:
   time*, and **the static-init gap is still open but has stopped being
   the suspect for either crash** — the only evidence pointing it at one
   was that backtrace.
-  **Also open**: `__thread` silently dropped.
-  ***THE CRASH IS FIXED AND THE C++ LIBRARY IS MEASURED FOR THE FIRST
+    ***THE CRASH IS FIXED AND THE C++ LIBRARY IS MEASURED FOR THE FIRST
   TIME.*** `cxx-bisect` answers **19 ok, 16 error, 0 CRASH**, and all
   16 are fixed. **Eleven of them were ONE SHAPE**: four files chose an
   implementation with `#if defined(_MSC_VER)` ... `#else /* clang and

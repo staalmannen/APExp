@@ -1360,9 +1360,25 @@ talph:
 	 (t)==LUNION || (t)==LENUM || (t)==LNAME || (t)==LBOOL || \
 	 (t)==LCOMPLEX || (t)==LIMAGINARY || (t)==LCOMPLEXF || \
 	 (t)==LCOMPLEXD)
+	/*
+	 * There is no thread-local storage here.  Dropping the word made one
+	 * variable that all threads share, and nothing said so.  gcc makes it an
+	 * error for such a target, which is also what a configure has to see.
+	 * A program that has one thread can be built with -D__thread= .
+	 */
 	if(s->lexical == LNAME && (
 	    strcmp(s->name, "__thread")      == 0 ||
-	    strcmp(s->name, "_Thread_local") == 0 ||
+	    strcmp(s->name, "_Thread_local") == 0)) {
+		yyerror("no thread-local storage: %s (all threads would share it)", s->name);
+		lasttok = 0;
+		if(peekc != IGN) {
+			c = peekc;
+			peekc = IGN;
+			goto l1;
+		}
+		goto l0;
+	}
+	if(s->lexical == LNAME && (
 	    strcmp(s->name, "_Atomic")       == 0 ||
 	    strcmp(s->name, "__atomic")      == 0 ||
 	    strcmp(s->name, "__hidden")      == 0 ||
@@ -2053,7 +2069,7 @@ struct
 
 	/*
 	 * __thread / _Thread_local: thread-local storage class.
-	 * Plan 9 has no TLS; silently drop the qualifier.
+	 * There is none: yylex() reports it.
 	 */
 	"__thread",		LNAME,		0,
 	"_Thread_local",	LNAME,		0,

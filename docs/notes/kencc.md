@@ -79,7 +79,7 @@ All C99 items are implemented. Key patches in `sys/src/cmd/cc/`:
 | `_Alignof`/`__alignof__` | `lex.c` LALIGNOF, `cc.y`, `com.c` | Was swallowed; now returns align(1,T,Ael1) |
 | `[[attributes]]` | `lex.c` case '[' | Depth-counts [[ to ]] |
 | `__builtin_*` | `lex.c` | Swallows args, returns LCONST 0 |
-| `_Atomic`/`__atomic` | `lex.c` drop-silently | Dropped like __thread |
+| `_Atomic`/`__atomic` | `lex.c` drop-silently | Dropped |
 | `_Generic` | `lex.c` LGENERIC, `cc.y` | See _Generic section below |
 | `#elifdef`/`#elifndef` | `cpp/cpp.h`, `cpp/nlist.c`, `cpp/cpp.c` | Also fixed skipping-block dispatch |
 | `static_assert` | `lex.c` | C23 alias for _Static_assert |
@@ -3755,3 +3755,16 @@ which is wrong for -0. Division had been put right earlier for `asin(2)`, with a
 comment that says why, and its neighbours were not looked at. For floating types only
 `x*1`, `x - 0.0` and `x + -0.0` are taken away now. `fpfold-test.c`; no diagnostic
 said any of it.
+
+## `__thread` is an error
+
+`cc/lex.c` dropped `__thread` and `_Thread_local` without a word. A variable meant to
+be one per thread was one for all, and a `configure` that asked was told yes; perl's
+`config.h` said so too. Both words now give `no thread-local storage`, as gcc does for
+a target that has none. `-D__thread=` is the way to say that one variable for all is
+meant. In the default build only libedg says it, for the list of destructors of
+`thread_local` objects, which stays empty because C++ `thread_local` ends in the same
+error. Tcl, chicken, php and perl have the word in arms that are not taken here.
+`tls-test.sh`; it fails three times on gcc, which has the storage.
+
+`_Atomic` is still dropped in silence, and `x++` on such a variable is not atomic.
