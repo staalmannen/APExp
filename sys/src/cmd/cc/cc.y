@@ -36,6 +36,7 @@ static Type *auto_deduct_type(Node*, Node*);
 %type	<type>	tlist sbody complex btype
 %type	<tycl>	types
 %type	<node>	zarglist arglist zcexpr
+%type	<node>	asmops asmopl asmop asmclob asmclobl
 %type	<node>	name block stmnt cexpr expr xuexpr pexpr
 %type	<node>	zelist elist adecl slist uexpr string lstring
 %type	<node>	xdecor xdecor2 labels label ulstmnt
@@ -76,7 +77,7 @@ static Type *auto_deduct_type(Node*, Node*);
 %token	LNULLPTR LSTATICASSERT
 %token	LALIGNOF
 %token	LALIGNAS
-%token	LGENERIC LATOMIC LATOMICT LBCOMPAT LBOFFSETOF
+%token	LGENERIC LATOMIC LATOMICT LBCOMPAT LBOFFSETOF LASM
 %%
 prog:
 |	prog xdecl
@@ -730,6 +731,66 @@ ulstmnt:
 |	LSET '(' zelist ')' ';'
 	{
 		$$ = new(OSET, $3, Z);
+	}
+
+|	LASM '(' string ')' ';'
+	{
+		$$ = asmstmt($3, Z, Z, Z);
+		$$->xoffset = 1;	/* no operands: % is a % */
+	}
+|	LASM '(' string ':' asmops ')' ';'
+	{
+		$$ = asmstmt($3, $5, Z, Z);
+	}
+|	LASM '(' string ':' asmops ':' asmops ')' ';'
+	{
+		$$ = asmstmt($3, $5, $7, Z);
+	}
+|	LASM '(' string ':' asmops ':' asmops ':' asmclob ')' ';'
+	{
+		$$ = asmstmt($3, $5, $7, $9);
+	}
+
+asmops:
+	{
+		$$ = Z;
+	}
+|	asmopl
+
+asmopl:
+	asmop
+	{
+		$$ = new(OLIST, $1, Z);
+	}
+|	asmopl ',' asmop
+	{
+		$$ = asmappend($1, $3);
+	}
+
+asmop:
+	string '(' cexpr ')'
+	{
+		$$ = asmoperand(S, $1, $3);
+	}
+|	'[' ltag ']' string '(' cexpr ')'
+	{
+		$$ = asmoperand($2, $4, $6);
+	}
+
+asmclob:
+	{
+		$$ = Z;
+	}
+|	asmclobl
+
+asmclobl:
+	string
+	{
+		$$ = new(OLIST, $1, Z);
+	}
+|	asmclobl ',' string
+	{
+		$$ = asmappend($1, $3);
 	}
 
 zcexpr:

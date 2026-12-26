@@ -12,6 +12,8 @@ ginit(void)
 	exregoffset = REGEXT;
 	exfregoffset = FREGEXT;
 	listinit();
+	asmcalls = asmcall;
+	asmdone = asmflush;
 	nstring = 0;
 	mnstring = 0;
 	pc = 0;

@@ -3807,3 +3807,36 @@ an `int` asked for a 64-bit type, and `sizeof` has 32 bits there.
 
 `builtin-test.c`, `atomic-test.c`: 0 failures with gcc, and on 9front for amd64 and 386.
 kc and vc compile the calls no better than any other 64-bit argument (`docs/releases/0.6.md`).
+
+## GNU's `asm` statement: `cc/gasm.c` and `cc/x86enc.c`
+
+On amd64 and 386 (0.8). The older sections above are how it was skipped, then refused.
+
+kencc keeps nothing in a register over a call, so **an `asm` is a call**, of a static function
+`_asmN` that is written after the function that uses it: operands into the registers of
+their constraints, the template, registers into the outputs. An output is passed by address
+and an input by value. The clobber list only says which registers not to pick, and equal
+bodies are one. It never meets `regopt`, which would not know what the instructions do.
+
+The template goes to an assembler in the compiler, not through `ape/cmd/as`, as first
+planned: that would have made two object files of one source. **It writes `BYTE`s, not Plan
+9's instructions.** `6l` knows no `bswap`, `roundsd` or `tzcnt`, renames others (`PSRLDQ` is
+`PSRLO`), and takes `CMP` in the other order. Only jumps and calls are the linker's. And bytes
+can be compared: `asm-xcheck.sh` puts 1931 instructions for amd64 and 1046 for 386 through it and
+GNU `as`, and `objdump` must read the same in both.
+
+- Constraints: `r q Q R l a b c d S D A g m o V p x t u`, constants with their ranges, `0`-`9`,
+  `[name]`, `{reg}`, `=@cc`, and `= + & %`. Of several alternatives: constant, register, memory.
+- `register long n asm("r10")` counts, for the operands of an `asm` only. The parser turns it into
+  gcc's own `{r10}`.
+- Plain `asm` is a keyword where a statement can start or a declarator can end, and a name
+  elsewhere; `lex.c` follows `;`, braces and the first token of the statement for that.
+- Errors: what the assembler does not know (AVX, MMX, `.intel_syntax`, sections), a symbol
+  as an operand, a bit-field as an output, `asm goto`. An `asm` that looks at its caller's stack
+  or return address compiles and is wrong.
+- An `asm` outside a function is skipped without a word, as before (php has one, for gdb).
+- An `asm` with no output was skipped before: it runs now, so one that cannot be assembled is
+  a new error on these two.
+
+`long` has 32 bits on amd64: `register long x asm("r8")` with `movq %0` is "registers of different
+sizes". It wants `long long` or `intptr_t`.

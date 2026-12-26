@@ -580,8 +580,85 @@ hexfloat(char *s)
 	return ldexp((double)m, e*esign + adj);
 }
 
+/*
+ * Where an asm is: a statement, for the parser, or the name that a
+ * declaration ends in, which is skipped.  yylex() below keeps this.
+ */
+static	int	asmprev;	/* the token before */
+static	int	asmfirst;	/* the first one of the statement */
+static	int	asmdepth;	/* of { } */
+static	int	asmregd;	/* the statement has "register" */
+static	Sym*	asmname;	/* the last name */
+
+static int
+isdecltok(int t)
+{
+	switch(t) {
+	case LAUTO: case LCHAR: case LDOUBLE: case LEXTERN: case LFLOAT:
+	case LINT: case LLONG: case LREGISTER: case LSHORT: case LSTATIC:
+	case LSTRUCT: case LTYPEDEF: case LTYPESTR: case LUNION: case LUNSIGNED:
+	case LVOID: case LENUM: case LSIGNED: case LCONSTNT: case LVOLATILE:
+	case LRESTRICT: case LINLINE: case LNORET: case LCOMPLEX: case LIMAGINARY:
+	case LCOMPLEXF: case LCOMPLEXD: case LTYPEOF: case LTYPEOF_UNQUAL:
+	case LBOOL: case LALIGNAS: case LATOMIC: case LATOMICT: case LTYPE:
+		return 1;
+	}
+	return 0;
+}
+
+static int
+asmstmtpos(void)
+{
+	if(asmdepth == 0)
+		return 0;
+	switch(asmprev) {
+	case ';': case '{': case '}': case ':': case LELSE: case LDO:
+		return 1;
+	case ')':
+		return !isdecltok(asmfirst);
+	}
+	return 0;
+}
+
+/* plain asm, which kencc's own programs may have as a name */
+static int
+isplainasm(Sym *s)
+{
+	if(asmcalls == nil || s->type != T || strcmp(s->name, "asm") != 0)
+		return 0;
+	if(asmstmtpos())
+		return 1;
+	return asmprev == LNAME || asmprev == ']' || asmprev == ')' && isdecltok(asmfirst)
+		|| asmdepth == 0 && (asmprev == ';' || asmprev == '}' || asmprev == 0);
+}
+
+static	long	yylex1(void);
+
 long
 yylex(void)
+{
+	long t;
+
+	t = yylex1();
+	if(asmprev == ';' || asmprev == '{' || asmprev == '}' || asmprev == ':' || asmprev == 0
+	|| asmprev == LELSE || asmprev == LDO) {
+		asmfirst = t;
+		asmregd = 0;
+	}
+	if(t == '{')
+		asmdepth++;
+	else if(t == '}')
+		asmdepth--;
+	else if(t == LREGISTER)
+		asmregd = 1;
+	else if(t == LNAME)
+		asmname = yylval.sym;
+	asmprev = t;
+	return t;
+}
+
+static long
+yylex1(void)
 {
 	vlong vv;
 	long c, c1, t, w;
@@ -992,11 +1069,16 @@ talph:
 	    strcmp(s->name, "__declspec")    == 0 ||
 	    strcmp(s->name, "__extension__") == 0 ||
 	    strcmp(s->name, "__asm__")       == 0 ||
-	    strcmp(s->name, "__asm")         == 0)) {
-		int ac, depth, asmlike;
+	    strcmp(s->name, "__asm")         == 0 ||
+	    isplainasm(s))) {
+		int ac, depth, asmlike, isgoto;
+		char asmstr[16];
 
 		asmlike = strcmp(s->name, "__asm__") == 0
-		       || strcmp(s->name, "__asm") == 0;
+		       || strcmp(s->name, "__asm") == 0
+		       || strcmp(s->name, "asm") == 0;
+		isgoto = 0;
+		asmstr[0] = 0;
 		/*
 		 * After reading the identifier above, peekc holds the char that
 		 * ended the identifier loop (e.g. the first '(' of '((...))').
@@ -1012,8 +1094,11 @@ talph:
 		} else {
 			ac = GETC();
 		}
-		while(ac == ' ' || ac == '\t')
+		while(ac == ' ' || ac == '\t' || asmlike && ac == '\n') {
+			if(ac == '\n')
+				lineno++;
 			ac = GETC();
+		}
 		/*
 		 * ***`__asm__ __volatile__("")' IS THE COMMON SPELLING AND
 		 * NOTHING HERE KNEW THE QUALIFIER.***  GNU's grammar is
@@ -1056,6 +1141,8 @@ talph:
 						qual, s->name);
 					break;
 				}
+				if(strcmp(qual, "goto") == 0)
+					isgoto = 1;
 				while(ac == ' ' || ac == '\t' || ac == '\n') {
 					if(ac == '\n')
 						lineno++;
@@ -1064,6 +1151,14 @@ talph:
 				if(!(ac == '_' || isalpha(ac)))
 					break;
 			}
+		}
+		if(ac == '(' && asmlike && asmcalls != nil && asmstmtpos()) {
+			/* gasm.c */
+			if(isgoto)
+				yyerror("kencc has no asm goto");
+			peekc = ac;
+			lasttok = LASM;
+			return LASM;
 		}
 		if(ac == '(') {
 			/*
@@ -1158,10 +1253,14 @@ talph:
 				 * delimiters inside a literal.
 				 */
 				if(ac == '"' || ac == '\'') {
-					int q = ac, first = 1;
+					int q = ac, first = 1, an = asmstr[0] == 0? 0: -1;
 
 					for(;;) {
 						ac = GETC();
+						if(an >= 0 && an < (int)sizeof(asmstr)-1 && ac != q && ac != EOF) {
+							asmstr[an++] = ac;
+							asmstr[an] = 0;
+						}
 						/*
 						 * The constraint's first
 						 * character is what says
@@ -1222,6 +1321,12 @@ talph:
 				    "not implement GNU extended asm, and "
 				    "skipping it would leave the operand unset",
 				    s->name);
+			/* register long n asm("r10"): for the operands of an asm */
+			if(asmlike && asmcalls != nil && asmregd && asmname != S && asmstr[0] != 0) {
+				asmname->asmreg = alloc(strlen(asmstr)+1);
+				strcpy(asmname->asmreg, asmstr);
+				asmname->asmblock = autobn;
+			}
 			/* Do NOT reset lasttok here: the swallowed keyword is
 			 * invisible to the parser, so the previous type keyword
 			 * (e.g. LDOUBLE before __asm__("sym") _Complex) must

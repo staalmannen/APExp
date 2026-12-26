@@ -195,6 +195,12 @@ EXTERN	long	maxnr;
 extern	char*	anames[];
 
 /*
+ * ../cc/gasm.c
+ */
+int	asmcall(Node*);
+void	asmflush(void);
+
+/*
  * sgen.c
  */
 void	codgen(Node*, Node*);

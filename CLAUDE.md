@@ -270,6 +270,9 @@ operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
 old compiler refuses the file*, so the first result is whether it compiles).
 **`builtin-test`** and **`atomic-test`** (GNU's builtins and `_Atomic`: `cc/builtin.c`;
 every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-atomics.js`).
+**`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and
+**`asm-xcheck.sh`** (host, GATES: `cc/x86enc.c` against GNU `as`, 2977 instructions; run it after
+any change there).
 **`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
 storage; `-D__thread=` shares the variable on purpose. gcc fails three).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not
@@ -824,22 +827,8 @@ preprocessor belongs in its own file, the same rule this tree has
 about cases that can hang. The macros are INVENTED because the first
 draft used `__x86_64__`, which gcc defines, so the arm meant to be
 skipped was compiled),
-**`asmout-probe` and `asmok-probe`** (**`pcc -c`, and the result is
-whether they COMPILE — the first MUST FAIL and the second MUST
-NOT.** *Neither is readable alone*: a compiler that refused every
-`__asm__` would pass the first and break php's 50 files. kencc
-swallows `__asm__ ( ... )` whole, which for a barrier loses a FENCE
-and for an asm with an OUTPUT operand loses the VALUE — `6c -S`
-emitted `MOVL swapped_bytes+-4(SP),AX`, *a read of an uninitialised
-stack slot returned as the answer*, with only a `used and not set`
-warning that reads like dead-code noise. Reachable because **APExp
-defines `__x86_64__` itself**, which is right for architecture
-questions and is also how a package picks its x86 asm; `__GNUC__` is
-defined by nobody here, which is why packages guarding on the
-COMPILER were never affected. Blast radius measured with `hostkencc`
-BEFORE shipping: php 581 TUs 0 errors, libwebp 7 of 125. Two files for
-the `cppelif`/`cppskip` reason, and `asmok-probe`'s WARNINGS ARE
-EXPECTED — read the exit status),
+**`asmout-probe` and `asmok-probe`** (`pcc -c`: the first must be REFUSED where there is no
+`asm`, all but amd64 and 386; the second must compile everywhere. `docs/notes/instruments.md`),
 `cppaste-probe` and `cpplimit-probe` (**BOTH ANSWERED AND BOTH
 NEGATIVE, kept as regression ladders.** `cppaste` is 7 paste shapes,
 `cpplimit` is a token limit (16405), a length limit (135221 chars) and

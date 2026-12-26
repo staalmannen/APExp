@@ -19,6 +19,8 @@ object is simply never assigned, and `6c -S' emitted a read of an
 uninitialised stack slot, returned as the answer.  `cc/lex.c' now
 refuses that shape outright (`asmout-probe.c' / `asmok-probe.c'), so
 **this sweep exists to say where the next full build would stop.**
+(Since 0.8 amd64 and 386 have asm statements, asm-test.c: there these
+sites compile, if the assembler in cc/x86enc.c knows the instructions.)
 
 THE CLASSES, and the only one that matters is the third:
 
@@ -221,18 +223,17 @@ def main():
 
     if mode == '--control':
         rel = 'sys/src/external/libwebp/src/utils/endian_inl_utils.h'
-        try:
-            old = subprocess.run(
-                ['git', '-C', str(root), 'show', 'HEAD~1:' + rel],
-                capture_output=True, text=True, check=True).stdout
-        except Exception as e:
-            sys.exit('asmout-sweep: CONTROL could not stage %s: %s' % (rel, e))
+        # the header as it was before the fix: its x86 arms without the
+        # test for gcc.  (git's HEAD~1 had it, for one commit.)
+        cur = (root / rel).read_text(errors='ignore')
+        old = cur.replace(' && defined(__GNUC__)', '')
+        if old == cur:
+            sys.exit('asmout-sweep: CONTROL: no "&& defined(__GNUC__)" in %s' % rel)
         got = [c for _, _, c in scan(old)]
         if 'X86-REACHABLE' not in got:
             print('asmout-sweep: CONTROL FAILED -- the pre-fix libwebp header')
             print('asmout-sweep: classified as %s, not X86-REACHABLE.' % got)
             return 1
-        cur = (root / rel).read_text(errors='ignore')
         curc = [c for _, _, c in scan(cur)]
         if 'X86-REACHABLE' in curc:
             print('asmout-sweep: CONTROL FAILED -- the CURRENT libwebp header')

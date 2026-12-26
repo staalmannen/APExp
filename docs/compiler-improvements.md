@@ -824,33 +824,11 @@ Not there, and an error: `__builtin_frame_address`/`return_address`, `va_arg_pac
 rotates, vectors. `__has_builtin` is not defined on purpose: with it every package would
 change to arms that nobody has tried here. Turning it on is a round of its own.
 
-### 4. `asm` with operands
+### 4. `asm` with operands: done on amd64 and 386
 
-**Possible, and simpler here than in most compilers.** `asmout-sweep.py`'s count is 433 uses
-with an output in `external/`: 302 sit behind a test for GCC, and none is compiled now,
-so nothing in the tree waits for it. They are mostly `cpuid`, `rdtsc`, `bswap`,
-rotations and locked instructions.
-
-GCC must fit an `asm` between live registers. kencc keeps nothing in a register over a
-call, so an `asm` can BE a call, and the list of what it destroys can be ignored:
-
-1. `cc` parses `asm(template : outputs : inputs : clobbers)` into a node.
-2. It writes the body as a function of its own: load the inputs from the frame into the
-   registers that the constraints name (`a b c d S D`, `r` and `q` from what is left,
-   `0`-`9` as the same one, `m` by address, `i` as the constant), the template with
-   `%0`, `%k1`, `%[name]` replaced, and store the outputs.
-3. The template is GAS syntax, so the body goes through `ape/cmd/as` to `6a`, and `pcc`
-   links that object with the C one (`ld -r` is not there: a second `.6`, or an archive).
-4. The use becomes a call with the addresses of the outputs and the values of the inputs.
-
-Not to be had this way: `asm goto`, an `asm` that uses the caller's stack pointer or
-return address, and speed: a call is slower than one `bswap`. An empty `asm` is already
-taken for what it is. `ape/cmd/as` needs its three known faults fixed first
-(`docs/releases/0.6.md`). To begin with, amd64 and the constraints of php's and
-libwebp's headers would do as a test.
-
-**Do it after 1 to 3**: today it unblocks no package, and the refusal with an output
-(`asmout-probe.c`) is loud.
+`cc/gasm.c` and `cc/x86enc.c`; `asm-test.c`, `asm-xcheck.sh`; `docs/notes/kencc.md`. The
+other architectures still refuse an `asm` with an output and skip the rest; they need an
+assembler of their own in place of `x86enc.c`, and what the constraints mean there.
 
 ### 5. Smaller
 

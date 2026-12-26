@@ -163,6 +163,8 @@ struct	Sym
 	char	*name;
 	ushort	block;
 	ushort	sueblock;
+	ushort	asmblock;	/* block of the declaration ... */
+	char*	asmreg;		/* ... with asm("register") */
 	char	class;
 	char	sym;
 	char	aused;
@@ -724,6 +726,8 @@ EXTERN	int	profileflg;
 EXTERN	int	ncontin;
 EXTERN	int	newvlongcode;
 EXTERN	int	atomseen;	/* there is an _Atomic object */
+EXTERN	int	(*asmcalls)(Node*);	/* asm statements: gasm.c, or nil */
+EXTERN	void	(*asmdone)(void);	/* after a function */
 EXTERN	int	canreach;
 EXTERN	int	warnreach;
 EXTERN	Bits	zbits;
@@ -1033,6 +1037,9 @@ int	atomorder(char*);
 void	atomreads(Node*, int);
 int	builtin(Node*);
 int	isbuiltin(char*);
+Node*	asmstmt(Node*, Node*, Node*, Node*);
+Node*	asmappend(Node*, Node*);
+Node*	asmoperand(Sym*, Node*, Node*);
 Node*	vlainit(Node*);
 void	gvla_prologue(void);	/* save frame pointer before first VLA */
 void	gvla_epilogue(void);	/* restore SP from frame pointer */

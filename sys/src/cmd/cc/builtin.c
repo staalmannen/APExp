@@ -963,7 +963,62 @@ isbuiltin(char *s)
 	return strncmp(s, "__builtin_", 10) == 0
 	|| strncmp(s, "__atomic_", 9) == 0
 	|| strncmp(s, "__c11_atomic_", 13) == 0
-	|| strncmp(s, "__sync_", 7) == 0;
+	|| strncmp(s, "__sync_", 7) == 0
+	|| strcmp(s, "__asm__") == 0;
+}
+
+/*
+ * asm(template : outputs : inputs : clobbers), as a call of __asm__() with
+ * these four; gasm.c has the rest
+ */
+Node*
+asmstmt(Node *tmpl, Node *outs, Node *ins, Node *clobs)
+{
+	Node *n;
+
+	n = new(ONAME, Z, Z);
+	n->sym = slookup("__asm__");
+	n = new(OFUNC, n, new(OLIST, tmpl, new(OLIST, outs, new(OLIST, ins, clobs))));
+	n->xoffset = 0;
+	return n;
+}
+
+Node*
+asmappend(Node *l, Node *n)
+{
+	Node *e;
+
+	for(e = l; e->right != Z; e = e->right)
+		;
+	e->right = new(OLIST, n, Z);
+	return l;
+}
+
+/*
+ * [name] "constraint" (e).  A variable that was declared to be in a register,
+ * register long n asm("r10"), is in it for an asm: that is gcc's constraint
+ * "{r10}".
+ */
+Node*
+asmoperand(Sym *name, Node *con, Node *e)
+{
+	Node *n;
+	char *s, *c;
+
+	if(e->op == ONAME && e->sym->asmreg != nil && e->sym->asmblock == e->sym->block
+	&& e->class != CEXTERN && strpbrk(con->cstring, "rqQRg") != nil) {
+		s = con->cstring;
+		c = alloc(strlen(e->sym->asmreg) + 6);
+		con->cstring = c;
+		for(; *s == '=' || *s == '+' || *s == '&'; s++)
+			*c++ = *s;
+		strcpy(c, "{");
+		strcat(c, e->sym->asmreg);
+		strcat(c, "}");
+	}
+	n = new(OLIST, con, e);
+	n->sym = name;
+	return n;
 }
 
 /* n calls a builtin: put what it means in its place, before tcomo() */
@@ -975,6 +1030,8 @@ builtin(Node *n)
 	int na, i, nerr;
 
 	name = n->left->sym->name;
+	if(strcmp(name, "__asm__") == 0)
+		return (*asmcalls)(n);
 	s = name;
 	nerr = nerrors;
 	na = 0;
