@@ -10,6 +10,8 @@ ginit(void)
 	exregoffset = 0;
 	exfregoffset = 0;
 	listinit();
+	asmcalls = asmcall;
+	asmdone = asmflush;
 	nstring = 0;
 	mnstring = 0;
 	pc = 0;

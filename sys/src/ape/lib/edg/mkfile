@@ -166,13 +166,10 @@ EDGSRC=../../../external/edg/lib_src
 # tree; checking the four float types against it afterwards is what
 # says `c99_complex.c' really is the only one.
 #
-# THAT PASS IS NOT A CLEAN BILL, and this is where it will be read.
-# `__thread' DROPPED means `__thread_needed_destruction_head' is one
-# process-wide global shared by every thread instead of one per thread
-# -- this tree's commonest bug shape, a stub answering the wrong thing
-# rather than "nothing to do".  Harmless for cpfe, which is
-# single-threaded; a live hazard for anything else cpfe ever
-# translates.  Recorded, not fixed, and not this mkfile's to fix.
+# The compiler refuses `__thread' since 0.8, so the two files are built with
+# `-D__thread=' (below): the list of destructors that wait for the end of a
+# thread is ONE list for the whole process.  It stays empty, because the C++
+# that would fill it, a `thread_local' object, is refused as well.
 #
 # Two things the same sweep CONFIRMED rather than found, and both are
 # about the translation having really used this tree:
@@ -270,6 +267,12 @@ CFLAGS= -c -C
 
 %.$O: $EDGSRC/%.c
 	$CC $CFLAGS $EDGSRC/$stem.c
+
+dtor_list.$O: $EDGSRC/dtor_list.c
+	$CC $CFLAGS '-D__thread=' $EDGSRC/dtor_list.c
+
+thread_dtor.$O: $EDGSRC/thread_dtor.c
+	$CC $CFLAGS '-D__thread=' $EDGSRC/thread_dtor.c
 
 # `c99ord.c' IS GENERATED HERE and is the only member of this archive
 # that is not a file somebody can open in the source tree.  The split

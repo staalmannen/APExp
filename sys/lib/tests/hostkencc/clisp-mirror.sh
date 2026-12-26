@@ -80,13 +80,13 @@ if [ "${1:-}" = "--compile" ]; then
 		 record weak sequence charstrg debug error misc time predtype \
 		 symbol lisparit i18n unixaux built; do
 		kencc-cpp $CFL "$OUT/$f.c" > "$TOOLS/t.i" 2>/dev/null
-		if $CC6 -c -o /dev/null "$TOOLS/t.i" 2>&1 |
+		if $CC6 -c -o "$TOOLS/t.null" "$TOOLS/t.i" 2>&1 |
 		   grep -qvE 'const if (false|true)|^warning|^$'; then
 			bad=$((bad+1)); fails="$fails $f"
 		else ok=$((ok+1)); fi
 	done
 	kencc-cpp $CFL -DNO_CLISP_H "$SRC/modules.c" > "$TOOLS/t.i" 2>/dev/null
-	if $CC6 -c -o /dev/null "$TOOLS/t.i" 2>&1 |
+	if $CC6 -c -o "$TOOLS/t.null" "$TOOLS/t.i" 2>&1 |
 	   grep -qvE 'const if (false|true)|^warning|^$'; then
 		bad=$((bad+1)); fails="$fails modules"
 	else ok=$((ok+1)); fi

@@ -2487,6 +2487,15 @@ doenum(Sym *s, Node *n)
 			return;
 		}
 		en.cenum = n->type;
+		/*
+		 * An enumeration constant is an int when it fits one, whatever
+		 * made it: enum { N = sizeof(x) } must not be an enum of 64
+		 * bits, nor N unsigned (which on a 32-bit machine it was).
+		 */
+		if(conformalign)
+		if(!typefd[en.cenum->etype])
+		if(n->vconst == convvtox(n->vconst, TINT))
+			en.cenum = types[TINT];
 		en.tenum = maxtype(en.cenum, en.tenum);
 
 		if(!typefd[en.cenum->etype])

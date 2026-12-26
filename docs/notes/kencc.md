@@ -78,8 +78,7 @@ All C99 items are implemented. Key patches in `sys/src/cmd/cc/`:
 | `typeof`/`__typeof__` | `lex.c` LTYPEOF, `cc.y`, `com.c`, `sub.c` | Was SILENTLY SWALLOWED before — corrupted all __typeof__ uses |
 | `_Alignof`/`__alignof__` | `lex.c` LALIGNOF, `cc.y`, `com.c` | Was swallowed; now returns align(1,T,Ael1) |
 | `[[attributes]]` | `lex.c` case '[' | Depth-counts [[ to ]] |
-| `__builtin_*` | `lex.c` | Swallows args, returns LCONST 0 |
-| `_Atomic`/`__atomic` | `lex.c` drop-silently | Dropped like __thread |
+| `__builtin_*`, `__atomic_*`, `__sync_*`, `_Atomic` | `builtin.c` | See the last section |
 | `_Generic` | `lex.c` LGENERIC, `cc.y` | See _Generic section below |
 | `#elifdef`/`#elifndef` | `cpp/cpp.h`, `cpp/nlist.c`, `cpp/cpp.c` | Also fixed skipping-block dispatch |
 | `static_assert` | `lex.c` | C23 alias for _Static_assert |
@@ -134,13 +133,13 @@ token. Two grammar contexts:
 
 **Done:** `_Static_assert`, `nullptr`, `[[attributes]]`, `#elifdef`/`#elifndef`,
 `_Alignof`/`_Alignas`(query), `_Generic`, `typeof`, `static_assert`, `alignof`,
-anonymous structs/unions, digit separators (all 8 loops), `__builtin_*` swallowing,
+anonymous structs/unions, digit separators (all 8 loops), `__builtin_*`, `_Atomic`,
 `auto` type deduction.
 
 **Not yet done (priority order):**
 1. `typeof_unqual` qualifier stripping (currently alias)
 2. `_Alignas` in declarations (layout effect; `_Alignof` query works)
-3. `_Atomic` full stdatomic.h (currently dropped as qualifier)
+3. `_Atomic`: done in 0.8
 4. `_Generic` is done; `tgmath.h` now exists using it
 5. Digit separators in float exponent (casep loop) — verify
 6. `constexpr` objects (C23)
@@ -3476,24 +3475,25 @@ properties and no guards. It is in `docs/notes/php.md` with how it was
 found, and the local fix is to compute in `ptrdiff_t`, which makes
 kencc emit `MOVLQSX` / `SUBQ` / `SALQ` and agree.
 
-### Why the compiler is not being changed, and what it would take
+### Fixed in 0.8, and the reason not to was wrong
 
-**The conformant fix is one line**: give `OSIZE` the target's `size_t`
-type -- `TUVLONG` where `ewidth[TIND]` is 8, `TULONG` where it is 4.
-*It is not obviously safe*, and the comment already in `com.c` says
-why: `print("%d", sizeof(x))` is ordinary in Plan 9 and in old C, and
-with a 64-bit `sizeof` it hands a variadic `%d` eight bytes and
-corrupts every argument after it. **That trade is a tree-wide decision
-with a new silent failure mode on the other side of it**, so it is
-recorded rather than taken.
+`sizetype()` in `cc/sub.c` is what `sizeof` and `_Alignof` yield: `TUVLONG` for `pcc`
+(`-J`) where a pointer has 8 bytes, `TULONG` otherwise. `6c` without `-J` is as it
+was: Plan 9's own libraries take a `long` for a size and print it with `%ld`.
 
-If anyone does take it, the control set is unusually good and should
-all be run: `agree.c` (codegen identical but for the two known
-orderings), `hostkencc.sh --probe` (ten `regpair-min`, eight
-`regpair-probe`, `kc` and `vc` at `:242`), `clisp-mirror.sh --compile`
-(31 TUs), `php-mirror.sh --compile` (515 TUs) and `--undefined` (283
-symbols), plus a sweep for `%d`/`%u` against a `sizeof` argument,
-which is the regression the change would introduce.
+It had been put off for `print("%d", sizeof x)`, which was said to hand a variadic
+`%d` eight bytes and corrupt every argument after it. **On the 64-bit targets that
+does not happen**: `Aarg2` in `6c/swt.c` gives every argument 8 bytes, and
+`va_arg(ap, int)` reads the low half and steps by 8. Nobody had looked. On the 32-bit
+targets `size_t` is an `unsigned long` and nothing changed. (Big-endian, power64 and
+sparc64, `%d` would read the high half. Nothing is built for those.)
+
+What did need care is `enum { N = sizeof(x) }`: an enumeration takes the widest type
+of its constants, so that one would have become 64 bits wide and moved every struct
+that has it. C makes such a constant an `int` when it fits, and `doenum` does now, for
+any constant of 64 bits.
+
+`sizeof-test.c` asks all of that; `sizeofneg-test.c` is the bug itself.
 
 **The idiom recurs**, and the local fix does not cover it:
 `zend_call_graph.c:72` is `sizeof(zend_send_arg_info) * ((int)opline->extended_value - 1)`
@@ -3754,3 +3754,89 @@ which is wrong for -0. Division had been put right earlier for `asin(2)`, with a
 comment that says why, and its neighbours were not looked at. For floating types only
 `x*1`, `x - 0.0` and `x + -0.0` are taken away now. `fpfold-test.c`; no diagnostic
 said any of it.
+
+## `__thread` is an error
+
+`cc/lex.c` dropped `__thread` and `_Thread_local` without a word. A variable meant to
+be one per thread was one for all, and a `configure` that asked was told yes; perl's
+`config.h` said so too. Both words now give `no thread-local storage`, as gcc does for
+a target that has none. `-D__thread=` is the way to say that one variable for all is
+meant. In the default build only libedg says it, for the list of destructors of
+`thread_local` objects, which stays empty because C++ `thread_local` ends in the same
+error. Tcl, chicken, php and perl have the word in arms that are not taken here.
+`tls-test.sh`; it fails three times on gcc, which has the storage.
+
+## GNU's builtins and `_Atomic`: `cc/builtin.c`
+
+The lexer replaced every `__builtin_x(...)` by the constant 0 and dropped `_Atomic`. So
+`if(__builtin_expect(p != 0, 1))` was never taken, `__builtin_clz(x)` was 0, and `x++` on an
+atomic object was three instructions. Packages were saved by asking for `__GNUC__` first.
+`<stdatomic.h>` had a second fault: whatever was not a `long long` went to a function for
+`int`, so an atomic byte was written with its three neighbours, and a pointer on amd64 by
+half. quickts does JavaScript's `Atomics` that way.
+
+**Where it is.** The grammar leaves the call of an undeclared `__builtin_x` alone and
+`tcomo()` hands it to `builtin()`, which puts a constant, an expression or a call of a
+function in `lib/ap/builtin` in its place. All ten compilers have it, since only `cc/`
+changed. Arguments have been through `tcom()` by then and stand behind an `ODOTDOT`, which
+is how one says "not twice".
+
+- Constants of constant arguments: `clz`, `ctz`, `popcount`, `parity`, `ffs`, `bswap`,
+  `constant_p`, `choose_expr`, `types_compatible_p`, `offsetof`.
+- `{add,sub,mul}_overflow`, with `_p` and the `s`/`u`/`l`/`ll` forms: any mix of types, as gcc.
+- `expect` is its first argument, of its own type (gcc's is a `long`, which here has 32 bits).
+- `unreachable` and `trap` are `abort()`.
+- `isnan`, `isinf`, `isfinite`, `signbit`, `inf`, `nan`: calls, so not for an initialiser.
+- `__builtin_memcpy` and other functions of the library, without the header.
+- `__atomic_*`, `__sync_*`, and clang's `__c11_atomic_*`, which `<stdatomic.h>` is made of.
+- **Anything else is an error**, where it was 0.
+
+**`_Atomic`** is a bit in `garb`, as `const` is. `x = v`, `x op= v` and `++` become one call
+(`atomas()`), and so does reading `x` (`atomreads()`): `volatile` means little to `6c`, which
+keeps an external in a register over a loop, and a 32-bit machine reads 64 bits in halves. Everything
+is made of compare and swap: `CMPXCHG` on amd64 and 386 (`arch/*/atomcas.s`), one lock on
+the others. `op=` on an atomic `double` and an atomic struct are errors.
+
+gcc does not scale `atomic_fetch_add()` on a pointer. C11 and clang do, and so does this.
+
+**`(__typeof__(x))~y` did not parse**: the grammar also had `typeof(x)` as an expression,
+which it never is. Those two rules are gone, and the six reduce/reduce conflicts with them.
+
+**386's `sizeof-test` failed once**: the rule that an enum constant which fits an `int` is
+an `int` asked for a 64-bit type, and `sizeof` has 32 bits there.
+
+`builtin-test.c`, `atomic-test.c`: 0 failures with gcc, and on 9front for amd64 and 386.
+kc and vc compile the calls no better than any other 64-bit argument (`docs/releases/0.6.md`).
+
+## GNU's `asm` statement: `cc/gasm.c` and `cc/x86enc.c`
+
+On amd64 and 386 (0.8). The older sections above are how it was skipped, then refused.
+
+kencc keeps nothing in a register over a call, so **an `asm` is a call**, of a static function
+`_asmN` that is written after the function that uses it: operands into the registers of
+their constraints, the template, registers into the outputs. An output is passed by address
+and an input by value. The clobber list only says which registers not to pick, and equal
+bodies are one. It never meets `regopt`, which would not know what the instructions do.
+
+The template goes to an assembler in the compiler, not through `ape/cmd/as`, as first
+planned: that would have made two object files of one source. **It writes `BYTE`s, not Plan
+9's instructions.** `6l` knows no `bswap`, `roundsd` or `tzcnt`, renames others (`PSRLDQ` is
+`PSRLO`), and takes `CMP` in the other order. Only jumps and calls are the linker's. And bytes
+can be compared: `asm-xcheck.sh` puts 1931 instructions for amd64 and 1046 for 386 through it and
+GNU `as`, and `objdump` must read the same in both.
+
+- Constraints: `r q Q R l a b c d S D A g m o V p x t u`, constants with their ranges, `0`-`9`,
+  `[name]`, `{reg}`, `=@cc`, and `= + & %`. Of several alternatives: constant, register, memory.
+- `register long n asm("r10")` counts, for the operands of an `asm` only. The parser turns it into
+  gcc's own `{r10}`.
+- Plain `asm` is a keyword where a statement can start or a declarator can end, and a name
+  elsewhere; `lex.c` follows `;`, braces and the first token of the statement for that.
+- Errors: what the assembler does not know (AVX, MMX, `.intel_syntax`, sections), a symbol
+  as an operand, a bit-field as an output, `asm goto`. An `asm` that looks at its caller's stack
+  or return address compiles and is wrong.
+- An `asm` outside a function is skipped without a word, as before (php has one, for gdb).
+- An `asm` with no output was skipped before: it runs now, so one that cannot be assembled is
+  a new error on these two.
+
+`long` has 32 bits on amd64: `register long x asm("r8")` with `movq %0` is "registers of different
+sizes". It wants `long long` or `intptr_t`.

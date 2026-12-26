@@ -115,6 +115,22 @@ prtree1(Node *n, int d, int f)
 		prtree1(n->right, d, 1);
 }
 
+/*
+ * What sizeof yields: size_t, for pcc (-J), whose <stddef.h> has one of
+ * 64 bits wherever a pointer has 64. Native code keeps Plan 9's ulong:
+ * its libraries take a long for a size, and it prints them with %ld.
+ *
+ * As a ulong it was wrong in silence: -sizeof(T) and -1*sizeof(T) were
+ * 0xFFFFFFF8 and became a pointer 4 GB away (ocaml, php).
+ */
+Type*
+sizetype(void)
+{
+	if(conformalign && ewidth[TIND] == 8)
+		return types[TUVLONG];
+	return types[TULONG];
+}
+
 Type*
 typ(int et, Type *d)
 {
@@ -159,7 +175,7 @@ garbt(Type *t, Spec s)
 
 	if(s.class & BGARB) {
 		t1 = copytyp(t);
-		t1->garb = simpleg(s);
+		t1->garb = simpleg(s) | t->garb&GATOMIC;
 		return t1;
 	}
 	return t;
@@ -168,7 +184,11 @@ garbt(Type *t, Spec s)
 int
 simpleg(Spec s)
 {
-
+	if(s.class & BATOMIC) {
+		atomseen = 1;
+		s.class &= ~BATOMIC;
+		return simpleg(s) | GATOMIC;
+	}
 	switch(s.class & BGARB) {
 	case BCONSTNT:
 		return GCONSTNT;
@@ -1734,6 +1754,7 @@ Init	qcnamesinit[] =
 	CGVOLATILE,	0,	"VOLATILE",
 	CGNORET,	0,	"NORET",
 	CGINLINE,	0,	"INLINE",
+	CGATOMIC,	0,	"ATOMIC",
 	-1,		0,	0,
 };
 char*	cnames[NCTYPES];

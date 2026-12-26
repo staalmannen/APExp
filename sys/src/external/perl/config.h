@@ -5294,7 +5294,7 @@
  *	error. Hence it is important for these flags to be consistent between
  *	probing and use.
  */
-#define PERL_THREAD_LOCAL _Thread_local	/**/
+/*#define PERL_THREAD_LOCAL _Thread_local	/ **/
 
 /* HAS_TMPNAM_R:
  *	This symbol, if defined, indicates that the tmpnam_r routine

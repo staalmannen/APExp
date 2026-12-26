@@ -580,8 +580,85 @@ hexfloat(char *s)
 	return ldexp((double)m, e*esign + adj);
 }
 
+/*
+ * Where an asm is: a statement, for the parser, or the name that a
+ * declaration ends in, which is skipped.  yylex() below keeps this.
+ */
+static	int	asmprev;	/* the token before */
+static	int	asmfirst;	/* the first one of the statement */
+static	int	asmdepth;	/* of { } */
+static	int	asmregd;	/* the statement has "register" */
+static	Sym*	asmname;	/* the last name */
+
+static int
+isdecltok(int t)
+{
+	switch(t) {
+	case LAUTO: case LCHAR: case LDOUBLE: case LEXTERN: case LFLOAT:
+	case LINT: case LLONG: case LREGISTER: case LSHORT: case LSTATIC:
+	case LSTRUCT: case LTYPEDEF: case LTYPESTR: case LUNION: case LUNSIGNED:
+	case LVOID: case LENUM: case LSIGNED: case LCONSTNT: case LVOLATILE:
+	case LRESTRICT: case LINLINE: case LNORET: case LCOMPLEX: case LIMAGINARY:
+	case LCOMPLEXF: case LCOMPLEXD: case LTYPEOF: case LTYPEOF_UNQUAL:
+	case LBOOL: case LALIGNAS: case LATOMIC: case LATOMICT: case LTYPE:
+		return 1;
+	}
+	return 0;
+}
+
+static int
+asmstmtpos(void)
+{
+	if(asmdepth == 0)
+		return 0;
+	switch(asmprev) {
+	case ';': case '{': case '}': case ':': case LELSE: case LDO:
+		return 1;
+	case ')':
+		return !isdecltok(asmfirst);
+	}
+	return 0;
+}
+
+/* plain asm, which kencc's own programs may have as a name */
+static int
+isplainasm(Sym *s)
+{
+	if(asmcalls == nil || s->type != T || strcmp(s->name, "asm") != 0)
+		return 0;
+	if(asmstmtpos())
+		return 1;
+	return asmprev == LNAME || asmprev == ']' || asmprev == ')' && isdecltok(asmfirst)
+		|| asmdepth == 0 && (asmprev == ';' || asmprev == '}' || asmprev == 0);
+}
+
+static	long	yylex1(void);
+
 long
 yylex(void)
+{
+	long t;
+
+	t = yylex1();
+	if(asmprev == ';' || asmprev == '{' || asmprev == '}' || asmprev == ':' || asmprev == 0
+	|| asmprev == LELSE || asmprev == LDO) {
+		asmfirst = t;
+		asmregd = 0;
+	}
+	if(t == '{')
+		asmdepth++;
+	else if(t == '}')
+		asmdepth--;
+	else if(t == LREGISTER)
+		asmregd = 1;
+	else if(t == LNAME)
+		asmname = yylval.sym;
+	asmprev = t;
+	return t;
+}
+
+static long
+yylex1(void)
 {
 	vlong vv;
 	long c, c1, t, w;
@@ -992,11 +1069,16 @@ talph:
 	    strcmp(s->name, "__declspec")    == 0 ||
 	    strcmp(s->name, "__extension__") == 0 ||
 	    strcmp(s->name, "__asm__")       == 0 ||
-	    strcmp(s->name, "__asm")         == 0)) {
-		int ac, depth, asmlike;
+	    strcmp(s->name, "__asm")         == 0 ||
+	    isplainasm(s))) {
+		int ac, depth, asmlike, isgoto;
+		char asmstr[16];
 
 		asmlike = strcmp(s->name, "__asm__") == 0
-		       || strcmp(s->name, "__asm") == 0;
+		       || strcmp(s->name, "__asm") == 0
+		       || strcmp(s->name, "asm") == 0;
+		isgoto = 0;
+		asmstr[0] = 0;
 		/*
 		 * After reading the identifier above, peekc holds the char that
 		 * ended the identifier loop (e.g. the first '(' of '((...))').
@@ -1012,8 +1094,11 @@ talph:
 		} else {
 			ac = GETC();
 		}
-		while(ac == ' ' || ac == '\t')
+		while(ac == ' ' || ac == '\t' || asmlike && ac == '\n') {
+			if(ac == '\n')
+				lineno++;
 			ac = GETC();
+		}
 		/*
 		 * ***`__asm__ __volatile__("")' IS THE COMMON SPELLING AND
 		 * NOTHING HERE KNEW THE QUALIFIER.***  GNU's grammar is
@@ -1056,6 +1141,8 @@ talph:
 						qual, s->name);
 					break;
 				}
+				if(strcmp(qual, "goto") == 0)
+					isgoto = 1;
 				while(ac == ' ' || ac == '\t' || ac == '\n') {
 					if(ac == '\n')
 						lineno++;
@@ -1064,6 +1151,14 @@ talph:
 				if(!(ac == '_' || isalpha(ac)))
 					break;
 			}
+		}
+		if(ac == '(' && asmlike && asmcalls != nil && asmstmtpos()) {
+			/* gasm.c */
+			if(isgoto)
+				yyerror("kencc has no asm goto");
+			peekc = ac;
+			lasttok = LASM;
+			return LASM;
 		}
 		if(ac == '(') {
 			/*
@@ -1158,10 +1253,14 @@ talph:
 				 * delimiters inside a literal.
 				 */
 				if(ac == '"' || ac == '\'') {
-					int q = ac, first = 1;
+					int q = ac, first = 1, an = asmstr[0] == 0? 0: -1;
 
 					for(;;) {
 						ac = GETC();
+						if(an >= 0 && an < (int)sizeof(asmstr)-1 && ac != q && ac != EOF) {
+							asmstr[an++] = ac;
+							asmstr[an] = 0;
+						}
 						/*
 						 * The constraint's first
 						 * character is what says
@@ -1222,6 +1321,12 @@ talph:
 				    "not implement GNU extended asm, and "
 				    "skipping it would leave the operand unset",
 				    s->name);
+			/* register long n asm("r10"): for the operands of an asm */
+			if(asmlike && asmcalls != nil && asmregd && asmname != S && asmstr[0] != 0) {
+				asmname->asmreg = alloc(strlen(asmstr)+1);
+				strcpy(asmname->asmreg, asmstr);
+				asmname->asmblock = autobn;
+			}
 			/* Do NOT reset lasttok here: the swallowed keyword is
 			 * invisible to the parser, so the previous type keyword
 			 * (e.g. LDOUBLE before __asm__("sym") _Complex) must
@@ -1274,33 +1379,24 @@ talph:
 		return LSTRING;
 	}
 	/*
-	 * GCC __builtin_* functions: swallow the entire call and
-	 * substitute a zero constant.  This handles the common cases:
-	 *   __builtin_expect(x, v)         -> 0  (branch prediction hint)
-	 *   __builtin_types_compatible_p() -> 0  (type query)
-	 *   __builtin_offsetof(T,m)        -> 0  (use offsetof macro instead)
-	 *   __builtin_unreachable()        -> 0  (hint, no effect)
-	 * For __builtin_va_* the <stdarg.h> macros handle them before we see them.
+	 * `_Atomic(' is a type, any other _Atomic a qualifier.
+	 * __builtin_* and __atomic_* are names here; see builtin.c.
 	 */
-	if(s->lexical == LNAME && strncmp(s->name, "__builtin_", 10) == 0) {
-		int ac, depth;
-		do { ac = GETC(); } while(ac == ' ' || ac == '\t');
-		if(ac == '(') {
-			depth = 1;
-			while(depth > 0) {
-				ac = GETC();
-				if(ac == EOF) break;
-				if(ac == '(') depth++;
-				else if(ac == ')') depth--;
-				else if(ac == '\n') lineno++;
-			}
-		} else {
-			unget(ac);
+	if(s->lexical == LATOMIC) {
+		int ac;
+
+		ac = peekc;
+		peekc = IGN;
+		if(ac == IGN)
+			ac = GETC();
+		while(ac == ' ' || ac == '\t' || ac == '\n') {
+			if(ac == '\n')
+				lineno++;
+			ac = GETC();
 		}
-		/* return integer constant 0 in place of the builtin call */
-		yylval.vval = 0;
-		strcpy(symb, "0");
-		return LCONST;
+		peekc = ac;
+		lasttok = ac == '('? LATOMICT: LATOMIC;
+		return lasttok;
 	}
 
 	/*
@@ -1360,11 +1456,25 @@ talph:
 	 (t)==LUNION || (t)==LENUM || (t)==LNAME || (t)==LBOOL || \
 	 (t)==LCOMPLEX || (t)==LIMAGINARY || (t)==LCOMPLEXF || \
 	 (t)==LCOMPLEXD)
+	/*
+	 * There is no thread-local storage here.  Dropping the word made one
+	 * variable that all threads share, and nothing said so.  gcc makes it an
+	 * error for such a target, which is also what a configure has to see.
+	 * A program that has one thread can be built with -D__thread= .
+	 */
 	if(s->lexical == LNAME && (
 	    strcmp(s->name, "__thread")      == 0 ||
-	    strcmp(s->name, "_Thread_local") == 0 ||
-	    strcmp(s->name, "_Atomic")       == 0 ||
-	    strcmp(s->name, "__atomic")      == 0 ||
+	    strcmp(s->name, "_Thread_local") == 0)) {
+		yyerror("no thread-local storage: %s (all threads would share it)", s->name);
+		lasttok = 0;
+		if(peekc != IGN) {
+			c = peekc;
+			peekc = IGN;
+			goto l1;
+		}
+		goto l0;
+	}
+	if(s->lexical == LNAME && (
 	    strcmp(s->name, "__hidden")      == 0 ||
 	    strcmp(s->name, "__visible")     == 0 ||
 	    strcmp(s->name, "__used")        == 0 ||
@@ -1447,6 +1557,8 @@ talph:
 	 */
 	if(s->lexical == LCONST){
 		yylval.vval = strcmp(s->name, "true") == 0;
+		if(s->name[0] == '_')
+			yylval.vval = atomorder(s->name);
 		lasttok = LCONST;
 		return LCONST;
 	}
@@ -1977,6 +2089,15 @@ struct
 
 	/* C11 _Generic type-generic selection expression */
 	"_Generic",		LGENERIC,	0,
+	"_Atomic",		LATOMIC,	0,
+	"__ATOMIC_RELAXED",	LCONST,		0,	/* atomorder() */
+	"__ATOMIC_CONSUME",	LCONST,		0,
+	"__ATOMIC_ACQUIRE",	LCONST,		0,
+	"__ATOMIC_RELEASE",	LCONST,		0,
+	"__ATOMIC_ACQ_REL",	LCONST,		0,
+	"__ATOMIC_SEQ_CST",	LCONST,		0,
+	"__builtin_types_compatible_p",	LBCOMPAT,	0,
+	"__builtin_offsetof",	LBOFFSETOF,	0,
 
 	/* C23 nullptr: null pointer constant — proper token, handled in cc.y pexpr */
 	"nullptr",		LNULLPTR,	0,
@@ -2053,7 +2174,7 @@ struct
 
 	/*
 	 * __thread / _Thread_local: thread-local storage class.
-	 * Plan 9 has no TLS; silently drop the qualifier.
+	 * There is none: yylex() reports it.
 	 */
 	"__thread",		LNAME,		0,
 	"_Thread_local",	LNAME,		0,
@@ -2307,8 +2428,10 @@ Tconv(Fmt *fp)
 
 	t = va_arg(fp->args, Type*);
 	while(t != T) {
-		if(t->garb&~GINCOMPLETE)
-			fmtprint(fp, "%s ", gnames[t->garb&~GINCOMPLETE]);
+		if(t->garb&GATOMIC)
+			fmtprint(fp, "ATOMIC ");
+		if(t->garb&~(GINCOMPLETE|GATOMIC))
+			fmtprint(fp, "%s ", gnames[t->garb&~(GINCOMPLETE|GATOMIC)]);
 		et = t->etype;
 		fmtprint(fp, "%s", tnames[et]);
 		if(et == TFUNC && (t1 = t->down) != T) {

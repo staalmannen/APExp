@@ -4,6 +4,7 @@ APE=$APEXPROOT/sys/src/ape
 
 DIRS=\
 	aio\
+	builtin\
 	complex\
 	conf\
 	ctype\

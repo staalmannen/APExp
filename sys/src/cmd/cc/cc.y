@@ -33,15 +33,17 @@ static Type *auto_deduct_type(Node*, Node*);
 %type	<sym>	ltag
 %type	<spec>	gctname gcname cname gname tname
 %type	<spec>	gctnlist gcnlist zgnlist
-%type	<type>	tlist sbody complex
+%type	<type>	tlist sbody complex btype
 %type	<tycl>	types
 %type	<node>	zarglist arglist zcexpr
+%type	<node>	asmops asmopl asmop asmclob asmclobl
 %type	<node>	name block stmnt cexpr expr xuexpr pexpr
 %type	<node>	zelist elist adecl slist uexpr string lstring
 %type	<node>	xdecor xdecor2 labels label ulstmnt
 %type	<node>	adlist autoadlist autoxdecor edecor tag qual qlist
 %type	<node>	abdecor abdecor1 abdecor2 abdecor3
 %type	<node>	zexpr lexpr init ilist forexpr
+%type	<node>	boffset
 %type	<node>	generic_assoc_list generic_assoc
 
 %left	';'
@@ -75,7 +77,7 @@ static Type *auto_deduct_type(Node*, Node*);
 %token	LNULLPTR LSTATICASSERT
 %token	LALIGNOF
 %token	LALIGNAS
-%token	LGENERIC
+%token	LGENERIC LATOMIC LATOMICT LBCOMPAT LBOFFSETOF LASM
 %%
 prog:
 |	prog xdecl
@@ -731,6 +733,66 @@ ulstmnt:
 		$$ = new(OSET, $3, Z);
 	}
 
+|	LASM '(' string ')' ';'
+	{
+		$$ = asmstmt($3, Z, Z, Z);
+		$$->xoffset = 1;	/* no operands: % is a % */
+	}
+|	LASM '(' string ':' asmops ')' ';'
+	{
+		$$ = asmstmt($3, $5, Z, Z);
+	}
+|	LASM '(' string ':' asmops ':' asmops ')' ';'
+	{
+		$$ = asmstmt($3, $5, $7, Z);
+	}
+|	LASM '(' string ':' asmops ':' asmops ':' asmclob ')' ';'
+	{
+		$$ = asmstmt($3, $5, $7, $9);
+	}
+
+asmops:
+	{
+		$$ = Z;
+	}
+|	asmopl
+
+asmopl:
+	asmop
+	{
+		$$ = new(OLIST, $1, Z);
+	}
+|	asmopl ',' asmop
+	{
+		$$ = asmappend($1, $3);
+	}
+
+asmop:
+	string '(' cexpr ')'
+	{
+		$$ = asmoperand(S, $1, $3);
+	}
+|	'[' ltag ']' string '(' cexpr ')'
+	{
+		$$ = asmoperand($2, $4, $6);
+	}
+
+asmclob:
+	{
+		$$ = Z;
+	}
+|	asmclobl
+
+asmclobl:
+	string
+	{
+		$$ = new(OLIST, $1, Z);
+	}
+|	asmclobl ',' string
+	{
+		$$ = asmappend($1, $3);
+	}
+
 zcexpr:
 	{
 		$$ = Z;
@@ -951,17 +1013,6 @@ uexpr:
 		/* _Alignof(expr): alignment of the expression's type */
 		$$ = new(OALIGNOF, $2, Z);
 	}
-|	LTYPEOF '(' cexpr ')'
-	{
-		/* typeof(expr): produce a node carrying the expression's type.
-		 * tcom() will resolve it; used with sizeof(typeof(x)) etc. */
-		$$ = new(OTYPEOF, $3, Z);
-	}
-|	LTYPEOF_UNQUAL '(' cexpr ')'
-	{
-		/* typeof_unqual(expr): produce a node for later type resolution. */
-		$$ = new(OTYPEOF_UNQUAL, $3, Z);
-	}
 
 pexpr:
 	'(' cexpr ')'
@@ -1004,6 +1055,32 @@ pexpr:
 		dodecl(NODECL, CXXX, $3, $4);
 		$$->type = lastdcl;
 	}
+|	LBCOMPAT '(' btype ',' btype ')'
+	{
+		Type *t1, *t2;
+
+		/* __builtin_types_compatible_p(type, type) */
+		t1 = $3;
+		t2 = $5;
+		$$ = new(OCONST, Z, Z);
+		$$->type = types[TINT];
+		$$->vconst = t1 != T && t2 != T && sametype(t1, t2) && !(t1->isbool ^ t2->isbool);
+	}
+|	LBOFFSETOF '(' btype ',' boffset ')'
+	{
+		Node *p;
+
+		/* __builtin_offsetof(type, member): &((type*)0)->member */
+		for(p = $5; p->left != Z; p = p->left)
+			;
+		p->op = OIND;
+		p->left = new(OCAST, new(OCONST, Z, Z), Z);
+		p->left->type = typ(TIND, $3);
+		p->left->left->type = types[TINT];
+		p->left->left->vconst = 0;
+		$$ = new(OCAST, new(OADDR, $5, Z), Z);
+		$$->type = types[TIND]->width == 8? types[TUVLONG]: types[TULONG];
+	}
 |	LGENERIC '(' expr ',' generic_assoc_list ')'
 	{
 		/*
@@ -1027,10 +1104,12 @@ pexpr:
 		&& ($1->class == CEXTERN || $1->class == CGLOBL)
 		&& gdynstk != nil && strcmp($1->sym->name, "alloca") == 0) {
 			$$ = allocanode($3);
+		} else if($1->op == ONAME && $3 != Z && strcmp($1->sym->name, "__builtin_alloca") == 0) {
+			$$ = allocanode($3);
 		} else {
 			$$ = new(OFUNC, $1, Z);
 			if($1->op == ONAME)
-			if($1->type == T)
+			if($1->type == T && !isbuiltin($1->sym->name))
 				dodecl(xdecl, CXXX, types[TINT], $$);
 			$$->right = invert($3);
 		}
@@ -1515,15 +1594,28 @@ complex:
 		 * Evaluate the expression for its type, discard the value. */
 		complex($3);
 		$$ = $3->type != T ? $3->type : types[TINT];
+		/* as with gcc: a copy of an atomic object is an ordinary one */
+		if($$->garb & GATOMIC) {
+			$$ = copytyp($$);
+			$$->garb &= ~GATOMIC;
+		}
+	}
+|	LATOMICT '(' tlist abdecor ')'
+	{
+		/* _Atomic(type) */
+		dodecl(NODECL, CXXX, $3, $4);
+		$$ = copytyp(lastdcl);
+		$$->garb |= GATOMIC;
+		atomseen = 1;
 	}
 |	LTYPEOF_UNQUAL '(' cexpr ')'
 	{
 		/* typeof_unqual(expr): strip const/volatile from top-level type. */
 		complex($3);
 		$$ = $3->type != T ? $3->type : types[TINT];
-		if($$->garb & (GCONSTNT|GVOLATILE)) {
+		if($$->garb & GQUAL) {
 			$$ = copytyp($$);
-			$$->garb &= ~(GCONSTNT|GVOLATILE);
+			$$->garb &= ~GQUAL;
 		}
 	}
 |	LTYPEOF '(' tlist abdecor ')'
@@ -1538,9 +1630,9 @@ complex:
 		/* typeof_unqual(type): strip const/volatile. */
 		dodecl(NODECL, CXXX, $3, $4);
 		$$ = lastdcl;
-		if($$->garb & (GCONSTNT|GVOLATILE)) {
+		if($$->garb & GQUAL) {
 			$$ = copytyp($$);
-			$$->garb &= ~(GCONSTNT|GVOLATILE);
+			$$->garb &= ~GQUAL;
 		}
 	}
 
@@ -1610,6 +1702,7 @@ cname:	/* class words */
 gname:	/* garbage words */
 	LCONSTNT { $$ = (Spec){0, BCONSTNT}; }
 |	LVOLATILE { $$ = (Spec){0, BVOLATILE}; }
+|	LATOMIC { $$ = (Spec){0, BATOMIC}; }
 |	LRESTRICT { $$ = (Spec){0, 0}; }
 |	LNORET { $$ = (Spec){0, BNORET}; }
 |	LINLINE { $$ = (Spec){0, BINLINE}; }
@@ -1669,6 +1762,29 @@ tag:
 		$$->xoffset = $1->offset;
 		$$->class = $1->class;
 	}
+btype:
+	tlist abdecor
+	{
+		dodecl(NODECL, CXXX, $1, $2);
+		$$ = lastdcl;
+	}
+
+boffset:
+	ltag
+	{
+		$$ = new(ODOT, new(OXXX, Z, Z), Z);
+		$$->sym = $1;
+	}
+|	boffset '.' ltag
+	{
+		$$ = new(ODOT, $1, Z);
+		$$->sym = $3;
+	}
+|	boffset '[' cexpr ']'
+	{
+		$$ = new(OIND, new(OADD, $1, $3), Z);
+	}
+
 ltag:
 	LNAME
 |	LTYPE
@@ -1749,9 +1865,9 @@ generic_ctrl_type(Type *t)
 	if(t->etype == TFUNC)
 		return typ(TIND, t);
 	/* strip qualifiers for matching */
-	if(t->garb & (GCONSTNT|GVOLATILE)) {
+	if(t->garb & GQUAL) {
 		Type *u = copytyp(t);
-		u->garb &= ~(GCONSTNT|GVOLATILE);
+		u->garb &= ~GQUAL;
 		return u;
 	}
 	return t;
@@ -1791,9 +1907,9 @@ generic_select(Node *ctrl, Node *list)
 		if(sametype(ct, assoc->type))
 			return assoc->left;
 		/* Also match with qualifiers stripped from assoc type */
-		if(assoc->type->garb & (GCONSTNT|GVOLATILE)) {
+		if(assoc->type->garb & GQUAL) {
 			Type *u = copytyp(assoc->type);
-			u->garb &= ~(GCONSTNT|GVOLATILE);
+			u->garb &= ~GQUAL;
 			if(sametype(ct, u))
 				return assoc->left;
 		}
@@ -1848,9 +1964,9 @@ auto_deduct_type(Node *initn, Node *xdcor)
 	if(t->etype == TARRAY)
 		t = typ(TIND, t->link);
 	/* strip top-level const/volatile per C23 §6.7.10.2 */
-	if(t->garb & (GCONSTNT|GVOLATILE)) {
+	if(t->garb & GQUAL) {
 		t = copytyp(t);
-		t->garb &= ~(GCONSTNT|GVOLATILE);
+		t->garb &= ~GQUAL;
 	}
 	/* strip TIND layers to match the declarator's pointer depth */
 	depth = dcl_ind_depth(xdcor);

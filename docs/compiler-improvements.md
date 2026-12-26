@@ -98,8 +98,8 @@ file(s) it touches and any traps worth remembering.
 | `typeof`/`__typeof__` | `lex.c` LTYPEOF; `cc.y`; `com.c`; `sub.c` | Was silently swallowed before (see below) |
 | `_Alignof`/`__alignof__` | `lex.c` LALIGNOF; `cc.y`; `com.c` | Was swallowed; now returns `align(1,T,Ael1)` |
 | `[[attributes]]` | `lex.c` case `'['` | Depth-counts `[[` to `]]`; ignores content |
-| `__builtin_*` | `lex.c` swallow block | Swallows argument list; returns LCONST 0 |
-| `_Atomic`/`__atomic_*` | `lex.c` drop-silently | Dropped like `__thread` |
+| `__builtin_*`, `__atomic_*`, `__sync_*` | `builtin.c`; libap `builtin/` | Since 0.8; they were the constant 0. An unknown one is an error |
+| `_Atomic` | `cc.y`, `builtin.c` `atomas()`/`atomreads()` | A qualifier since 0.8; it was dropped. `__thread` is an error |
 | `_Generic` | `lex.c` LGENERIC; `cc.y` | See §_Generic below |
 | `#elifdef`/`#elifndef` | `cpp/cpp.h`; `cpp/nlist.c`; `cpp/cpp.c` | Also fixed skipping-block dispatch |
 | `static_assert` (C23 spelling) | `lex.c` | Alias for `_Static_assert` |
@@ -176,7 +176,7 @@ types in `rsametype()` — see Part XII.)
 | `typeof_unqual` | `lex.c` LTYPEOF_UNQUAL; `cc.y`; `com.c` | Now properly strips const/volatile qualifiers |
 | `__VA_OPT__` | `macro.c` `substargs` | Fully compliant C23/C++20 implementation |
 | `_Alignas` in declarations | `cc/dcl.c` `adecl()`, `sualign()` | Layout effect done: struct members + auto vars; `LALIGN` token in `cc.y` |
-| `_Atomic` / `stdatomic.h` | `lex.c` drop qualifier; `sys/include/ape/stdatomic.h` | Header provides non-atomic typedefs + Plan9 spinlock-based ops |
+| `_Atomic` / `stdatomic.h` | `cc/builtin.c`; `sys/include/ape/stdatomic.h` | Done in 0.8, for integers and pointers |
 | `constexpr` objects (C23) | Done — mapped to `LCONSTNT` (const qualifier) in `lex.c` |
 | `auto` type deduction (C23) | Done — implemented in `cc.y` `autoadlist` rule |
 
@@ -256,18 +256,11 @@ These are listed roughly in order of difficulty and anticipated impact.
 - `LALIGN` token added to the grammar.
 `_Alignof` (the query) was already done; `_Alignas` now completes the pair.
 
-### 3. `_Atomic` / stdatomic.h — PARTIAL (2026-05)
+### 3. `_Atomic` / stdatomic.h — DONE (0.8)
 
-`_Atomic` is still dropped as a qualifier. `<stdatomic.h>` now exists at
-`sys/include/ape/stdatomic.h` providing:
-- `_Atomic(T)` as a no-op macro (typedef equivalent)
-- `atomic_*` type aliases for all C11 atomic types
-- `atomic_load`, `atomic_store`, `atomic_exchange` backed by Plan9 spinlocks
-- `atomic_compare_exchange_strong/weak` with spinlock-based CAS emulation
-- `atomic_fetch_add/sub/and/or/xor` operations
-- `ATOMIC_FLAG_INIT`, `atomic_flag_test_and_set`, `atomic_flag_clear`
-This satisfies portable code that uses atomics for documentation and basic
-coordination; genuine lock-free algorithms are not supported.
+A qualifier, and `<stdatomic.h>` on top of compiler builtins; `docs/notes/kencc.md`.
+Integers and pointers only: `op=` on an `_Atomic double` and assigning a whole `_Atomic`
+struct are errors. All architectures but 386 and amd64 go through one lock.
 
 ### 4. Digit separators in float exponent (casep loop)
 
@@ -448,7 +441,7 @@ integration with the compiler's code-generation backend.
 | **`_Alignas`** | C11 | Medium | High | Requires `sualign` struct-layout and local frame offset updates. |
 | **`auto`** | C23 | High | High | **Done** — `autoadlist` rule in `cc.y`. |
 | **`constexpr`** | C23 | Low | Medium | **Done** — mapped to `const` in `lex.c`. |
-| **`_Atomic` / CAS** | C11 | High | High | Requires mapping to libap atomics or backend intrinsics. |
+| **`_Atomic` / CAS** | C11 | High | High | Done in 0.8: `cc/builtin.c`. |
 
 ### Technical Analysis
 
@@ -466,7 +459,7 @@ integration with the compiler's code-generation backend.
     challenge is managing the `static`-like linkage for file-scope `constexpr`.
     This is generally lower impact than `_Alignas` or `auto`.
 
-4.  **`_Atomic` Operations (Priority 4)**: A full `stdatomic.h` implementation
+4.  **`_Atomic` Operations (Priority 4; done in 0.8)**: A full `stdatomic.h` implementation
     requires backend support for CAS (Compare-and-Swap) instructions. Without
     it, atomic operations must be stubbed or implemented via memory barriers
     (which are also incomplete). This is high-effort but necessary for
@@ -815,58 +808,30 @@ will pinpoint the exact code path that set the wrong target.
 
 ## Part XV — What to do next (0.8)
 
-### 1. `sizeof` should be a `size_t`
+### 1. `sizeof` is a `size_t`: done
 
-It is 32 bits on the 64-bit targets. That has broken php (every `exit()`) and ocaml
-(two addresses), always in silence, and it is the one known fault that makes correct C
-wrong on amd64. The cost is `printf("%d", sizeof x)`, which the format check of `-F`
-should find (to be tried); so: warn first, build the tree, correct what it names, then change
-`cc/com.c`. `docs/notes/kencc.md` has the tests to run.
+For `pcc`, on the 64-bit targets. `docs/notes/kencc.md`, `sizeof-test.c`.
 
 ### 2. 8c: done
 
 `-0.0`, `-x`, complex numbers, rounding to `float`, `alloca` and VLAs, and an index of
 64 bits: all found by the first 386 programs. `docs/notes/0.8-log.md`.
 
-### 3. GNU's builtins
+### 3. GNU's builtins: done
 
-`__builtin_bswap*`, `clz`, `ctz`, `popcount`, `add_overflow` and `__atomic_*`/`__sync_*`
-are named by 5 to 22 packages in `external/`, and kencc has none but `__builtin_expect`.
-Nearly all of those test for GCC first and have another way, so they build; the gain is
-`<stdbit.h>`, `<stdckdint.h>` and fewer patches. Most can be libap functions behind a
-macro. `<stdatomic.h>` works through a lock around `tas()`; a compare-and-swap
-instruction would make it faster and right between processes.
+`cc/builtin.c`, `builtin-test.c`, `atomic-test.c`; `docs/notes/kencc.md` lists what there is.
+Not there, and an error: `__builtin_frame_address`/`return_address`, `va_arg_pack`, the
+rotates, vectors. `__has_builtin` is not defined on purpose: with it every package would
+change to arms that nobody has tried here. Turning it on is a round of its own.
 
-### 4. `asm` with operands
+### 4. `asm` with operands: done on amd64 and 386
 
-**Possible, and simpler here than in most compilers.** `asmout-sweep.py`'s count is 433 uses
-with an output in `external/`: 302 sit behind a test for GCC, and none is compiled now,
-so nothing in the tree waits for it. They are mostly `cpuid`, `rdtsc`, `bswap`,
-rotations and locked instructions.
-
-GCC must fit an `asm` between live registers. kencc keeps nothing in a register over a
-call, so an `asm` can BE a call, and the list of what it destroys can be ignored:
-
-1. `cc` parses `asm(template : outputs : inputs : clobbers)` into a node.
-2. It writes the body as a function of its own: load the inputs from the frame into the
-   registers that the constraints name (`a b c d S D`, `r` and `q` from what is left,
-   `0`-`9` as the same one, `m` by address, `i` as the constant), the template with
-   `%0`, `%k1`, `%[name]` replaced, and store the outputs.
-3. The template is GAS syntax, so the body goes through `ape/cmd/as` to `6a`, and `pcc`
-   links that object with the C one (`ld -r` is not there: a second `.6`, or an archive).
-4. The use becomes a call with the addresses of the outputs and the values of the inputs.
-
-Not to be had this way: `asm goto`, an `asm` that uses the caller's stack pointer or
-return address, and speed: a call is slower than one `bswap`. An empty `asm` is already
-taken for what it is. `ape/cmd/as` needs its three known faults fixed first
-(`docs/releases/0.6.md`). To begin with, amd64 and the constraints of php's and
-libwebp's headers would do as a test.
-
-**Do it after 1 to 3**: today it unblocks no package, and the refusal with an output
-(`asmout-probe.c`) is loud.
+`cc/gasm.c` and `cc/x86enc.c`; `asm-test.c`, `asm-xcheck.sh`; `docs/notes/kencc.md`. The
+other architectures still refuse an `asm` with an output and skip the rest; they need an
+assembler of their own in place of `x86enc.c`, and what the constraints mean there.
 
 ### 5. Smaller
 
-`__thread` is dropped without a word and should at least warn; `__attribute__((weak))`
+`__thread` is an error since 0.8 (it was dropped without a word); `__attribute__((weak))`
 in place of `-C`; `static inline` runs on amd64 since 0.7 and expands nothing in `1c`
 and `2c`; `typeof_unqual`.

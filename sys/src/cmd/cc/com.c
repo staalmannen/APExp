@@ -79,6 +79,8 @@ complex1(Node *n, int test)
 			prtree(n, "pre complex");
 	if(tcom(n))
 		return;
+	if(atomseen)
+		atomreads(n, 0);
 	if(test && n->type != T && iscmplx(n->type->etype)) {
 		t = new1(OXXX, Z, Z);
 		*t = *n;
@@ -321,6 +323,36 @@ tcomo(Node *n, int f)
 	n->addable = 0;
 	l = n->left;
 	r = n->right;
+
+	if(atomseen)
+	switch(n->op) {
+	case OAS:
+	case OASADD:
+	case OASSUB:
+	case OASMUL:
+	case OASLMUL:
+	case OASDIV:
+	case OASLDIV:
+	case OASMOD:
+	case OASLMOD:
+	case OASAND:
+	case OASOR:
+	case OASXOR:
+	case OASASHL:
+	case OASASHR:
+	case OASLSHR:
+	case OPREINC:
+	case OPREDEC:
+	case OPOSTINC:
+	case OPOSTDEC:
+		o = atomas(n);
+		if(o < 0)
+			goto bad;
+		if(o > 0)
+			return tcomo(n, f);
+		l = n->left;
+		break;
+	}
 
 	switch(n->op) {
 	default:
@@ -1078,13 +1110,8 @@ tcomo(Node *n, int f)
 		n->op = OCONST;
 		n->left = Z;
 		n->right = Z;
-		/* Plan9: long is always 32-bit, even on amd64.  sizeof must return
-		 * TULONG (unsigned long, 32-bit) so it matches the ABI width of
-		 * every long/int parameter without corrupting the call stack.
-		 * Assignments to size_t (uvlong, 64-bit) zero-extend automatically
-		 * at the call site when the prototype is visible. */
 		n->vconst = convvtox(n->type->width, TULONG);
-		n->type = types[TULONG];
+		n->type = sizetype();
 		break;
 
 	case OTYPEOF:
@@ -1108,9 +1135,9 @@ tcomo(Node *n, int f)
 
 		if(n->op == OTYPEOF_UNQUAL) {
 			/* Strip top-level const/volatile qualifiers */
-			if(n->type->garb & (GCONSTNT|GVOLATILE)) {
+			if(n->type->garb & GQUAL) {
 				n->type = copytyp(n->type);
-				n->type->garb &= ~(GCONSTNT|GVOLATILE);
+				n->type->garb &= ~GQUAL;
 			}
 		}
 
@@ -1147,7 +1174,7 @@ tcomo(Node *n, int f)
 		n->left = Z;
 		n->right = Z;
 		n->vconst = align(1, n->type, Ael1);
-		n->type = types[TULONG];
+		n->type = sizetype();
 		break;
 
 	case OALLOCA:
@@ -1157,6 +1184,11 @@ tcomo(Node *n, int f)
 		break;
 
 	case OFUNC:
+		if(l->op == ONAME && l->type == T && isbuiltin(l->sym->name)) {
+			if(builtin(n))
+				goto bad;
+			return tcomo(n, f);
+		}
 		o = tcomo(l, 0);
 		if(o)
 			goto bad;

@@ -318,6 +318,9 @@ translation units each carrying a type entry and gdb taking one.
 **Read a size out of ONE object, never out of a link of many**, and a
 size that disagrees with a number already written down is the
 instrument's bug until proved otherwise.
+**Since 0.8 amd64 and 386 have `asm` statements** (`asm-test.c`), so `asmout-probe` compiles there
+and is refused on the others.
+
 `asmout-sweep.py` is the companion to `asmout-probe`/`asmok-probe` and
 answers the question making the compiler STRICTER creates: *where
 would the next full build now stop?* 403 GNU extended asm sites with

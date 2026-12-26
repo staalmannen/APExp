@@ -12,6 +12,8 @@ OFILES=\
 	reg.$O\
 	peep.$O\
 	pgen.$O\
+	gasm.$O\
+	x86enc.$O\
 	pswt.$O\
 	machcap.$O\
 	div.$O\

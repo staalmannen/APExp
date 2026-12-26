@@ -72,9 +72,7 @@ typedef unsigned int wchar_t;
  * keeps NORET from the first and compares the second without it. A
  * distinct name cannot collide with anything, whichever order the
  * headers are read in, and __ape_unreachable() in libap does the
- * abort(). Better than __builtin_unreachable(), which pcc swallows into
- * a constant -- a no-op that neither traps nor tells the optimiser
- * anything.
+ * abort(), as __builtin_unreachable() does.
  *
  * C++ has std::unreachable and no _Noreturn, so the block sits outside
  * it.

@@ -154,7 +154,8 @@ case "${1:-}" in
 		test -x "$OUT/bin/$d" || { echo "hostkencc: $d not built"; rc=1; continue; }
 		line="$d"
 		for f in $probes; do
-			m=$("$OUT/bin/$d" -c -I "$HERE/plan9" -o /dev/null "$HERE/../$f.c" 2>&1 | head -1)
+			# not /dev/null: a compiler that fails REMOVES its output file
+			m=$("$OUT/bin/$d" -c -I "$HERE/plan9" -o "$OUT/probe.null" "$HERE/../$f.c" 2>&1 | head -1)
 			line="$line  $f:${m:-ok}"
 		done
 		echo "hostkencc: $line"

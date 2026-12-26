@@ -120,6 +120,8 @@ codgen(Node *n, Node *nn)
 		(*gdynstk)(sp);
 	dynstack = 0;
 	dwtypes_emit_func(n1->sym);
+	if(asmdone != nil)
+		(*asmdone)();
 }
 
 /*

@@ -1,4 +1,7 @@
 /*
+ * SINCE 0.8 amd64 AND 386 HAVE asm STATEMENTS (asm-test.c), AND THIS COMPILES
+ * THERE.  What follows is about the other architectures.
+ *
  * asmout-probe.c -- an `__asm__' with an OUTPUT operand must not compile.
  *
  *	pcc -c asmout-probe.c	# MUST FAIL, naming the output operand

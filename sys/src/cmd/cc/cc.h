@@ -163,6 +163,8 @@ struct	Sym
 	char	*name;
 	ushort	block;
 	ushort	sueblock;
+	ushort	asmblock;	/* block of the declaration ... */
+	char*	asmreg;		/* ... with asm("register") */
 	char	class;
 	char	sym;
 	char	aused;
@@ -458,6 +460,7 @@ enum
 	CGVOLATILE,
 	CGNORET,
 	CGINLINE,
+	CGATOMIC,
 	NCGTYPE,
 
 	TRUNE	= sizeof(Rune)==4? TUINT: TUSHORT,
@@ -484,9 +487,11 @@ enum
 	GCONSTNT	= 1<<0,
 	GVOLATILE	= 1<<1,
 	GNORET		= 1<<2,
-	NGTYPES		= 1<<4,
+	NGTYPES		= 1<<4,	/* names; Tconv() does GATOMIC */
 
 	GINCOMPLETE	= 1<<3,
+	GATOMIC		= 1<<4,
+	GQUAL		= GCONSTNT|GVOLATILE|GATOMIC,
 };
 enum
 {
@@ -530,13 +535,14 @@ enum
 	BVOLATILE	= 1L<<CGVOLATILE,
 	BNORET		= 1L<<CGNORET,
 	BINLINE		= 1L<<CGINLINE,
+	BATOMIC		= 1L<<CGATOMIC,
 
 	BINTEGER	= BCHAR|BUCHAR|BSHORT|BUSHORT|BINT|BUINT|
 				BLONG|BULONG|BVLONG|BUVLONG,
 	BNUMBER		= BINTEGER|BFLOAT|BDOUBLE,
 
 	BCLASS		= BAUTO|BEXTERN|BSTATIC|BTYPEDEF|BTYPESTR|BREGISTER,
-	BGARB		= BCONSTNT|BVOLATILE|BNORET
+	BGARB		= BCONSTNT|BVOLATILE|BNORET|BATOMIC
 
 	/*
 	 * BINLINE is in neither: it says something about a
@@ -719,6 +725,9 @@ EXTERN	int	fproundflg;
 EXTERN	int	profileflg;
 EXTERN	int	ncontin;
 EXTERN	int	newvlongcode;
+EXTERN	int	atomseen;	/* there is an _Atomic object */
+EXTERN	int	(*asmcalls)(Node*);	/* asm statements: gasm.c, or nil */
+EXTERN	void	(*asmdone)(void);	/* after a function */
 EXTERN	int	canreach;
 EXTERN	int	warnreach;
 EXTERN	Bits	zbits;
@@ -943,6 +952,7 @@ int	stcompat(Node*, Type*, Type*, long[]);
 int	tcompat(Node*, Type*, Type*, long[]);
 void	tinit(void);
 Type*	typ(int, Type*);
+Type*	sizetype(void);
 Type*	copytyp(Type*);
 void	typeext(Type*, Node*);
 void	typeext1(Type*, Node*);
@@ -1022,6 +1032,14 @@ long	maxround(long, long);
 long	globwidth(Sym*);
 void	gvlalloc(Type*, Node*);	/* emit runtime stack alloc for a VLA */
 Node*	allocanode(Node*);
+int	atomas(Node*);
+int	atomorder(char*);
+void	atomreads(Node*, int);
+int	builtin(Node*);
+int	isbuiltin(char*);
+Node*	asmstmt(Node*, Node*, Node*, Node*);
+Node*	asmappend(Node*, Node*);
+Node*	asmoperand(Sym*, Node*, Node*);
 Node*	vlainit(Node*);
 void	gvla_prologue(void);	/* save frame pointer before first VLA */
 void	gvla_epilogue(void);	/* restore SP from frame pointer */
