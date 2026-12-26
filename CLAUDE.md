@@ -268,6 +268,8 @@ conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
 operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
 old compiler refuses the file*, so the first result is whether it compiles).
+**`builtin-test`** and **`atomic-test`** (GNU's builtins and `_Atomic`: `cc/builtin.c`;
+every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-atomics.js`).
 **`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
 storage; `-D__thread=` shares the variable on purpose. gcc fails three).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not

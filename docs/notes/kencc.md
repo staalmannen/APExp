@@ -78,8 +78,7 @@ All C99 items are implemented. Key patches in `sys/src/cmd/cc/`:
 | `typeof`/`__typeof__` | `lex.c` LTYPEOF, `cc.y`, `com.c`, `sub.c` | Was SILENTLY SWALLOWED before — corrupted all __typeof__ uses |
 | `_Alignof`/`__alignof__` | `lex.c` LALIGNOF, `cc.y`, `com.c` | Was swallowed; now returns align(1,T,Ael1) |
 | `[[attributes]]` | `lex.c` case '[' | Depth-counts [[ to ]] |
-| `__builtin_*` | `lex.c` | Swallows args, returns LCONST 0 |
-| `_Atomic`/`__atomic` | `lex.c` drop-silently | Dropped |
+| `__builtin_*`, `__atomic_*`, `__sync_*`, `_Atomic` | `builtin.c` | See the last section |
 | `_Generic` | `lex.c` LGENERIC, `cc.y` | See _Generic section below |
 | `#elifdef`/`#elifndef` | `cpp/cpp.h`, `cpp/nlist.c`, `cpp/cpp.c` | Also fixed skipping-block dispatch |
 | `static_assert` | `lex.c` | C23 alias for _Static_assert |
@@ -134,13 +133,13 @@ token. Two grammar contexts:
 
 **Done:** `_Static_assert`, `nullptr`, `[[attributes]]`, `#elifdef`/`#elifndef`,
 `_Alignof`/`_Alignas`(query), `_Generic`, `typeof`, `static_assert`, `alignof`,
-anonymous structs/unions, digit separators (all 8 loops), `__builtin_*` swallowing,
+anonymous structs/unions, digit separators (all 8 loops), `__builtin_*`, `_Atomic`,
 `auto` type deduction.
 
 **Not yet done (priority order):**
 1. `typeof_unqual` qualifier stripping (currently alias)
 2. `_Alignas` in declarations (layout effect; `_Alignof` query works)
-3. `_Atomic` full stdatomic.h (currently dropped as qualifier)
+3. `_Atomic`: done in 0.8
 4. `_Generic` is done; `tgmath.h` now exists using it
 5. Digit separators in float exponent (casep loop) — verify
 6. `constexpr` objects (C23)
@@ -3767,4 +3766,44 @@ meant. In the default build only libedg says it, for the list of destructors of
 error. Tcl, chicken, php and perl have the word in arms that are not taken here.
 `tls-test.sh`; it fails three times on gcc, which has the storage.
 
-`_Atomic` is still dropped in silence, and `x++` on such a variable is not atomic.
+## GNU's builtins and `_Atomic`: `cc/builtin.c`
+
+The lexer replaced every `__builtin_x(...)` by the constant 0 and dropped `_Atomic`. So
+`if(__builtin_expect(p != 0, 1))` was never taken, `__builtin_clz(x)` was 0, and `x++` on an
+atomic object was three instructions. Packages were saved by asking for `__GNUC__` first.
+`<stdatomic.h>` had a second fault: whatever was not a `long long` went to a function for
+`int`, so an atomic byte was written with its three neighbours, and a pointer on amd64 by
+half. quickts does JavaScript's `Atomics` that way.
+
+**Where it is.** The grammar leaves the call of an undeclared `__builtin_x` alone and
+`tcomo()` hands it to `builtin()`, which puts a constant, an expression or a call of a
+function in `lib/ap/builtin` in its place. All ten compilers have it, since only `cc/`
+changed. Arguments have been through `tcom()` by then and stand behind an `ODOTDOT`, which
+is how one says "not twice".
+
+- Constants of constant arguments: `clz`, `ctz`, `popcount`, `parity`, `ffs`, `bswap`,
+  `constant_p`, `choose_expr`, `types_compatible_p`, `offsetof`.
+- `{add,sub,mul}_overflow`, with `_p` and the `s`/`u`/`l`/`ll` forms: any mix of types, as gcc.
+- `expect` is its first argument, of its own type (gcc's is a `long`, which here has 32 bits).
+- `unreachable` and `trap` are `abort()`.
+- `isnan`, `isinf`, `isfinite`, `signbit`, `inf`, `nan`: calls, so not for an initialiser.
+- `__builtin_memcpy` and other functions of the library, without the header.
+- `__atomic_*`, `__sync_*`, and clang's `__c11_atomic_*`, which `<stdatomic.h>` is made of.
+- **Anything else is an error**, where it was 0.
+
+**`_Atomic`** is a bit in `garb`, as `const` is. `x = v`, `x op= v` and `++` become one call
+(`atomas()`), and so does reading `x` (`atomreads()`): `volatile` means little to `6c`, which
+keeps an external in a register over a loop, and a 32-bit machine reads 64 bits in halves. Everything
+is made of compare and swap: `CMPXCHG` on amd64 and 386 (`arch/*/atomcas.s`), one lock on
+the others. `op=` on an atomic `double` and an atomic struct are errors.
+
+gcc does not scale `atomic_fetch_add()` on a pointer. C11 and clang do, and so does this.
+
+**`(__typeof__(x))~y` did not parse**: the grammar also had `typeof(x)` as an expression,
+which it never is. Those two rules are gone, and the six reduce/reduce conflicts with them.
+
+**386's `sizeof-test` failed once**: the rule that an enum constant which fits an `int` is
+an `int` asked for a 64-bit type, and `sizeof` has 32 bits there.
+
+`builtin-test.c`, `atomic-test.c`: 0 failures with gcc, and on 9front for amd64 and 386.
+kc and vc compile the calls no better than any other 64-bit argument (`docs/releases/0.6.md`).

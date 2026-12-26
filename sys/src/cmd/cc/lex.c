@@ -1284,8 +1284,11 @@ talph:
 		peekc = IGN;
 		if(ac == IGN)
 			ac = GETC();
-		while(ac == ' ' || ac == '\t')
+		while(ac == ' ' || ac == '\t' || ac == '\n') {
+			if(ac == '\n')
+				lineno++;
 			ac = GETC();
+		}
 		peekc = ac;
 		lasttok = ac == '('? LATOMICT: LATOMIC;
 		return lasttok;
@@ -2320,9 +2323,10 @@ Tconv(Fmt *fp)
 
 	t = va_arg(fp->args, Type*);
 	while(t != T) {
-		if(t->garb&~GINCOMPLETE)
-			fmtprint(fp, "%s%s ", t->garb&GATOMIC? "ATOMIC ": "",
-				t->garb&~(GINCOMPLETE|GATOMIC)? gnames[t->garb&~(GINCOMPLETE|GATOMIC)]: "");
+		if(t->garb&GATOMIC)
+			fmtprint(fp, "ATOMIC ");
+		if(t->garb&~(GINCOMPLETE|GATOMIC))
+			fmtprint(fp, "%s ", gnames[t->garb&~(GINCOMPLETE|GATOMIC)]);
 		et = t->etype;
 		fmtprint(fp, "%s", tnames[et]);
 		if(et == TFUNC && (t1 = t->down) != T) {
