@@ -1274,33 +1274,21 @@ talph:
 		return LSTRING;
 	}
 	/*
-	 * GCC __builtin_* functions: swallow the entire call and
-	 * substitute a zero constant.  This handles the common cases:
-	 *   __builtin_expect(x, v)         -> 0  (branch prediction hint)
-	 *   __builtin_types_compatible_p() -> 0  (type query)
-	 *   __builtin_offsetof(T,m)        -> 0  (use offsetof macro instead)
-	 *   __builtin_unreachable()        -> 0  (hint, no effect)
-	 * For __builtin_va_* the <stdarg.h> macros handle them before we see them.
+	 * `_Atomic(' is a type, any other _Atomic a qualifier.
+	 * __builtin_* and __atomic_* are names here; see builtin.c.
 	 */
-	if(s->lexical == LNAME && strncmp(s->name, "__builtin_", 10) == 0) {
-		int ac, depth;
-		do { ac = GETC(); } while(ac == ' ' || ac == '\t');
-		if(ac == '(') {
-			depth = 1;
-			while(depth > 0) {
-				ac = GETC();
-				if(ac == EOF) break;
-				if(ac == '(') depth++;
-				else if(ac == ')') depth--;
-				else if(ac == '\n') lineno++;
-			}
-		} else {
-			unget(ac);
-		}
-		/* return integer constant 0 in place of the builtin call */
-		yylval.vval = 0;
-		strcpy(symb, "0");
-		return LCONST;
+	if(s->lexical == LATOMIC) {
+		int ac;
+
+		ac = peekc;
+		peekc = IGN;
+		if(ac == IGN)
+			ac = GETC();
+		while(ac == ' ' || ac == '\t')
+			ac = GETC();
+		peekc = ac;
+		lasttok = ac == '('? LATOMICT: LATOMIC;
+		return lasttok;
 	}
 
 	/*
@@ -1379,8 +1367,6 @@ talph:
 		goto l0;
 	}
 	if(s->lexical == LNAME && (
-	    strcmp(s->name, "_Atomic")       == 0 ||
-	    strcmp(s->name, "__atomic")      == 0 ||
 	    strcmp(s->name, "__hidden")      == 0 ||
 	    strcmp(s->name, "__visible")     == 0 ||
 	    strcmp(s->name, "__used")        == 0 ||
@@ -1463,6 +1449,8 @@ talph:
 	 */
 	if(s->lexical == LCONST){
 		yylval.vval = strcmp(s->name, "true") == 0;
+		if(s->name[0] == '_')
+			yylval.vval = atomorder(s->name);
 		lasttok = LCONST;
 		return LCONST;
 	}
@@ -1993,6 +1981,15 @@ struct
 
 	/* C11 _Generic type-generic selection expression */
 	"_Generic",		LGENERIC,	0,
+	"_Atomic",		LATOMIC,	0,
+	"__ATOMIC_RELAXED",	LCONST,		0,	/* atomorder() */
+	"__ATOMIC_CONSUME",	LCONST,		0,
+	"__ATOMIC_ACQUIRE",	LCONST,		0,
+	"__ATOMIC_RELEASE",	LCONST,		0,
+	"__ATOMIC_ACQ_REL",	LCONST,		0,
+	"__ATOMIC_SEQ_CST",	LCONST,		0,
+	"__builtin_types_compatible_p",	LBCOMPAT,	0,
+	"__builtin_offsetof",	LBOFFSETOF,	0,
 
 	/* C23 nullptr: null pointer constant — proper token, handled in cc.y pexpr */
 	"nullptr",		LNULLPTR,	0,
@@ -2324,7 +2321,8 @@ Tconv(Fmt *fp)
 	t = va_arg(fp->args, Type*);
 	while(t != T) {
 		if(t->garb&~GINCOMPLETE)
-			fmtprint(fp, "%s ", gnames[t->garb&~GINCOMPLETE]);
+			fmtprint(fp, "%s%s ", t->garb&GATOMIC? "ATOMIC ": "",
+				t->garb&~(GINCOMPLETE|GATOMIC)? gnames[t->garb&~(GINCOMPLETE|GATOMIC)]: "");
 		et = t->etype;
 		fmtprint(fp, "%s", tnames[et]);
 		if(et == TFUNC && (t1 = t->down) != T) {

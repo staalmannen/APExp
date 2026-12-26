@@ -23,6 +23,7 @@ OFILES=\
 	vla.$O\
 	dwtypes.$O\
 	inl.$O\
+	builtin.$O\
 
 HFILES=cc.h\
 	compat.h\
