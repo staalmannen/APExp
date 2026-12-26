@@ -11,6 +11,7 @@ OFILES=\
 	pthread_sched.$O\
 	_condwait.$O\
 	_pthread.$O\
+	_stack.$O\
 	cond_broadcast.$O\
 	cond_destroy.$O\
 	cond_init.$O\

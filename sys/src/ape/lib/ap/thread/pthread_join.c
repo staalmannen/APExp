@@ -1,6 +1,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include <errno.h>
+#include <stdlib.h>
 #include "lib.h"
 
 int
@@ -26,6 +27,7 @@ pthread_join(pthread_t t, void **ret)
 			r = priv->cancelled ? 0 : ESRCH;
 			if(ret != NULL)
 				*ret = PTHREAD_CANCELED;
+			free(priv->stk);
 			_pthreadfree(priv);
 			return r;
 		}

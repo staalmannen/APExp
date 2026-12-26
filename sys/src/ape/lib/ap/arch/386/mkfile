@@ -23,6 +23,7 @@ OFILES=\
 	strlen.$O\
 	tas.$O\
 	ucontext.$O\
+	onstack.$O\
 	vlop.$O\
 	vlrt.$O\
 # lib9\

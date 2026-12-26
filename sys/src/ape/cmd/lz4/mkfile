@@ -25,8 +25,8 @@ LD=pcc
 # <pthread> support.  Can't be reliably and portably tested at source
 # code level").
 #
-# It is not caution: the threaded DECODER cannot work on this platform
-# as written.  `lz4io.c:2104-2106' declares `filesize', `lastStatus'
+# It is not caution: the threaded DECODER cannot work without shared
+# stacks, which only amd64 and 386 have (0.8, lib/ap/thread/_stack.c).  `lz4io.c:2104-2106' declares `filesize', `lastStatus'
 # and `storedSkips' as LOCALS and hands all three to the worker BY
 # ADDRESS, and `lib/ap/thread/pthread_create.c' rforks RFMEM, which
 # shares data, bss and the heap and NOT the stack -- so the worker's

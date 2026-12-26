@@ -338,15 +338,10 @@ everything), `pthread-test` (**the one test here
 that can HANG, so the only one that arms a `SIGALRM`** — a thread must
 reach its start routine and `pthread_cond_timedwait` must actually
 wait; the two are different bugs and the sections are split so),
-`pthread-stack-test` (**EXPECTED TO FAIL ON APExp TODAY, 1 failure,
-and that is the point**: a thread's store through a pointer to the
-CREATOR'S STACK is invisible, because RFMEM shares data, bss and the
-heap and not the stack. *Sections 1 and 2 are bss and heap controls
-that must PASS*, since a lone section-3 failure reads equally as
-"threads do not share memory" or "the function never ran" — both of
-which this tree has had — and the worker reads its own store BACK, so
-"the write did not happen" and "the write went somewhere else" are
-different outputs. 0 on glibc), `poll-test` (the count is
+`pthread-stack-test` (all threads see each other's stacks, on amd64 and 386 since 0.8, and
+what that could break: errno, recursion, fork, signals in several threads; elsewhere 3c fails.
+Sections 1 and 2 are controls),
+`poll-test` (the count is
 of pollfd ENTRIES, a negative fd is ignored, a closed one is POLLNVAL —
 the two rules whose absence makes a `while(poll())` caller SPIN),
 `ucontext-test` (**the one test here with a REAL REFERENCE
@@ -3840,20 +3835,11 @@ the index, so that nothing here is a surprise.
 - `RFCENVG`, `RFCNAMEG` and `RFCFDG` create **empty** groups; the `C` is
   *clear*. `RFENVG`, `RFNAMEG` and `RFFDG` are the ones that copy. So
   `execve` has no environment at all after its first line.
-- **A THREAD DOES NOT SHARE THE CREATOR'S STACK**, measured
-  (`pthread-stack-test`): `pthread_create` rforks `RFMEM`, which
-  shares data, bss and the heap, while `dupseg()` gives `SG_STACK` a
-  NEW segment whatever RFMEM says. POSIX requires the whole address
-  space, so **`&local` is the one kind of address that silently means
-  a different object in the two threads** -- and handing a worker
-  `&result` is the ordinary way to get an answer out of one. The
-  symptom is a value that keeps its initial contents with no error
-  from anywhere: lz4's `lastStatus` stayed 1 and its `filesize` stayed
-  0 while the decompressed bytes were perfect. *Nothing diagnoses
-  this; sections 1 and 2 of the test are the controls that make the
-  stack the finding rather than "threads are broken".* Fixing it means
-  every thread INCLUDING main running on a stack allocated from the
-  shared segment; in 0.6's inventory, not attempted.
+- **`rfork(RFMEM)` copies the stack segment.** On amd64 and 386 libap runs main and the
+  threads on shared memory instead, in a program that links `pthread_create`
+  (`thread/_stack.c`); the kernel's stack is what a thread has for itself: `errno`,
+  `_privates`, `_notestk`. On the other architectures `&local` still names another object in
+  another thread, without a diagnostic.
 - **NATIVE kencc rounds EVERY struct's size up to 8, and aligns a
   nested struct member to 8 too** (`6c/swt.c`'s `align()`, cases
   `Asu2` and `Ael1`), so `sizeof(struct{char a[500];})` is **504**.

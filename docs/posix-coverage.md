@@ -23,10 +23,10 @@ group or user (EINVAL); `getsid` answers the process group; `lockf` locks nobody
 out, as `fcntl`; `mkfifoat` is ENOSYS; a lock cannot be `PROCESS_SHARED`, robust or
 priority-inheriting (ENOTSUP); `pthread_mutex_timedlock` and the timed rwlocks try
 again every 10 ms at most; `pselect` can notice a signal up to a second late;
-`uselocale` is one for all threads.
+`uselocale` is one for all threads; a thread's stack has no guard page, and only amd64 and 386
+have stacks that all threads can see.
 
-**What matters more than any name**: a thread does not see its creator's stack;
-`connect()` to a Unix socket waits for `accept()`; `recvmsg` cannot pass a
+**What matters more than any name**: `connect()` to a Unix socket waits for `accept()`; `recvmsg` cannot pass a
 descriptor.
 
 ## File count comparison vs musl src/

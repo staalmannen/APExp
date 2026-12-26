@@ -1,3 +1,4 @@
+#include <_apetypes.h>
 #include <sys/types.h>
 #include <sys/limits.h>
 #include <fcntl.h>
@@ -25,6 +26,11 @@ struct Thread {
 	int		detached;	/* nobody will join it */
 	int		done;		/* semaphore: 1 when it has exited */
 	char		sigpend[NSIG];	/* blocked, and has come */
+	void		*(*f)(void*);
+	void		*arg;
+	int		forkret;	/* what rfork() said to the creator */
+	void		*stk;		/* to free() when it is over */
+	char		*stktop;	/* 0: the kernel's stack will do */
 };
 typedef struct Thread Thread;
 
@@ -42,6 +48,25 @@ extern void	_pthreadkeydtors(void);
 extern void	_pthreadkeyforget(void*);
 extern void	_pthreadfree(Thread*);
 extern int	_pthreadlive(void);
+
+/* plan9/callmain.c: the handlers that a thread is in; arch/notetramp.c */
+#define NOTESTK	4096
+extern void	*_notestk;
+
+/* thread/_stack.c */
+#if defined(__x86_64__) || defined(__i386__)
+#define _SHAREDSTACKS	1
+#endif
+#define _THREADSTK	(sizeof(void*) == 8 ? 8*1024*1024 : 4*1024*1024)
+typedef struct Mainargs {
+	int	(*f)(int, char**);
+	int	argc;
+	char	**argv;
+} Mainargs;
+extern void	(*_mainstack)(void (*)(Mainargs*), Mainargs*);
+extern int	_threadstack(Thread*, const pthread_attr_t*);
+extern void	_offstack(void (*)(void*), Thread*);
+extern void	_onstack(void*, void (*)(void*), void*);	/* arch/ */
 
 #ifdef __cplusplus
 }

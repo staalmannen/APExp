@@ -2,19 +2,29 @@
 #include "../../include/sys9.h"
 #include <signal.h>
 #include <setjmp.h>
+#include <string.h>
 
-/* A stack to hold pcs when signals nest */
+/*
+ * A stack to hold pcs when signals nest.  Each thread has its own: _callmain()
+ * has the room for it on the kernel's stack, which threads do not share.
+ */
 #define MAXSIGSTACK 20
 typedef struct Pcstack Pcstack;
-static struct Pcstack {
+struct Pcstack {
 	int sig;
 	void (*hdlr)(int, char*, Ureg*);
 	unsigned long restorepc;
 	unsigned long restorenpc;
 	Ureg *u;
 	char msg[ERRMAX];
-} pcstack[MAXSIGSTACK];
-static int nstack = 0;
+};
+typedef struct Notestk {
+	int	n;
+	Pcstack	s[MAXSIGSTACK];
+} Notestk;
+typedef char _notestkfits[sizeof(Notestk) <= NOTESTK? 1: -1];
+#define	nstack	(((Notestk*)_notestk)->n)
+#define	pcstack	(((Notestk*)_notestk)->s)
 
 static void notecont(void);
 

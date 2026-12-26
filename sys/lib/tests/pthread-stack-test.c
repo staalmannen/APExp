@@ -45,17 +45,14 @@
  * two work and the stack does not, the finding is about the STACK and
  * nothing else.
  *
- * ---- THE EXPECTED RESULT TODAY --------------------------------------
+ * ---- THE EXPECTED RESULT ---------------------------------------------
  *
- * On glibc: 0 failures, all four sections.
- * On APExp: sections 1, 2 and 4 pass and SECTION 3 FAILS, 1 failure.
+ * 0 failures with glibc, and since 0.8 on amd64 and 386 (lib/ap/thread/_stack.c):
+ * main and all threads run on stacks in shared memory. The other
+ * architectures fail 3c and most of what comes after it.
  *
- * *A run of 0 failures on Plan 9 would mean the stack question has been
- * solved*, which is a real change (every thread, the main one included,
- * would have to run on a stack allocated from the shared segment) and
- * not something that happens by accident.  Until then this reports a
- * known platform gap rather than a regression; the entry is in 0.6's
- * inventory.
+ * Sections 5 to 11 are what such a change could break: errno, deep recursion,
+ * fork() and signals on a stack like that, and memory given back.
  *
  * Build:
  *   gcc  -o pthread-stack-test pthread-stack-test.c -lpthread   (oracle)
@@ -70,6 +67,11 @@
 #include <unistd.h>
 #include <signal.h>
 #include <pthread.h>
+#include <errno.h>
+#include <limits.h>
+#include <setjmp.h>
+#include <sys/wait.h>
+#include <semaphore.h>
 
 static int failures = 0;
 
@@ -141,17 +143,322 @@ w_cell(void *a)
 	return NULL;
 }
 
+/* 5: a worker and its creator wait for each other through a local variable */
+struct duo {
+	pthread_mutex_t m;
+	pthread_cond_t c;
+	int turn, sum;
+};
+
+static void *
+w_duo(void *a)
+{
+	struct duo *d = a;
+	int i;
+
+	for(i = 0; i < 100; i++){
+		pthread_mutex_lock(&d->m);
+		while(d->turn != 1)
+			pthread_cond_wait(&d->c, &d->m);
+		d->sum += i;
+		d->turn = 0;
+		pthread_cond_signal(&d->c);
+		pthread_mutex_unlock(&d->m);
+	}
+	return NULL;
+}
+
+/* 6: errno is each thread's own */
+struct err { sem_t go, done; int got; };
+
+static void *
+w_errno(void *a)
+{
+	struct err *e = a;
+
+	errno = 0;
+	sem_post(&e->done);
+	sem_wait(&e->go);
+	e->got = errno;
+	errno = ERANGE;
+	return NULL;
+}
+
+/* 7: @n kilobytes of stack, all of it written and read */
+static int
+deep(int n)
+{
+	volatile char b[1024];
+	int i, r;
+
+	for(i = 0; i < (int)sizeof b; i += 64)
+		b[i] = n;
+	r = n == 0 ? 0 : deep(n-1);
+	for(i = 0; i < (int)sizeof b; i += 64)
+		if(b[i] != (char)n)
+			return -1000000;
+	return r + 1;
+}
+
+struct deeparg { int n, r; };
+
+static void *
+w_deep(void *a)
+{
+	struct deeparg *d = a;
+
+	d->r = deep(d->n);
+	return NULL;
+}
+
+/* 8: a thread that makes a thread, and hands its own local down */
+static void *
+w_leaf(void *a)
+{
+	*(int*)a += 1;
+	return NULL;
+}
+
+static void *
+w_mid(void *a)
+{
+	pthread_t t[4];
+	int v[4], i;
+
+	for(i = 0; i < 4; i++){
+		v[i] = i * 10;
+		if(pthread_create(&t[i], NULL, w_leaf, &v[i]) != 0)
+			return NULL;
+	}
+	for(i = 0; i < 4; i++)
+		pthread_join(t[i], NULL);
+	*(int*)a = v[0] + v[1] + v[2] + v[3];
+	return NULL;
+}
+
+/* 9: fork() from a thread: the child has its own copy */
+static void *
+w_fork(void *a)
+{
+	int v = 5, st;
+	pthread_t t;
+	pid_t pid;
+
+	pid = fork();
+	if(pid == 0){
+		v++;
+		if(pthread_create(&t, NULL, w_leaf, &v) != 0 || pthread_join(t, NULL) != 0)
+			_exit(1);
+		_exit(v == 7 ? 33 : 2);
+	}
+	if(pid < 0 || waitpid(pid, &st, 0) != pid)
+		return NULL;
+	*(int*)a = WIFEXITED(st) && WEXITSTATUS(st) == 33 && v == 5;
+	return NULL;
+}
+
+/* 10: a signal on such a stack */
+static volatile int nsig;
+static sigjmp_buf jb;
+
+static void
+onusr1(int sig)
+{
+	(void)sig;
+	nsig++;
+}
+
+static void
+onusr2(int sig)
+{
+	(void)sig;
+	siglongjmp(jb, 7);
+}
+
+static void *
+w_signal(void *a)
+{
+	int i, sum = 0;
+
+	for(i = 0; i < 20; i++){
+		sum += i;
+		raise(SIGUSR1);
+	}
+	*(int*)a = sum;
+	return NULL;
+}
+
+static void *
+w_raise(void *a)
+{
+	int i, sum = 0;
+
+	for(i = 0; i < 1000; i++){
+		int k = i*3;
+
+		raise(SIGUSR1);
+		sum += k == i*3;
+	}
+	*(int*)a = sum;
+	return NULL;
+}
+
+/* 11: a stack of the caller's */
+struct own { char *lo, *hi; int in; };
+
+static void *
+w_own(void *a)
+{
+	struct own *o = a;
+	char c;
+
+	o->in = &c >= o->lo && &c < o->hi;
+	return NULL;
+}
+
+static void
+more(int argc, char **argv)
+{
+	pthread_t t, tt[8];
+	pthread_attr_t at;
+	int i, j, r, v, vv[8], bad;
+	struct duo d = { PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, 0, 0 };
+	struct err e;
+	struct deeparg da;
+	struct own o;
+	size_t n;
+
+	pthread_create(&t, NULL, w_duo, &d);
+	for(i = 0; i < 100; i++){
+		pthread_mutex_lock(&d.m);
+		while(d.turn != 0)
+			pthread_cond_wait(&d.c, &d.m);
+		d.turn = 1;
+		pthread_cond_signal(&d.c);
+		pthread_mutex_unlock(&d.m);
+	}
+	pthread_join(t, NULL);
+	check(d.sum == 4950, "5a a mutex and a condition variable that are locals");
+
+	sem_init(&e.go, 0, 0);
+	sem_init(&e.done, 0, 0);
+	e.got = -1;
+	pthread_create(&t, NULL, w_errno, &e);
+	while(sem_wait(&e.done) < 0)
+		;
+	errno = EDOM;
+	sem_post(&e.go);
+	pthread_join(t, NULL);
+	check(errno == EDOM, "6a a thread does not change our errno");
+	check(e.got == 0, "6b nor we its");
+
+	check(deep(6*1024) == 6*1024+1, "7a main has 6 megabytes of stack");
+	da.n = 2*1024;
+	da.r = 0;
+	pthread_create(&t, NULL, w_deep, &da);
+	pthread_join(t, NULL);
+	check(da.r == da.n+1, "7b a thread has 2");
+
+	v = 0;
+	pthread_create(&t, NULL, w_mid, &v);
+	pthread_join(t, NULL);
+	check(v == 64, "8a threads made by a thread see its locals");
+	bad = 0;
+	for(j = 0; j < 20; j++){
+		for(i = 0; i < 8; i++){
+			vv[i] = i;
+			if((r = pthread_create(&tt[i], NULL, w_leaf, &vv[i])) != 0)
+				bad += 1000;
+		}
+		for(i = 0; i < 8; i++){
+			pthread_join(tt[i], NULL);
+			bad += vv[i] != i+1;
+		}
+	}
+	check(bad == 0, "8b 160 threads, 8 at a time");
+	pthread_attr_init(&at);
+	pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+	for(j = 0; j < 50; j++){
+		volatile int x = 1;
+
+		if(pthread_create(&t, &at, w_leaf, (void*)&x) != 0)
+			bad++;
+		else
+			while(x == 1)
+				usleep(100);
+	}
+	check(bad == 0, "8c 50 detached ones");
+
+	v = 0;
+	pthread_create(&t, NULL, w_fork, &v);
+	pthread_join(t, NULL);
+	check(v == 1, "9a fork() in a thread");
+	v = 0;
+	w_fork(&v);
+	check(v == 1, "9b and in main");
+
+	signal(SIGUSR1, onusr1);
+	signal(SIGUSR2, onusr2);
+	v = 0;
+	pthread_create(&t, NULL, w_signal, &v);
+	pthread_join(t, NULL);
+	check(v == 190 && nsig == 20, "10a signal handlers in a thread");
+	nsig = 0;
+	w_signal(&v);
+	check(v == 190 && nsig == 20, "10b and in main");
+	r = sigsetjmp(jb, 1);
+	if(r == 0){
+		raise(SIGUSR2);
+		r = -1;
+	}
+	check(r == 7, "10c siglongjmp out of one");
+
+	/* they shared the list of handlers they were in, and died of it */
+	bad = 0;
+	for(i = 0; i < 4; i++){
+		vv[i] = 0;
+		pthread_create(&tt[i], NULL, w_raise, &vv[i]);
+	}
+	for(i = 0; i < 4; i++){
+		pthread_join(tt[i], NULL);
+		bad += vv[i] != 1000;
+	}
+	check(bad == 0, "10d signal handlers in four threads at once");
+
+	n = 256*1024;
+	o.lo = malloc(n);
+	o.hi = o.lo + n;
+	o.in = -1;
+	pthread_attr_init(&at);
+	check(pthread_attr_setstack(&at, o.lo, 100) == EINVAL, "11a a stack of 100 bytes is refused");
+	r = pthread_attr_setstack(&at, o.lo, n);
+	if(r == 0)
+		r = pthread_create(&t, &at, w_own, &o);
+	if(r == 0)
+		r = pthread_join(t, NULL);
+	check(r == 0 && o.in == 1, "11b pthread_attr_setstack");
+	memset(o.lo, 0, n);
+	free(o.lo);
+
+	check(argc == 3 && strcmp(argv[1], "one") == 0 && strcmp(argv[2], "") == 0
+		&& argv[3] == NULL, "12a the arguments");
+}
+
 int
-main(void)
+main(int argc, char **argv)
 {
 	pthread_t t;
 	int rc;
 
 	setvbuf(stdout, NULL, _IOLBF, 0);
+	if(argc == 1){
+		execlp(argv[0], argv[0], "one", "", (char*)0);
+		perror(argv[0]);
+	}
 	printf("pthread-stack-test: starting\n");
 
 	signal(SIGALRM, onalarm);
-	alarm(30);
+	alarm(60);
 
 	/* ---- 1. bss: a control that must pass ------------------------ */
 	bss_target = 1;
@@ -220,6 +527,7 @@ main(void)
 		      "4a the creator's own frame is undamaged");
 	}
 
+	more(argc, argv);
 	alarm(0);
 	printf("pthread-stack-test: %d failures\n", failures);
 	return failures;

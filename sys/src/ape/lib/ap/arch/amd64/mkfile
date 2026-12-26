@@ -13,6 +13,7 @@ OFILES=\
 	notetramp.$O\
 	setjmp.$O\
 	ucontext.$O\
+	onstack.$O\
 	makecontext.$O\
 	strchr.$O\
 	strlen.$O\

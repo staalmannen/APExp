@@ -5018,3 +5018,26 @@ functions of libap share goes in a file without a public name.*
 - In a test, `ms*1000000L` overflows above 2 s: `long` has 32 bits.
 
 linux-abiemu ignored `pri` in `/proc/n/ctl`; fixed there.
+
+## Stacks that all threads can see: `thread/_stack.c`
+
+0.8, amd64 and 386. "A thread does not share the creator's stack" above is what it was, and
+still is on the other architectures.
+
+In a program with threads `main()` runs on 16 MB above the bss, and each thread on 8 MB (386: 4)
+from `malloc`, or what `pthread_attr_setstack[size]` says. Only the pages that are used cost memory.
+**The kernel's stack segment is still there and is what a thread has for itself**, at one address
+in all of them, since `rfork(RFMEM)` copies it: `errno`, `privalloc()`'s words. Threads are made and end
+on it, because two processes cannot come out of one `rfork()` on one shared stack, and nobody can
+`free()` the stack he is on. So the assembly is only `_onstack(sp, f, arg)`, and it does not ask which
+registers a child gets.
+
+What `main` has taken the address of cannot be moved later, so it must be known at the start whether
+there will be threads. The linker knows: `_mainstack` is a pointer without a value in `callmain.c` and
+has one in `_stack.c`, which is linked with `pthread_create`. Other programs start as they did.
+
+No guard page: a thread that runs over the end of its stack writes in the heap.
+
+**Signals in several threads at once killed the program**, before this too: `notetramp.c` kept the
+handlers that are running in one array for all threads. Each has its own now, on the kernel's
+stack, on every architecture. `pthread-stack-test` 10d.
