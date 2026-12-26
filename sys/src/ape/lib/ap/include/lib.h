@@ -65,6 +65,7 @@ typedef struct Mainargs {
 } Mainargs;
 extern void	(*_mainstack)(void (*)(Mainargs*), Mainargs*);
 extern int	_threadstack(Thread*, const pthread_attr_t*);
+extern char	*_privsp;
 extern void	_offstack(void (*)(void*), Thread*);
 extern void	_onstack(void*, void (*)(void*), void*);	/* arch/ */
 

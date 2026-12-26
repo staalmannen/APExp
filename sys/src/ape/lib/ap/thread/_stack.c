@@ -29,7 +29,8 @@
  * taken the address of cannot be moved.  So whether a program has threads is
  * known when it is linked.  _mainstack is a pointer without a value in
  * callmain.c, and with one here, and this file is only linked with
- * pthread_create() or pthread_exit().
+ * pthread_create().  _offstack.c is apart because pthread_exit() needs it, and
+ * a program can have that through any function that is a cancellation point.
  *
  * It needs _onstack(), in arch/.  The architectures without it are as they
  * were.  There is no guard page: Plan 9 has no way to make one.
@@ -43,8 +44,6 @@ enum {
 };
 
 extern void	*sbrk(unsigned long);
-
-char	*_privsp;
 
 /* go(a) on a new stack, with a copy of the arguments on it */
 static void
@@ -119,28 +118,12 @@ _threadstack(Thread *priv, const pthread_attr_t *attr)
 	return 0;
 }
 
-/* f(priv), off the shared stacks */
-void
-_offstack(void (*f)(void*), Thread *priv)
-{
-	if(_privsp != NULL)
-		_onstack(_privsp, f, priv);
-	else
-		(*f)(priv);
-}
-
 #else
 
 int
 _threadstack(Thread *priv, const pthread_attr_t *attr)
 {
 	return 0;
-}
-
-void
-_offstack(void (*f)(void*), Thread *priv)
-{
-	(*f)(priv);
 }
 
 #endif

@@ -12,6 +12,7 @@ OFILES=\
 	_condwait.$O\
 	_pthread.$O\
 	_stack.$O\
+	_offstack.$O\
 	cond_broadcast.$O\
 	cond_destroy.$O\
 	cond_init.$O\
