@@ -14,6 +14,25 @@ static int	ispcdisp(vlong);
 static Optab *badop;
 static Oprang	oprange[ALAST];
 
+/*
+ * How far a conditional branch reaches: TBZ 32 KB, the others 1 MB; 0 is
+ * for everything else.  A little less, for what is added on the way.
+ */
+#define	FARBRANCH	((1L<<15) - 64)
+
+static long
+condrange(Optab *o)
+{
+	switch(o->type) {
+	case 40:	/* tbz, tbnz */
+		return FARBRANCH;
+	case 7:		/* beq ... */
+	case 39:	/* cbz, cbnz */
+		return (1L<<20) - 64;
+	}
+	return 0;
+}
+
 void
 span(void)
 {
@@ -23,6 +42,8 @@ span(void)
 	int m, bflag, i;
 	vlong c, otxt;
 	long v;
+	Prog *q;
+	vlong d;
 
 	if(debug['v'])
 		Bprint(&bso, "%5.2f span\n", cputime());
@@ -44,7 +65,7 @@ span(void)
 				if(p->from.sym != S)
 					p->from.sym->value = c;
 				/* need passes to resolve branches */
-				if(c-otxt >= 1L<<20)
+				if(c-otxt >= FARBRANCH)
 					bflag = 1;
 				otxt = c;
 				continue;
@@ -66,6 +87,8 @@ span(void)
 		if(blitrl)
 			checkpool(p, 1);
 	}
+	if(c-otxt >= FARBRANCH)
+		bflag = 1;
 
 	/*
 	 * if any procedure is large enough to
@@ -83,13 +106,15 @@ span(void)
 				c += 4;
 			p->pc = c;
 			o = oplook(p);
-/* very large branches
-			if(o->type == 6 && p->cond) {
-				otxt = p->cond->pc - c;
-				if(otxt < 0)
-					otxt = -otxt;
-				if(otxt >= (1L<<17) - 10) {
+			/* the conditional ones: to a B behind them */
+			m = condrange(o);
+			if(m != 0 && p->cond != P) {
+				d = p->cond->pc - c;
+				if(d < 0)
+					d = -d;
+				if(d >= m) {
 					q = prg();
+					q->line = p->line;
 					q->link = p->link;
 					p->link = q;
 					q->as = AB;
@@ -97,6 +122,7 @@ span(void)
 					q->cond = p->cond;
 					p->cond = q;
 					q = prg();
+					q->line = p->line;
 					q->link = p->link;
 					p->link = q;
 					q->as = AB;
@@ -105,7 +131,6 @@ span(void)
 					bflag = 1;
 				}
 			}
- */
 			m = o->size;
 			if(m == 0) {
 				if(p->as == ATEXT) {
