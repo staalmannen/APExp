@@ -3840,3 +3840,24 @@ GNU `as`, and `objdump` must read the same in both.
 
 `long` has 32 bits on amd64: `register long x asm("r8")` with `movq %0` is "registers of different
 sizes". It wants `long long` or `intptr_t`.
+
+## arm64 (`7c`, `7l`): the first programs that ran
+
+Everything here was wrong in 9front's too, unless it says otherwise.
+
+- **`peep.c` made `MOVWU R,R` a `MOVW`** when the value was "extended already", in the
+  hope that the copy would go away. When it stayed it extended the SIGN: `7l` encodes
+  `MOVW R,R` as `SXTW`. It is `MOV` now. And `OLMUL` was `UMULL`, whose result is all
+  64 bits, which `isu32op()` said were 32; it is `MULW`. `u32wide-test`.
+- `ONEG` of a float is `FNEG` (`AFNEGS`, `AFNEGD`); a constant that is copied in a
+  register is compared with its sign (`fpnegzero`), so -0.0 and 0.0 are two.
+- A function that returns `_Complex` has the hidden pointer as its first argument, and
+  the other arguments did not move over: `swt.c` asks `typecmplx[]`. The same line of `9c`.
+- **`7c_vla.c`** is `6c_vla.c` for a machine where autos are addressed off SP: R15 keeps
+  the SP the function began with, every `BL` is followed by a load that gets it back,
+  and `dynstkfix()` makes all autos and parameters relative to it.
+- `-C`: the flag of a `GLOBL` is `DUPOK`, not `NREG|DUPOK` (also in 5c, kc, vc, qc).
+- `7l`: `MOV $n(R), R3` took SP for every R; a misaligned offset has the unscaled form
+  below 256 and a register above; a `TBZ` over 32 KB goes through a `B` behind it (the
+  code was there, as a comment from `5l`); a store to a text symbol gets its address
+  from the pool.

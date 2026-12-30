@@ -268,6 +268,8 @@ conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
 operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
 old compiler refuses the file*, so the first result is whether it compiles).
+**`u32wide-test`** (an `unsigned int` made 64 bits wide: `7c` gave it a sign, and only
+`xz`'s output showed it).
 **`builtin-test`** and **`atomic-test`** (GNU's builtins and `_Atomic`: `cc/builtin.c`;
 every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-atomics.js`).
 **`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and
@@ -338,7 +340,7 @@ everything), `pthread-test` (**the one test here
 that can HANG, so the only one that arms a `SIGALRM`** — a thread must
 reach its start routine and `pthread_cond_timedwait` must actually
 wait; the two are different bugs and the sections are split so),
-`pthread-stack-test` (all threads see each other's stacks, on amd64 and 386 since 0.8, and
+`pthread-stack-test` (all threads see each other's stacks, on amd64, 386 and arm64 since 0.8, and
 what that could break: errno, recursion, fork, signals in several threads; elsewhere 3c fails.
 Sections 1 and 2 are controls),
 `poll-test` (the count is
@@ -924,7 +926,7 @@ APExp and see whether it builds and runs.
 
 ## Current Development Focus: 0.8
 
-**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 runs in the
+**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 and arm64 run in the
 lab like amd64 (`index64-test`; what it took is in that note), the POSIX names are done
 (`sys/lib/tests/posix-sweep.py LIBAP.A`: 1032 of 1085; `posix-names-test`), and so is `sizeof`.
 **Two sources of one name in two directories of libap are ONE member of the archive**
@@ -3805,7 +3807,7 @@ the index, so that nothing here is a surprise.
   which mattered, because *every* `arch/*/fenv.s` turns out to define
   no symbols at all (see below). The startup load is `main9.s:43` and
   is real; the API is the stub.
-- **The fenv API is real on amd64 and 386 only** (`lib/ap/fenv/fenv.c`,
+- **The fenv API is real on amd64, 386 and arm64 only** (`lib/ap/fenv/fenv.c`,
   `fenv-test`). The other `arch/*/fenv.s` define no symbols, so there the
   same file's stubs answer: nothing raised, rounding unchanged.
 - A call with **no prototype in scope** passes an `int` where a `size_t`
@@ -3835,7 +3837,7 @@ the index, so that nothing here is a surprise.
 - `RFCENVG`, `RFCNAMEG` and `RFCFDG` create **empty** groups; the `C` is
   *clear*. `RFENVG`, `RFNAMEG` and `RFFDG` are the ones that copy. So
   `execve` has no environment at all after its first line.
-- **`rfork(RFMEM)` copies the stack segment.** On amd64 and 386 libap runs main and the
+- **`rfork(RFMEM)` copies the stack segment.** On amd64, 386 and arm64 libap runs main and the
   threads on shared memory instead, in a program that links `pthread_create`
   (`thread/_stack.c`); the kernel's stack is what a thread has for itself: `errno`,
   `_privates`, `_notestk`. On the other architectures `&local` still names another object in

@@ -114,3 +114,19 @@ never ended, in the kernel, which `XDrawArc` found; and **a process whose pid ha
 before could be given the old one's exit message**. The second made php's suite
 report a hundred kills that were none, once the pids had gone round 32768; a
 long run should also raise `kernel.pid_max`.
+
+## arm64
+
+linux-abiemu runs arm64 Plan 9 programs on an arm64 Linux kernel, and QEMU emulates
+that one on a PC: `qemu-system-aarch64 -M virt -cpu cortex-a72`, Ubuntu's arm64 kernel,
+and linux-abiemu's modules compiled with `aarch64-linux-gnu-gcc` against that kernel's
+headers. The disk is the same as for amd64. 9front's own arm64 programs come from
+`objtype=arm64 mk install` in `/sys/src` of the amd64 guest.
+
+So two guests: the amd64 one compiles (`objtype=arm64 mk install` in APExp, or `pcc` with
+the binds of `apexp-sh`), a tar goes over, the arm64 one runs it. The emulation is slow,
+but the C tests take only a minute.
+
+**Compare the output of the tools with amd64's, byte for byte.** `bash`, `sed`, `sort` and
+all C tests worked while some of the bytes that `xz` wrote were wrong. Its own reader said
+"corrupt", but only a comparison told where.
