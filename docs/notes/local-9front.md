@@ -152,5 +152,7 @@ that kernel has.
    is their own `sys/src/cmd/unix/u9fs`, compiled here with
    `gcc -fcommon -DBit5=2 -DRunemax=0x10FFFF`. The script says what the traps were.
    Without `-vga none` the BIOS did not get past the video ROM.
+   Copy `adm/timezone/GMT` over `adm/timezone/local`: otherwise the machine is hours ahead
+   of its file server, a touched file lies in the future, and `make` runs for ever.
 
    `u9fs` runs as root here: tests of "permission denied" fail for that reason.
