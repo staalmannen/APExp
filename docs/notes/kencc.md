@@ -3863,3 +3863,7 @@ Everything here was wrong in 9front's too, unless it says otherwise.
   below 256 and a register above; a `TBZ` over 32 KB goes through a `B` behind it (the
   code was there, as a comment from `5l`); a store to a text symbol gets its address
   from the pool.
+- `7l`: a load or store beyond 16 MB from SB. Cases 30 and 31 of `asmout.c` write an `ADD`
+  with 24 bits of the offset and compared `offset / size` with 2^24, so a `MOV` was believed
+  up to 128 MB and lost the rest. `v >= 1<<24` goes to the literal pool now, as it always
+  did for a byte (`bigdata-test`).

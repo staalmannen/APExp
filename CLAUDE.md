@@ -270,6 +270,7 @@ operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
 old compiler refuses the file*, so the first result is whether it compiles).
 **`u32wide-test`** (an `unsigned int` made 64 bits wide: `7c` gave it a sign, and only
 `xz`'s output showed it).
+**`bigdata-test`** (variables more than 16 MB into the data: `7l` lost the offset's top bits, `cpfe` stopped).
 **`builtin-test`** and **`atomic-test`** (GNU's builtins and `_Atomic`: `cc/builtin.c`;
 every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-atomics.js`).
 **`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and

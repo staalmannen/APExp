@@ -447,7 +447,8 @@ asmout(Prog *p, Optab *o)
 		if(s < 0)
 			diag("unexpected long move, op %A tab %A\n%P", p->as, o->as, p);
 		v = regoff(&p->to);
-		if(v < 0 || (v & ((1<<s)-1)) != 0 || (v>>s) >= (1<<24))
+		/* the ADD has 24 bits of the offset, whatever the size */
+		if(v < 0 || (v & ((1<<s)-1)) != 0 || v >= (1<<24))
 			goto Hugestxr;
 		hi = v - (v & (0xFFF<<s));
 		if((hi & 0xFFF) != 0)
@@ -465,7 +466,7 @@ asmout(Prog *p, Optab *o)
 		if(s < 0)
 			diag("unexpected long move, op %A tab %A\n%P", p->as, o->as, p);
 		v = regoff(&p->from);
-		if(v < 0 || (v & ((1<<s)-1)) != 0 || (v>>s) >= (1<<24))
+		if(v < 0 || (v & ((1<<s)-1)) != 0 || v >= (1<<24))
 			goto Hugeldxr;
 		hi = v - (v & (0xFFF<<s));
 		if((hi & 0xFFF) != 0)
