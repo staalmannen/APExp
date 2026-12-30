@@ -18,6 +18,7 @@ int _forked;			/* somebody else may have our files */
 extern int _nkids;		/* wait.c */
 extern ulong _waitseq;
 extern void _waitforget(int, ulong);
+extern void _kidadd(int);
 extern int _nokids;		/* rfork.c */
 
 int
@@ -72,6 +73,7 @@ fork(void)
 	}
 	if(n > 0){
 		_waitforget(n, seq);
+		_kidadd(n);
 		_nkids++;
 		_forked = 1;
 	}

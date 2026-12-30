@@ -577,7 +577,7 @@ hexfloat(char *s)
 		for(; *s >= '0' && *s <= '9'; s++)
 			e = e*10 + (*s - '0');
 	}
-	return ldexp((double)m, e*esign + adj);
+	return ldexp(uv2double(m), e*esign + adj);
 }
 
 /*

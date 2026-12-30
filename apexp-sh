@@ -38,7 +38,15 @@ LOCALEDIR="/sys/lib/ape/locale"
 LIBTOOL=slibtool-static
 SHELL=bash
 LD=pcc
-test -d /dev/fd || aux/stub -d /dev/fd && bind /fd /dev/fd
+# /dev/fd: aux/stub is 9front's; elsewhere a directory of ours gives the name
+if(! test -d /dev/fd){
+	if(test -x /bin/aux/stub) aux/stub -d /dev/fd
+	if not {
+		mkdir -p /tmp/apexp-dev/fd
+		bind -a /tmp/apexp-dev /dev
+	}
+	bind /fd /dev/fd
+}
 ./mount-include
 bind -b $cputype/bin /bin
 bind -b rc/bin /bin

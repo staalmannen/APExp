@@ -191,6 +191,24 @@ main(void)
 		check("runtime (double)(vlong)-1 is -1", sd == -1.0, d);
 	}
 
+	/*
+	 * -2^63 has no positive counterpart: Bell Labs' _v2d for the 386, and
+	 * libap's copy of it for every 32-bit architecture, made +2^63 of it.
+	 * perl: (NV)IV_MIN, "Range iterator outside integer range".
+	 */
+	check("(double)-2^63 is negative",
+	      (double)(vlong)(1ULL<<63) == -9223372036854775808.0, NULL);
+	{
+		volatile vlong vs = (vlong)(1ULL<<63);
+		double sd = vs;
+
+		sprintf(d, "got %.17g", sd);
+		check("runtime (double)-2^63 is negative", sd == -9223372036854775808.0, d);
+		vs = -(1LL<<40) - 5;
+		sd = vs;
+		check("runtime (double)(-2^40-5)", sd == -1099511627781.0, NULL);
+	}
+
 	if (failures)
 		printf("\n%d failure(s)\n", failures);
 	else

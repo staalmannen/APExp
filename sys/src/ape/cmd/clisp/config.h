@@ -491,7 +491,11 @@
    guessed one would make the GC misclassify pointers -- the same class
    of silent wrongness as the mprotect stub.  Left undefined, clisp
    falls back to its address-range-agnostic paths. */
-/* #undef CODE_ADDRESS_RANGE */
+/* 32 bits: the objects carry their tag in the low bits (HEAPCODES), and the
+   only use left is an OR in TheMachineCode, where 0 is upstream's default. */
+#ifdef __i386__
+#define CODE_ADDRESS_RANGE 0
+#endif
 /* #undef MALLOC_ADDRESS_RANGE */
 /* #undef SHLIB_ADDRESS_RANGE */
 /* #undef STACK_ADDRESS_RANGE */

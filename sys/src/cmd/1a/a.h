@@ -3,6 +3,9 @@
 #include <bio.h>
 #include "../2c/2.out.h"
 #include "../cc/compat.h"
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 typedef	struct	Sym	Sym;
 typedef	struct	Ref	Ref;

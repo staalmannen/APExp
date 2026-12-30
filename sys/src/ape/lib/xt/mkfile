@@ -93,8 +93,7 @@ CFLAGS=-c $CFLAGS -D_POSIX_SOURCE -D_BSD_EXTENSION -D_C99_SNPRINTF_EXTENSION -DH
 # removes one whose source has gone.  The stale copy is then pulled with
 # Shell.$O, ahead of Xaw's, and xawdemo's link answers `multiple
 # initialization' for vendorShellClassRec.  So drop it every time.
-$LIB:V:	novendor
+install:V:	novendor
 
-novendor:V:
-	if(test -e $LIB) ar d $LIB Vendor.$O >[2]/dev/null
-	status=''
+novendor:V:	$LIB
+	ar d $LIB Vendor.$O >[2]/dev/null || status=''

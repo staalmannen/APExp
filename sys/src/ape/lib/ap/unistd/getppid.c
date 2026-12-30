@@ -16,6 +16,8 @@ getppid(void)
 	snprintf(buf, sizeof(buf), "/proc/%d/ppid", getpid());
 	f = open(buf, 0);
 	if(f < 0)
+		f = open("/dev/ppid", 0);	/* Bell Labs' kernel */
+	if(f < 0)
 		return 0;
 	memset(buf, 0, sizeof(buf));
 	read(f, buf, sizeof(buf)-1);

@@ -3,6 +3,9 @@
 #include <bio.h>
 #include "../kc/k.out.h"
 #include "../cc/compat.h"
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 typedef	struct	Sym	Sym;
 typedef	struct	Gen	Gen;

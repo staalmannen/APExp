@@ -3,6 +3,9 @@
 #include	<bio.h>
 #include	"../8c/8.out.h"
 #include	"../cc/compat.h"
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 typedef	struct	Reloc	Reloc;
 typedef	struct	Adr	Adr;
@@ -371,7 +374,6 @@ void	wputl(ushort);
 #define AUTO_HAS_ASYM
 #define ADR_HAS_U1
 void	main(int, char*[]);
-void	mkfwd(void);
 void	nuxiinit(void);
 void	objfile(char*);
 int	opsize(Prog*);

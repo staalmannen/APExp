@@ -3,6 +3,9 @@
 #include <bio.h>
 #include "../9c/9.out.h"
 #include "../cc/compat.h"
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 #ifndef	EXTERN
 #define	EXTERN	extern

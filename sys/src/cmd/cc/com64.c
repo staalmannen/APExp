@@ -639,6 +639,44 @@ convftox(double d, int et)
 	return d;
 }
 
+/*
+ * (double)(uvlong)c, in two halves: the compiler that compiles this one may
+ * be Bell Labs' own, which converts an uvlong as if it were a vlong.
+ */
+double
+uv2double(vlong c)
+{
+	return (double)((c>>32) & 0xffffffffLL)*4294967296.0 + (double)(c & 0xffffffffLL);
+}
+
+/*
+ * (double)c.  Bell Labs' libc for the 386 makes +2^63 of the most negative
+ * one: perl's (NV)IV_MIN, and then "Range iterator outside integer range".
+ */
+double
+v2double(vlong c)
+{
+	if(c < 0)
+		return -uv2double(-c);
+	return uv2double(c);
+}
+
+/* rounded to float, through memory: Bell Labs' 8c ignores such a cast */
+double
+tofloat(double d)
+{
+	static float f;
+
+	f = d;
+	return f;
+}
+
+int
+fitsfloat(double d)
+{
+	return tofloat(d) == d;
+}
+
 vlong
 convvtox(vlong c, int et)
 {

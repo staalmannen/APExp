@@ -10,5 +10,8 @@ setsid(void)
 		return -1;
 	}
 	_sessleader = 1;
+	/* 9front gives the new group our pid, Bell Labs' kernel a number */
+	if(getpgrp() != getpid())
+		setpgid(0, getpid());
 	return getpgrp();
 }

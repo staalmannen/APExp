@@ -129,7 +129,7 @@ _v2d(Vlong x)
 			x.hi = ~x.hi;
 		} else
 			x.hi = -x.hi;
-		return -((long)x.hi*4294967296. + x.lo);
+		return -(x.hi*4294967296. + x.lo);	/* not (long): -2^63 */
 	}
 	return (long)x.hi*4294967296. + x.lo;
 }

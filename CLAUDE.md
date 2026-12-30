@@ -931,7 +931,10 @@ APExp and see whether it builds and runs.
 lab like amd64 (`index64-test`; what it took is in that note), the POSIX names are done
 (`sys/lib/tests/posix-sweep.py LIBAP.A`: 1032 of 1085; `posix-names-test`), and so is `sizeof`.
 **Two sources of one name in two directories of libap are ONE member of the archive**
-(`apdup-sweep.py` gates): give a new file a name nobody has. What follows is 0.7's.
+(`apdup-sweep.py` gates): give a new file a name nobody has.
+**It builds and runs on Bell Labs' Plan 9 too (386)**: no `/proc/n/ppid`, no `aux/stub`, no
+`IOUNIT` there, a stricter `8c`, and `(double)(uvlong)` or `(double)(float)` in `cc/` folds wrong
+when their compiler compiles ours. An arch `math.h` includes `math_generic.h`. What follows is 0.7's.
 
 ## 0.7
 
