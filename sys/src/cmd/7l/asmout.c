@@ -142,6 +142,8 @@ asmout(Prog *p, Optab *o)
 		r = o->param;
 		if(r == 0)
 			r = REGZERO;
+		else if(p->from.name == D_NONE && p->from.reg != NREG)
+			r = p->from.reg;	/* $n(R) */
 		v = regoff(&p->from);
 		if((v & 0xFFF000) != 0){
 			v >>= 12;
