@@ -212,6 +212,9 @@ main(void)
 	check("kill(pid, 0) without a descriptor", kill(pid, 0), 0);
 	check("kill", kill(pid, SIGKILL), 0);
 	waitpid(pid, &st, 0);
+	/* Bell Labs' pexit() wakes the parent before the process leaves /proc */
+	for(n = 0; n < 100 && kill(pid, 0) == 0; n++)
+		ms(10);
 	errno = 0;
 	check("kill afterwards", kill(pid, 0), -1);
 	check("... ESRCH", errno, ESRCH);
