@@ -1157,7 +1157,7 @@ gopcode(int o, Node *f1, Node *f2, Node *t)
 
 	case OASLMUL:
 	case OLMUL:
-		a = AUMULL;
+		a = AMULW;	/* UMULL leaves all 64 bits of the product */
 		if(isv(et))
 			a = AMUL;
 		break;
@@ -1352,15 +1352,14 @@ gpseudo(int a, Sym *s, Node *n)
 	 * `from.scale' -- `7l/obj.c' tests `p->reg & DUPOK' for ATEXT
 	 * and for AGLOBL alike -- so the bit goes here and AGLOBL has to
 	 * be named explicitly, because the assignment above covers only
-	 * ATEXT. OR rather than assign: `zprog.reg' is NREG, so AGLOBL
-	 * reaches the linker carrying it already, and overwriting would
-	 * be a second change hiding inside this one. (NREG is 16 or 32
-	 * on every target here and DUPOK is 1<<1, so nothing was
-	 * accidentally dupok before -- checked, not assumed.) ADATA is
+	 * ATEXT. For AGLOBL it is all there is: `zprog.reg' is NREG, and
+	 * NREG|DUPOK is a register the linker refuses. ADATA is
 	 * deliberately excluded. See cc/cc.h.
 	 */
-	if(dupokall && (a == ATEXT || a == AGLOBL))
+	if(dupokall && a == ATEXT)
 		p->reg |= DUPOK;
+	if(dupokall && a == AGLOBL)
+		p->reg = DUPOK;
 	if(s->class == CSTATIC || s->class == CLOCAL)
 		p->from.name = D_STATIC;
 	naddr(n, &p->to);
