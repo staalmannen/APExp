@@ -70,6 +70,9 @@ machcap(Node *n)
 		return 1;
 
 	case ONEG:
+		/* AFNEG flips the sign; 0 - x would lose that of zero */
+		if(typefd[n->left->type->etype])
+			return 1;
 		if(typechlv[n->left->type->etype])
 			return 1;
 		break;

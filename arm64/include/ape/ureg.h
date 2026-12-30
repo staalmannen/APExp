@@ -4,6 +4,10 @@
     This header file is an extension to ANSI/POSIX
 #endif
 
+/*
+ * As the kernel has it, /arm64/include/ureg.h.  9front's own copy for APE
+ * has sp, pc, psr and type in other places, and no signal handler returns.
+ */
 struct Ureg {
 	unsigned long long	r0;
 	unsigned long long	r1;
@@ -34,17 +38,15 @@ struct Ureg {
 	unsigned long long	r26;
 	unsigned long long	r27;
 	unsigned long long	r28;	/* sb */
-	union {
-		unsigned long long	r29;
-		unsigned long long	sp;
-	};
+	unsigned long long	r29;
 	union {
 		unsigned long long	r30;
 		unsigned long long	link;
 	};
-	unsigned long long	type;	/* of exception */
-	unsigned long long	psr;
+	unsigned long long	sp;
 	unsigned long long	pc;	/* interrupted addr */
+	unsigned long long	psr;
+	unsigned long long	type;	/* of exception */
 };
 
 #endif

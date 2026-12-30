@@ -39,6 +39,9 @@ ginit(void)
 	 * calling the host's `libc.a'.
 	 */
 	typecmplx = typesuc;
+	gdynstk = dynstkfix;
+	gspsave = spsave;
+	gsprestore = sprestore;
 	/* TO DO */
 	memmove(typechlpv, typechlp, sizeof(typechlpv));
 	typechlpv[TVLONG] = 1;
@@ -1183,6 +1186,10 @@ gopcode(int o, Node *f1, Node *f2, Node *t)
 		a = ANEGW;
 		if(isv(et))
 			a = ANEG;
+		else if(et == TFLOAT)
+			a = AFNEGS;
+		else if(et == TDOUBLE)
+			a = AFNEGD;
 		break;
 
 	case OCASE:

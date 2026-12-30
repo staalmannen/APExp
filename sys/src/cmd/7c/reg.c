@@ -55,6 +55,8 @@ regopt(Prog *p)
 	lastr = R;
 	nvar = 0;
 	regbits = 0;
+	if(dynstack)
+		regbits |= RtoB(REGDYN);	/* see 7c_vla.c */
 	for(z=0; z<BITS; z++) {
 		externs.b[z] = 0;
 		params.b[z] = 0;

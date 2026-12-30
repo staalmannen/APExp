@@ -418,6 +418,7 @@ void	lput(long);
 void	lputl(long);
 void	mkfwd(void);
 int	movcon(vlong);
+int	movesize(int);
 void	names(void);
 void	nocache(Prog*);
 void	nuxiinit(void);

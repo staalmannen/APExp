@@ -209,7 +209,8 @@ addpool(Prog *p, Adr *a)
 	sz = 4;
 	switch(aclass(a)) {
 	default:
-		if(p->as == AMOV && (a->name == D_EXTERN || a->name == D_STATIC)
+		if((p->as == AMOV || a->type == D_OREG && a->sym != S && (a->sym->type == STEXT || a->sym->type == SLEAF))
+		&& (a->name == D_EXTERN || a->name == D_STATIC)
 		|| (a->offset >> 32) != 0 && (a->offset >> 31) != -1){
 			t.as = ADWORD;
 			sz = 8;
@@ -571,6 +572,11 @@ aclass(Adr *a)
 				return C_ADDR;
 			}
 			instoffset = s->value + a->offset;
+			if(t == STEXT || t == SLEAF){
+				/* SB is INITDAT, which may not be known yet */
+				instoffset -= INITDAT;
+				return C_LEXT;
+			}
 			if(instoffset >= 0)
 				return sextclass[constclass(instoffset)];
 			return C_LEXT;
@@ -718,6 +724,33 @@ asregclass(ushort as)
 	return C_REG;
 }
 
+/*
+ * The offset of a load or store is scaled by the size of the operand, so
+ * that one which is not a multiple of it (the members of a struct that is
+ * copied in larger pieces than its alignment) cannot be in the instruction.
+ * asmout has the unscaled form for less than 256; the rest is made to be a
+ * large one, which goes through a register.
+ */
+static int
+misalign(Prog *p, Adr *a, int c)
+{
+	int s;
+
+	s = movesize(p->as);
+	if(s <= 0 || a->type != D_OREG)
+		return c;
+	aclass(a);
+	if((instoffset & ((1<<s)-1)) == 0 || instoffset < 256)
+		return c;
+	if(c >= C_PSAUTO && c <= C_UAUTO64K)
+		return C_LAUTO;
+	if(c >= C_SEXT1 && c <= C_SEXT16)
+		return C_LEXT;
+	if(c >= C_PSOREG && c <= C_UOREG64K)
+		return C_LOREG;
+	return c;
+}
+
 Optab*
 oplook(Prog *p)
 {
@@ -740,6 +773,8 @@ oplook(Prog *p)
 		p->to.class = a3;
 	}
 	a3--;
+	a1 = misalign(p, &p->from, a1);
+	a3 = misalign(p, &p->to, a3);
 	a2 = C_NONE;
 	if(p->reg != NREG)
 		a2 = asregclass(p->as);

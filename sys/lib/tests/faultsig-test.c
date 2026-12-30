@@ -11,13 +11,13 @@
  *	pcc -o faultsig-test faultsig-test.c && ./faultsig-test
  *	gcc -o t faultsig-test.c && ./t
  */
+#include <sys/types.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
 #include <setjmp.h>
 #include <unistd.h>
-#include <sys/types.h>
 #include <sys/wait.h>
 
 static int fail;
@@ -92,7 +92,9 @@ main(void)
 	try("write to 0", wr, SIGSEGV);
 	try("not an address", noncanon, SIGSEGV);
 	try("write to the program", text, SIGSEGV);
+#if !defined(__arm64__) && !defined(__aarch64__)	/* there it is 0 */
 	try("division by 0", divi, SIGFPE);
+#endif
 	try("abort()", ab, SIGABRT);
 	try("raise(SIGILL)", ill, SIGILL);
 	try("raise(SIGBUS)", bus, SIGBUS);

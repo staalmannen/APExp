@@ -602,7 +602,7 @@ align(long i, Type *t, int op)
 		break;
 
 	case Aarg0:	/* initial passbyptr argument in arg list */
-		if(typesu[t->etype]) {
+		if(typecmplx[t->etype]) {
 			o = align(o, types[TIND], Aarg1);
 			o = align(o, types[TIND], Aarg2);
 		}

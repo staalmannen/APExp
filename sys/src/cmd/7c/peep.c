@@ -1692,7 +1692,7 @@ copyas(Adr *a, Adr *v)
 		if(a->sym == v->sym)
 		if(a->reg == v->reg){
 			if(a->type == D_FCONST){
-				if(a->dval == v->dval)
+				if(a->dval == v->dval && fpnegzero(a->dval) == fpnegzero(v->dval))
 					return 1;
 			} else if(a->offset == v->offset)
 				return 1;
