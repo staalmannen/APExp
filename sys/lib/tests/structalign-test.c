@@ -104,6 +104,12 @@
 #include <stddef.h>
 #include <string.h>
 
+/*
+ * A pointer has 4 bytes on 386, and a double in a struct is aligned to 4.
+ * `gcc -m32' says 12, 16, 20 and 8 for the four, as 8c does.
+ */
+#define P(p64, p32)	(sizeof(void*) == 8 ? (p64) : (p32))
+
 static int failures;
 
 static void
@@ -322,7 +328,7 @@ main(void)
 	 * conforming compiler and this one agree. It must pass in all
 	 * three runs -- if it moves under -J the flag is over-reaching.
 	 */
-	eq("sizeof struct{double;char;} (control)", (long)sizeof(struct dc), 16);
+	eq("sizeof struct{double;char;} (control)", (long)sizeof(struct dc), P(16, 12));
 
 	printf("\nSection 2: a nested struct member takes ITS alignment\n");
 	eq("sizeof struct inner3", (long)sizeof(struct inner3), 3);
@@ -446,8 +452,8 @@ main(void)
 
 		eq("offsetof(cs, type)", (long)offsetof(struct cs, type), 4);
 		eq("offsetof(cs, noarg_value)",
-		    (long)offsetof(struct cs, noarg_value), 24);
-		eq("sizeof struct cs", (long)sizeof(struct cs), 32);
+		    (long)offsetof(struct cs, noarg_value), P(24, 16));
+		eq("sizeof struct cs", (long)sizeof(struct cs), P(32, 20));
 	}
 
 	printf("\nSection 9: the shapes the two sharing rules turn on\n");
@@ -457,7 +463,7 @@ main(void)
 	/* the two that must NOT move -- see the header above */
 	eq("sizeof bf_aligned",      (long)sizeof(struct bf_aligned), 8);
 	eq("offsetof(bf_aligned,c)", (long)offsetof(struct bf_aligned, c), 4);
-	eq("sizeof bf_trailing",     (long)sizeof(struct bf_trailing), 16);
+	eq("sizeof bf_trailing",     (long)sizeof(struct bf_trailing), P(16, 8));
 
 	eq("sizeof bf_split",       (long)sizeof(struct bf_split), 4);
 	eq("offsetof(bf_split,c)",  (long)offsetof(struct bf_split, c), 1);
