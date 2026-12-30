@@ -3855,7 +3855,9 @@ Everything here was wrong in 9front's too, unless it says otherwise.
   the other arguments did not move over: `swt.c` asks `typecmplx[]`. The same line of `9c`.
 - **`7c_vla.c`** is `6c_vla.c` for a machine where autos are addressed off SP: R15 keeps
   the SP the function began with, every `BL` is followed by a load that gets it back,
-  and `dynstkfix()` makes all autos and parameters relative to it.
+  and `dynstkfix()` makes all autos and parameters relative to it. The slot it is loaded
+  from is above the frame's padding (7l rounds to 16): temporaries begin below that, and
+  the first version shared 8 bytes with one of them. `ls -l` found it, `vla-test` 14 asks.
 - `-C`: the flag of a `GLOBL` is `DUPOK`, not `NREG|DUPOK` (also in 5c, kc, vc, qc).
 - `7l`: `MOV $n(R), R3` took SP for every R; a misaligned offset has the unscaled form
   below 256 and a register above; a `TBZ` over 32 KB goes through a `B` behind it (the

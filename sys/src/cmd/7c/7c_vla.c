@@ -11,7 +11,8 @@
  *
  *	SP + 0		where the linker has saved LR, in the first SP
  *	SP + 8		arguments of calls and temporaries, maxargsafe bytes
- *	SP + 8 + maxargsafe	Rfp is here (`slot')
+ *	SP + 8 + maxargsafe	Rfp is here (`slot'), or 8 above that: 7l makes
+ *			the frame a multiple of 16
  *	above		what was allocated, or the autos
  *
  * Every allocation writes Rfp again in the slot of its new SP.  cgen knows
@@ -194,8 +195,9 @@ dynstkfix(void *text)
 	reg[Rfp]--;
 
 	q = text;
-	slot = 8 + maxargsafe;
 	frame = (q->to.offset + 8 + 15) & ~15;	/* as 7l does it */
+	/* the lowest auto; temporaries begin below it, and not below the padding */
+	slot = frame - (q->to.offset - maxargsafe);
 
 	count = 0;
 	for(; q != P; q = q->link)
