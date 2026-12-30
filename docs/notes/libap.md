@@ -5036,7 +5036,9 @@ What `main` has taken the address of cannot be moved later, so it must be known 
 there will be threads. The linker knows: `_mainstack` is a pointer without a value in `callmain.c` and
 has one in `_stack.c`, which is linked with `pthread_create`. Other programs start as they did.
 At first `_offstack()` was in that file too, and make, gawk and the shell got a second stack from
-`pthread_exit`, which comes with every cancellation point. `nm prog | grep _mainstack`: `D` has one, `B` not.
+`pthread_exit`, which comes with every cancellation point. `nm prog | grep _threadstack` says which
+programs have it. (Not the letter beside `_mainstack`: `6l` puts small variables without a value in
+the data segment too, so that is `D` everywhere.)
 perl has threads because its `setitimer` is one.
 
 No guard page: a thread that runs over the end of its stack writes in the heap.
