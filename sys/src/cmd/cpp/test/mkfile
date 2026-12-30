@@ -3,4 +3,4 @@
 TEST=\
 	edges
 
-</sys/src/cmd/mktest
+<../../mktest

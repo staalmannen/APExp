@@ -217,6 +217,12 @@ have `float_arch.h`, while sparc, sparc64 and spim still call theirs
 stdarg.h` is a pure wrapper that adds nothing, so that one is currently
 harmless — but it is the same trap.
 
+`<math.h>` is the third (0.8): 386, arm, mips, power, sparc and spim have one of the
+host's on Bell Labs' Plan 9. The contents are in `math_generic.h`, and those
+architectures have a `math.h` that includes it. Not `<math.h>` including
+`/sys/include/ape/math.h` by its path: `mount-include` leaves the architecture's
+directory first in there, too, and the file includes itself.
+
 **Note:** `mount-include` is a no-op if `/sys/include/ape/THIS_IS_APExp`
 already exists, so a shell that mounted before this change keeps the old
 namespace. Start a fresh `apexp-sh`.

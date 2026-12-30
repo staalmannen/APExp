@@ -262,7 +262,7 @@ mpgetfltN(Mpflt *a, int prec, int bias)
 	v += v&1;
 	v >>= 2;
 
-	f = (double)(v);
+	f = (double)(vlong)(v);	/* v < 1<<62: the C library of Bell Labs has no _uv2d */
 	f = ldexp(f, e);
 
 	if(a->val.neg)

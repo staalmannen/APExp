@@ -1,10 +1,13 @@
 </$objtype/mkfile
 
+# npe is written for the time functions of 9front's libc
+NPE=`{if(grep -s tmparse /sys/include/libc.h) echo npe}
+
 DIRS=\
 	vts\
 	vts-attach\
 	vtwin\
-	npe\
+	$NPE\
 	fontsrv
 
 none:V:

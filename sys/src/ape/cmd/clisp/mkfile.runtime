@@ -188,7 +188,7 @@ configure:V:
 		}
 		ARCHDEF=()
 		if (~ $objtype amd64)        ARCHDEF='-D__x86_64__'
-		if (~ $objtype 386)          ARCHDEF='-D__i386__'
+		if (~ $objtype 386)          ARCHDEF=('-D__i386__' '-DNO_ASM' '-DNO_ARI_ASM')
 		if (~ $objtype arm)          ARCHDEF='-D__arm__'
 		if (~ $objtype mips)         ARCHDEF='-D__mips__'
 		if (~ $objtype sparc sparc64) ARCHDEF='-D__sparc__'
@@ -294,9 +294,10 @@ lisprun:V: configure
 	@{
 		root=`{cd $APEXPROOT; pwd}
 		srcroot=`{cd $CLISPSRC; pwd}
+		here=`{pwd}
 		ARCHDEF=()
 		if (~ $objtype amd64)        ARCHDEF='-D__x86_64__'
-		if (~ $objtype 386)          ARCHDEF='-D__i386__'
+		if (~ $objtype 386)          ARCHDEF=('-D__i386__' '-DNO_ASM' '-DNO_ARI_ASM')
 		if (~ $objtype arm)          ARCHDEF='-D__arm__'
 		if (~ $objtype mips)         ARCHDEF='-D__mips__'
 		if (~ $objtype sparc sparc64) ARCHDEF='-D__sparc__'
@@ -317,6 +318,10 @@ lisprun:V: configure
 		pcc -Fw -c $CDEFS $ARCHDEF $INCS -DNO_CLISP_H -o modules.$O $srcroot/src/modules.c
 		OBJS=()
 		for (f in $CPARTS) OBJS=($OBJS $f.$O)
+		if (~ $objtype 386) {
+			pcc -Fw -c -o gen386.$O $here/gen386.c
+			OBJS=($OBJS gen386.$O)
+		}
 		pcc -o lisp.run $OBJS modules.$O libgnu.a
 	}
 

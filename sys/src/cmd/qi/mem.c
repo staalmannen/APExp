@@ -267,4 +267,5 @@ vaddr(ulong addr)
 	}
 	Bprint(bioout, "data_access_MMU_miss [addr 0x%.8lux]\n", addr);
 	longjmp(errjmp, 0);
+	return nil;
 }

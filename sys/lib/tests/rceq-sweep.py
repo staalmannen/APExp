@@ -97,7 +97,7 @@ ASSIGN = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*\s*=')
 # `rc/bin/ape/ar89:6's `if(! ifs=() eval ...)'.  Both read as findings
 # without this, and both are correct rc.
 LEADING = re.compile(
-    r"(^|[;&|{}()]|\|\||&&)\s*!?\s*[A-Za-z_*][A-Za-z0-9_]*\s*=")
+    r"(^|[;&|{}()]|\|\||&&|\bif not\b)\s*!?\s*[A-Za-z_*][A-Za-z0-9_]*\s*=")
 
 SEVERAL = re.compile(
     r"(^|[;&|{}()]|\|\||&&)\s*(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|{}()'=]+\s+)+"
@@ -285,6 +285,7 @@ name = archive
 echo 'quoted=fine'
 FOO=bar echo leading is legal
 if(~ $1 x) j=_seek
+if not status=''
 echo 'oops' >[1=2]
 *=($1 $2)
 if(! ifs=() eval `{aux/getflags $*}) exit usage

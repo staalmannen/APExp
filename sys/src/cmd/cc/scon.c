@@ -93,9 +93,9 @@ evconst(Node *n)
 				 * wrong for values at or above 2**63; no
 				 * caller in this tree reaches it.
 				 */
-				d = (uvlong)l->vconst;
+				d = uv2double(l->vconst);
 			else
-				d = l->vconst;
+				d = v2double(l->vconst);
 		} else {
 			if(typefd[et])
 				v = l->fconst;

@@ -22,7 +22,7 @@
  * USTKSIZE in 9front's /sys/src/9/{*}/mem.h: 16MB for pc, pc64 and every
  * arm64 kernel, 8MB for the older arm and mips ones, 4MB for power.
  */
-#if defined(__x86_64__) || defined(__i386__) || defined(__aarch64__)
+#if defined(__x86_64__) || defined(__i386__) || defined(__arm64__)
 #define STACKMAX	(16*1024*1024)
 #else
 #define STACKMAX	(4*1024*1024)

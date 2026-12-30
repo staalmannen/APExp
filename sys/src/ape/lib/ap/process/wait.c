@@ -103,6 +103,71 @@ pending(void)
 	return r;
 }
 
+/*
+ * The children that fork() made, for a kernel without /proc/n/ppid: that
+ * file is 9front's.  One that an earlier program of this process forked is
+ * not here; on Bell Labs' kernel nobody can tell that it is ours.
+ */
+typedef struct Kid Kid;
+struct Kid {
+	int	pid;
+	int	parent;		/* a forked child has the list too */
+};
+static Kid *kids;
+static int nkid, mkid;
+
+void
+_kidadd(int pid)
+{
+	Kid *k;
+
+	if(nkid >= mkid){
+		k = realloc(kids, (mkid+16)*sizeof *k);
+		if(k == nil)
+			return;
+		kids = k;
+		mkid += 16;
+	}
+	kids[nkid].pid = pid;
+	kids[nkid++].parent = getpid();
+}
+
+static int
+iskid(int pid)
+{
+	int i;
+
+	for(i = 0; i < nkid; i++)
+		if(kids[i].pid == pid && kids[i].parent == getpid())
+			return 1;
+	return 0;
+}
+
+static void
+kidgone(int pid)
+{
+	int i;
+
+	for(i = 0; i < nkid; )
+		if(kids[i].pid == pid)
+			kids[i] = kids[--nkid];
+		else
+			i++;
+}
+
+static int
+noppid(void)
+{
+	static int no = -1;
+	char b[50];
+
+	if(no < 0){
+		snprintf(b, sizeof b, "/proc/%d/ppid", getpid());
+		no = access(b, 0) < 0;
+	}
+	return no;
+}
+
 /* is the process with this /proc entry our child?  -1: it is gone */
 static int
 ischild(const char *pid)
@@ -113,7 +178,7 @@ ischild(const char *pid)
 	snprintf(b, sizeof b, "/proc/%s/ppid", pid);
 	fd = _OPEN(b, 0);
 	if(fd < 0)
-		return -1;
+		return noppid() && iskid(atoi(pid))? 1: -1;
 	n = _READ(fd, b, sizeof b-1);
 	_CLOSE(fd);
 	if(n <= 0)
@@ -151,6 +216,8 @@ haskids(pid_t wpid)
 	}
 	if(_nkids > 0)
 		return 1;
+	if(noppid())
+		return 0;
 	if((dp = opendir("/proc")) == NULL)
 		return 1;
 	r = 0;
@@ -261,6 +328,7 @@ getwait(pid_t wpid, int options, int *ret)
 		}
 		if(_nkids > 0)
 			_nkids--;
+		kidgone(w->pid);
 		if(wpid <= 0 || w->pid == wpid)
 			return w;
 		_waitsave(w);

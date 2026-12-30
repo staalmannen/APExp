@@ -16,6 +16,7 @@
 #define	REGMIN		9
 #define	REGMAX		23
 #define	REGTMP		17
+#define	REGDYN		15	/* the first SP, in a function with alloca: 7c_vla.c */
 /* compiler allocates external registers R27 down */
 #define	REGEXT		27
 #define	REGSB		28

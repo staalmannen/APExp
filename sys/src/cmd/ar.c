@@ -6,6 +6,9 @@
 #include <bio.h>
 #include <mach.h>
 #include <ar.h>
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 /*
  *	The algorithm uses up to 3 temp files.  The "pivot member" is the
@@ -1235,4 +1238,5 @@ armalloc(int n)
 	} while (getspace());
 	fprint(2, "ar: out of memory\n");
 	exits("malloc");
+	return nil;	/* for a compiler that does not know that the above exits */
 }

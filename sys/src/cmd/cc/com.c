@@ -163,7 +163,7 @@ fitsin(Node *r, Type *t)
 			return 1;	/* as before: converted to t */
 		if(rt->width <= t->width)
 			return 1;
-		return r->op == OCONST && (double)(float)r->fconst == r->fconst;
+		return r->op == OCONST && fitsfloat(r->fconst);
 	}
 	/* from int up, the operation is unsigned if either side is */
 	if(t->width >= ewidth[TINT] && rt->width <= t->width)

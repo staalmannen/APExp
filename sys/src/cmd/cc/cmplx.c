@@ -414,8 +414,8 @@ cplxconst(Node *n, double *re, double *im)
 		if(!cplxconst(n->left, re, im))
 			return 0;
 		if(n->type->etype == TCFLOAT) {
-			*re = (float)*re;
-			*im = (float)*im;
+			*re = tofloat(*re);
+			*im = tofloat(*im);
 		}
 		return 1;
 	case OFUNC:
@@ -463,9 +463,9 @@ cplxconst(Node *n, double *re, double *im)
 	if(typefd[n->type->etype])
 		*re = n->fconst;
 	else if(typeu[n->type->etype])
-		*re = (uvlong)n->vconst;
+		*re = uv2double(n->vconst);
 	else
-		*re = n->vconst;
+		*re = v2double(n->vconst);
 	*im = 0;
 	return 1;
 }

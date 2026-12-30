@@ -41,7 +41,6 @@ typedef vlong    int64_t;
 /* size_t must hold object sizes / pointer differences → pointer-width. */
 typedef uintptr  size_t;
 typedef uintptr  uintptr_t;
-typedef intptr   intptr_t;
 
 #ifndef NULL
 #define NULL ((void*)0)

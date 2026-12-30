@@ -1,0 +1,84 @@
+#!/bin/sh
+# labs-boot KERNEL ROOT U9FS: Bell Labs' Plan 9 (386) in QEMU, its root served
+# from the directory ROOT on this machine.  docs/notes/local-9front.md says how
+# KERNEL and ROOT are made.  Run it as root: u9fs does a chroot, to port 564.
+#
+# The console is a socket: nc -U $W/con; what it said is in $W/log.
+#
+# QEMU's -kernel cannot load the kernel as it is.  In memory the data starts on
+# a page, in the file right after the text.  So a loader brings three parts:
+# plan9.ini to 0x1200, the text, and the data on its page.
+set -e
+[ $# = 3 ] || { echo "usage: labs-boot 9pce root u9fs" >&2; exit 2; }
+K=$(realpath "$1") R=$(realpath "$2") U=$(realpath "$3")
+W=${W:-/tmp/labs9}; mkdir -p "$W"; cd "$W"
+mkdir -p "$R/etc"		# u9fs looks for the user in there
+echo 'glenda:x:0:0::/:/bin/sh' >"$R/etc/passwd"
+echo 'glenda:x:0:glenda' >"$R/etc/group"
+echo 'passwd: files' >"$R/etc/nsswitch.conf"
+
+python3 - "$K" <<'P'
+import struct, sys
+b = open(sys.argv[1], 'rb').read()
+magic, t, d, bss, syms, entry = struct.unpack('>6I', b[:24])
+assert magic == 0x1eb, 'not a 386 a.out'
+load = entry & 0x0fffffff
+data = (load + t + 4095) & ~4095
+open('image', 'wb').write(b[32:32+t].ljust(data-load, b'\0') + b[32+t:32+t+d])
+open('conf', 'wb').write(b'ZORT 0\r\n'.ljust(64, b'\0') + b'''nobootprompt=tcp
+bootfile=9pce
+fs=10.0.2.2
+auth=10.0.2.2
+user=glenda
+console=0
+*nomp=1
+ether0=type=igbe
+''' + b'\0')
+open('load.S', 'w').write(f'''
+	.globl _start
+	.align 4
+	.long 0x1BADB002, 3, -(0x1BADB002+3)
+_start:	cli
+	cld
+	mov $0x7000, %esp
+	mov $conf, %esi
+	mov $0x1200, %edi
+	mov $(confe-conf), %ecx
+	rep movsb
+	mov $image, %esi
+	mov ${load}, %edi
+	mov ${data-load+d}, %ecx
+	rep movsb
+	mov ${bss}, %ecx
+	xor %eax, %eax
+	rep stosb
+	mov ${load}, %eax
+	jmp *%eax
+conf:	.incbin "conf"
+confe:	.align 16
+image:	.incbin "image"
+''')
+P
+gcc -m32 -nostdlib -static -Wl,-Ttext=0x3000000,--build-id=none -o boot load.S
+
+cat >serve.py <<'P'
+import os, signal, socket, sys
+signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('127.0.0.1', 564))
+s.listen(8)
+while True:
+    c = s.accept()[0]
+    if os.fork() == 0:
+        c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        os.dup2(c.fileno(), 0)
+        os.dup2(c.fileno(), 1)
+        os.execv(sys.argv[1], ['u9fs', '-a', 'none', '-n', '-u', 'glenda', '-l', 'u9fs.log', sys.argv[2]])
+    c.close()
+P
+python3 serve.py "$U" "$R" & S=$!
+trap 'kill $S' EXIT
+qemu-system-x86_64 -accel tcg -cpu qemu64 -m ${MEM:-1500} -display none -vga none -kernel boot \
+	-chardev socket,id=c,path=con,server=on,wait=off,logfile=log -serial chardev:c \
+	-netdev user,id=n -device e1000,netdev=n

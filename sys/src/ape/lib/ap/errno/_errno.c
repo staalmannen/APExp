@@ -78,6 +78,7 @@ static struct errmap {
 	{EPIPE,	"write to hungup stream"},
 	{EPIPE,	"i/o on hungup channel"},
 	{EINVAL,	"bad process or channel control request"},
+	{EINVAL,	"unknown control request"},
 	{EBUSY,	"no free devices"},
 	{ESRCH,		"process exited"},
 	{ECHILD,	"no living children"},
@@ -121,6 +122,7 @@ static struct errmap {
 	{ENOTDIR,	"create -- in a non-directory"},
 	{EIO,		"phase error -- cannot happen"},
 	{EEXIST,	"create -- file exists"},
+	{EEXIST,	"already exists"},
 	{EINVAL,	"create -- . and .. illegal names"},
 	{ENOTEMPTY,	"directory not empty"},
 	{EINVAL,	"attach -- privileged user"},
@@ -162,6 +164,18 @@ static struct errmap {
 	 */
 	{EADDRNOTAVAIL,	"not a local IP address"},
 	{EINVAL,	"bad ip address syntax"},
+
+	/* a file server that runs on Unix, such as u9fs, says it in Unix's words */
+	{ENOENT,	"No such file or directory"},
+	{EACCES,	"Permission denied"},
+	{EPERM,		"Operation not permitted"},
+	{EEXIST,	"File exists"},
+	{ENOTDIR,	"Not a directory"},
+	{EISDIR,	"Is a directory"},
+	{ENOTEMPTY,	"Directory not empty"},
+	{ENOSPC,	"No space left on device"},
+	{EROFS,		"Read-only file system"},
+	{ETXTBSY,	"Text file busy"},
 
 	{EGREG,		"unnamed error message"},
 };

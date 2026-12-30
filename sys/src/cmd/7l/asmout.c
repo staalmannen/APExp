@@ -46,6 +46,7 @@ static long	opbit(int);
 static long	op0(int);
 static long	opstr12(int);
 static long	opstr9(int);
+static int	unscaled(int, vlong);
 static long	opldr9(int);
 static long	opxrrr(int);
 static long	olsxrr(int, int, int, int);
@@ -57,7 +58,6 @@ static long	opldrpp(int);
 static long	opload(int);
 static long	opstore(int);
 static long	omovlit(int, Prog*, Adr*, int);
-static int	movesize(int);
 static long	oaddi(long, long, int, int);
 
 /*
@@ -142,6 +142,8 @@ asmout(Prog *p, Optab *o)
 		r = o->param;
 		if(r == 0)
 			r = REGZERO;
+		else if(p->from.name == D_NONE && p->from.reg != NREG)
+			r = p->from.reg;	/* $n(R) */
 		v = regoff(&p->from);
 		if((v & 0xFFF000) != 0){
 			v >>= 12;
@@ -331,7 +333,7 @@ asmout(Prog *p, Optab *o)
 		r = p->to.reg;
 		if(r == NREG)
 			r = o->param;
-		if(v < 0){	/* unscaled 9-bit signed */
+		if(v < 0 || v < 256 && unscaled(p->as, v)){	/* unscaled 9-bit signed */
 			o1 = olsr9s(opstr9(p->as), v, r, p->from.reg);
 		}else{
 			v = offsetshift(v, o->a3);
@@ -344,7 +346,7 @@ asmout(Prog *p, Optab *o)
 		r = p->from.reg;
 		if(r == NREG)
 			r = o->param;
-		if(v < 0){	/* unscaled 9-bit signed */
+		if(v < 0 || v < 256 && unscaled(p->as, v)){	/* unscaled 9-bit signed */
 			o1 = olsr9s(opldr9(p->as), v, r, p->to.reg);
 		}else{
 			v = offsetshift(v, o->a1);
@@ -445,9 +447,8 @@ asmout(Prog *p, Optab *o)
 		if(s < 0)
 			diag("unexpected long move, op %A tab %A\n%P", p->as, o->as, p);
 		v = regoff(&p->to);
-		if((v & ((1<<s)-1)) != 0)
-			diag("misaligned offset\n%P", p);
-		if(v < 0 || (v>>s) >= (1<<24))
+		/* the ADD has 24 bits of the offset, whatever the size */
+		if(v < 0 || (v & ((1<<s)-1)) != 0 || v >= (1<<24))
 			goto Hugestxr;
 		hi = v - (v & (0xFFF<<s));
 		if((hi & 0xFFF) != 0)
@@ -465,9 +466,7 @@ asmout(Prog *p, Optab *o)
 		if(s < 0)
 			diag("unexpected long move, op %A tab %A\n%P", p->as, o->as, p);
 		v = regoff(&p->from);
-		if((v & ((1<<s)-1)) != 0)
-			diag("misaligned offset\n%P", p);
-		if(v < 0 || (v>>s) >= (1<<24))
+		if(v < 0 || (v & ((1<<s)-1)) != 0 || v >= (1<<24))
 			goto Hugeldxr;
 		hi = v - (v & (0xFFF<<s));
 		if((hi & 0xFFF) != 0)
@@ -1762,7 +1761,7 @@ opextr(int a, long v, int rn, int rm, int rt)
 /*
  * size in log2(bytes)
  */
-static int
+int
 movesize(int a)
 {
 	switch(a){
@@ -1784,6 +1783,15 @@ movesize(int a)
 	default:
 		return -1;
 	}
+}
+
+static int
+unscaled(int a, vlong v)
+{
+	int s;
+
+	s = movesize(a);
+	return s > 0 && (v & ((1<<s)-1)) != 0;
 }
 
 /*

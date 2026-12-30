@@ -2,11 +2,13 @@
 #include <errno.h>
 #include <string.h>
 #include <sched.h>
+#include <limits.h>
+#include "lib.h"
 
 /*
- * Of all these pthread_create() only looks at the detach state.  A stack
- * grows by itself and there is one kind of scheduling, so the others are
- * kept, and read back as they were set.
+ * Of all these pthread_create() only looks at the detach state and the
+ * stack (_stack.c).  There is one kind of scheduling and no guard page, so
+ * the others are kept, and read back as they were set.
  */
 int
 pthread_attr_init(pthread_attr_t *a)
@@ -18,7 +20,7 @@ pthread_attr_init(pthread_attr_t *a)
 	a->inherit = PTHREAD_INHERIT_SCHED;
 	a->scope = PTHREAD_SCOPE_SYSTEM;
 	a->policy = SCHED_OTHER;
-	a->stacksize = 65536;	/* nominal */
+	a->stacksize = _THREADSTK;
 	return 0;
 }
 
@@ -47,6 +49,8 @@ pthread_attr_getdetachstate(const pthread_attr_t *a, int *state)
 int
 pthread_attr_setstacksize(pthread_attr_t *a, size_t n)
 {
+	if(n < PTHREAD_STACK_MIN)
+		return EINVAL;
 	a->stacksize = n;
 	return 0;
 }
@@ -58,6 +62,7 @@ pthread_attr_getstacksize(const pthread_attr_t *a, size_t *n)
 	return 0;
 }
 
+/* obsolete: nobody agreed which end it was, so it is only kept */
 int
 pthread_attr_setstackaddr(pthread_attr_t *a, void *addr)
 {
@@ -75,8 +80,11 @@ pthread_attr_getstackaddr(const pthread_attr_t *a, void **addr)
 int
 pthread_attr_setstack(pthread_attr_t *a, void *addr, size_t n)
 {
+	if(n < PTHREAD_STACK_MIN)
+		return EINVAL;
 	a->stackaddr = addr;
 	a->stacksize = n;
+	a->ownstack = 1;
 	return 0;
 }
 

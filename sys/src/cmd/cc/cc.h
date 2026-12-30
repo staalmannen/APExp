@@ -2,6 +2,9 @@
 #include <libc.h>
 #include <bio.h>
 #include <ctype.h>
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 #pragma	lib	"../cc/cc.a$O"
 
@@ -1057,6 +1060,10 @@ double	convvtof(vlong);
 vlong	convftov(double);
 double	convftox(double, int);
 vlong	convvtox(vlong, int);
+double	uv2double(vlong);
+double	v2double(vlong);
+double	tofloat(double);
+int	fitsfloat(double);
 
 /*
  * machcap

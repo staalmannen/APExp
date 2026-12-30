@@ -32,8 +32,8 @@
  *
  * The layout of pthread_cond_t is as it was: l.lock guards r.head and
  * r.tail, and all zeros is a valid, empty condition variable.  The
- * condition variable itself must still be in shared memory: static or
- * from malloc, not a local variable of one of the threads.
+ * condition variable itself must be in shared memory: anywhere on amd64 and
+ * 386 (_stack.c), and not in a local variable on the others.
  */
 extern QLp	*_getqlp(void);
 

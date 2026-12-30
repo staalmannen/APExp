@@ -268,6 +268,9 @@ conditional arm typed as the OTHER arm's `char *`, and a DECLARED
 `visible`/`hidden` swallowed as a GNU attribute after `return`/`if`/an
 operator, because `lex.c`'s `lasttok` never tracks punctuation -- *the
 old compiler refuses the file*, so the first result is whether it compiles).
+**`u32wide-test`** (an `unsigned int` made 64 bits wide: `7c` gave it a sign, and only
+`xz`'s output showed it).
+**`bigdata-test`** (variables more than 16 MB into the data: `7l` lost the offset's top bits, `cpfe` stopped).
 **`builtin-test`** and **`atomic-test`** (GNU's builtins and `_Atomic`: `cc/builtin.c`;
 every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-atomics.js`).
 **`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and
@@ -338,15 +341,10 @@ everything), `pthread-test` (**the one test here
 that can HANG, so the only one that arms a `SIGALRM`** — a thread must
 reach its start routine and `pthread_cond_timedwait` must actually
 wait; the two are different bugs and the sections are split so),
-`pthread-stack-test` (**EXPECTED TO FAIL ON APExp TODAY, 1 failure,
-and that is the point**: a thread's store through a pointer to the
-CREATOR'S STACK is invisible, because RFMEM shares data, bss and the
-heap and not the stack. *Sections 1 and 2 are bss and heap controls
-that must PASS*, since a lone section-3 failure reads equally as
-"threads do not share memory" or "the function never ran" — both of
-which this tree has had — and the worker reads its own store BACK, so
-"the write did not happen" and "the write went somewhere else" are
-different outputs. 0 on glibc), `poll-test` (the count is
+`pthread-stack-test` (all threads see each other's stacks, on amd64, 386 and arm64 since 0.8, and
+what that could break: errno, recursion, fork, signals in several threads; elsewhere 3c fails.
+Sections 1 and 2 are controls),
+`poll-test` (the count is
 of pollfd ENTRIES, a negative fd is ignored, a closed one is POLLNVAL —
 the two rules whose absence makes a `while(poll())` caller SPIN),
 `ucontext-test` (**the one test here with a REAL REFERENCE
@@ -929,11 +927,14 @@ APExp and see whether it builds and runs.
 
 ## Current Development Focus: 0.8
 
-**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 runs in the
+**0.7 is released. The plan of 0.8 is `docs/notes/0.8-log.md`**: 386 and arm64 run in the
 lab like amd64 (`index64-test`; what it took is in that note), the POSIX names are done
 (`sys/lib/tests/posix-sweep.py LIBAP.A`: 1032 of 1085; `posix-names-test`), and so is `sizeof`.
 **Two sources of one name in two directories of libap are ONE member of the archive**
-(`apdup-sweep.py` gates): give a new file a name nobody has. What follows is 0.7's.
+(`apdup-sweep.py` gates): give a new file a name nobody has.
+**It builds and runs on Bell Labs' Plan 9 too (386)**: no `/proc/n/ppid`, no `aux/stub`, no
+`IOUNIT` there, a stricter `8c`, and `(double)(uvlong)` or `(double)(float)` in `cc/` folds wrong
+when their compiler compiles ours. An arch `math.h` includes `math_generic.h`. What follows is 0.7's.
 
 ## 0.7
 
@@ -3810,7 +3811,7 @@ the index, so that nothing here is a surprise.
   which mattered, because *every* `arch/*/fenv.s` turns out to define
   no symbols at all (see below). The startup load is `main9.s:43` and
   is real; the API is the stub.
-- **The fenv API is real on amd64 and 386 only** (`lib/ap/fenv/fenv.c`,
+- **The fenv API is real on amd64, 386 and arm64 only** (`lib/ap/fenv/fenv.c`,
   `fenv-test`). The other `arch/*/fenv.s` define no symbols, so there the
   same file's stubs answer: nothing raised, rounding unchanged.
 - A call with **no prototype in scope** passes an `int` where a `size_t`
@@ -3840,20 +3841,11 @@ the index, so that nothing here is a surprise.
 - `RFCENVG`, `RFCNAMEG` and `RFCFDG` create **empty** groups; the `C` is
   *clear*. `RFENVG`, `RFNAMEG` and `RFFDG` are the ones that copy. So
   `execve` has no environment at all after its first line.
-- **A THREAD DOES NOT SHARE THE CREATOR'S STACK**, measured
-  (`pthread-stack-test`): `pthread_create` rforks `RFMEM`, which
-  shares data, bss and the heap, while `dupseg()` gives `SG_STACK` a
-  NEW segment whatever RFMEM says. POSIX requires the whole address
-  space, so **`&local` is the one kind of address that silently means
-  a different object in the two threads** -- and handing a worker
-  `&result` is the ordinary way to get an answer out of one. The
-  symptom is a value that keeps its initial contents with no error
-  from anywhere: lz4's `lastStatus` stayed 1 and its `filesize` stayed
-  0 while the decompressed bytes were perfect. *Nothing diagnoses
-  this; sections 1 and 2 of the test are the controls that make the
-  stack the finding rather than "threads are broken".* Fixing it means
-  every thread INCLUDING main running on a stack allocated from the
-  shared segment; in 0.6's inventory, not attempted.
+- **`rfork(RFMEM)` copies the stack segment.** On amd64, 386 and arm64 libap runs main and the
+  threads on shared memory instead, in a program that links `pthread_create`
+  (`thread/_stack.c`); the kernel's stack is what a thread has for itself: `errno`,
+  `_privates`, `_notestk`. On the other architectures `&local` still names another object in
+  another thread, without a diagnostic.
 - **NATIVE kencc rounds EVERY struct's size up to 8, and aligns a
   nested struct member to 8 too** (`6c/swt.c`'s `align()`, cases
   `Asu2` and `Ael1`), so `sizeof(struct{char a[500];})` is **504**.

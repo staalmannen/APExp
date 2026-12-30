@@ -110,7 +110,6 @@ isu32op(Prog *p)
 	case AUBFXW:
 	case AUDIVW:
 	case AUREMW:
-	case AUMULL:
 	case AUXTW:
 	case AUXTBW:
 	case AUXTHW:
@@ -278,8 +277,12 @@ loop1:
 			if((r1 = findset(r, &p->from)) != R){
 				p1 = r1->prog;
 				if(p1->to.type == p->from.type && p1->to.reg == p->from.reg){
+					/*
+					 * extended already: a copy, and all of it.
+					 * MOVW would extend the sign.
+					 */
 					if(p1->as == p->as || p->as == AMOVWU && isu32op(p1))
-						p->as = AMOVW;
+						p->as = AMOV;
 				}
 			}
 		}
@@ -1692,7 +1695,7 @@ copyas(Adr *a, Adr *v)
 		if(a->sym == v->sym)
 		if(a->reg == v->reg){
 			if(a->type == D_FCONST){
-				if(a->dval == v->dval)
+				if(a->dval == v->dval && fpnegzero(a->dval) == fpnegzero(v->dval))
 					return 1;
 			} else if(a->offset == v->offset)
 				return 1;

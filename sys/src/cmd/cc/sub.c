@@ -610,7 +610,7 @@ static int
 isfloat(Node *n)
 {
 	if(n->op == OCONST)
-		return (double)(float)n->fconst == n->fconst;
+		return fitsfloat(n->fconst);
 	return n->op == OCAST && n->left->type->etype == TFLOAT;
 }
 

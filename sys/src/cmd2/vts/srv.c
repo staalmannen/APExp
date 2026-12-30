@@ -920,7 +920,9 @@ static Srv vts_srv = {
 	.read = fsread,
 	.write = fswrite,
 	.flush = fsflush,
+#ifdef SRVSTART
 	.start = fsstart,
+#endif
 };
 
 static Session sess1_storage;
@@ -966,6 +968,12 @@ srvstart(void)
 		chatty9p = 1;
 		fprint(2, "vts: chatty9p on ($vtsdebug=2)\n");
 	}
+#ifdef SRVSTART
 	threadpostsrv(&vts_srv, vts_srvname);
+#else
+	/* 9legacy: no Srv.start, and only the one that can mount too */
+	threadpostmountsrv(&vts_srv, vts_srvname, nil, MREPL);
+	fsstart(&vts_srv);
+#endif
 	print("vts: posted at /srv/%s\n", vts_srvname);
 }

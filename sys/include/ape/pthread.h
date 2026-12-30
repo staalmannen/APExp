@@ -46,6 +46,7 @@ struct pthread_attr {
 	void	*stackaddr;
 	size_t	stacksize;
 	size_t	guardsize;
+	int	ownstack;	/* set by pthread_attr_setstack */
 };
 struct pthread_once {
 	Lock l;

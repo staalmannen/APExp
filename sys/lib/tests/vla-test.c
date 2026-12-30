@@ -298,6 +298,35 @@ isstack(void)
 	return d > -10000 && d < 10000 && q <= p + 100;
 }
 
+/*
+ * Results that wait for another call, in frames of two sizes: on arm64
+ * one of them has 8 bytes of padding, and the wait was in the place that
+ * remembers the frame.  ls -l died of it.
+ */
+static long long id(long long x) { return x + vol(0); }
+static char *ptr(char *p, int a, int b) { return p + vol(a - b); }
+static int len(char *p, int f) { return p[0] + f; }
+
+#define	WAIT(name, extra) \
+static int \
+name(int n, char *s) \
+{ \
+	char *p, buf[8]; \
+	long long e[extra]; \
+	int before, after; \
+\
+	e[extra-1] = n; \
+	buf[0] = 3; \
+	before = len(ptr(buf, n, n), 4) + (int)id(id(1) + id(2)*id(3)); \
+	p = alloca(n); \
+	memset(p, 'x', n); \
+	after = len(ptr(buf, n, n), 4) + (int)id(id(1) + id(2)*id(3)); \
+	return before == 14 && after == 14 && e[extra-1] == n \
+		&& p[n-1] == 'x' && buf[0] == 3 && strcmp(s, "s") == 0; \
+}
+WAIT(wait1, 1)
+WAIT(wait2, 2)
+
 int
 main(void)
 {
@@ -326,6 +355,7 @@ main(void)
 
 		ok(members(&o, 0), "13 sizes out of a struct");
 	}
+	ok(wait1(40, "s") && wait2(40, "s"), "14 results that wait for a call");
 	depth();
 	printf("%d failures\n", nfail);
 	return nfail;

@@ -3,6 +3,9 @@
 #include	<bio.h>
 #include	"../7c/7.out.h"
 #include	"../cc/compat.h"
+#ifndef IOUNIT
+#define IOUNIT 32768	/* only 9front's libc.h has it */
+#endif
 
 typedef	struct	Reloc	Reloc;
 typedef	struct	Adr	Adr;
@@ -418,6 +421,7 @@ void	lput(long);
 void	lputl(long);
 void	mkfwd(void);
 int	movcon(vlong);
+int	movesize(int);
 void	names(void);
 void	nocache(Prog*);
 void	nuxiinit(void);

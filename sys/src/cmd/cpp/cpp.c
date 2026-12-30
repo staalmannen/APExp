@@ -36,6 +36,7 @@ main(int argc, char **argv)
 	if (depfile && deptarget && nerrs==0)
 		writedeps();
 	exits(nerrs? "errors" : 0);
+	return 0;
 }
 
 void

@@ -73,6 +73,63 @@ int fesetenv(const fenv_t *envp)
 	setfsr(envp->__status_word);
 	return 0;
 }
+#elif defined(__arm64__)
+/*
+ * FPCR and FPSR (arch/arm64/getfcr.s).  The bits of both are the FE_* values
+ * as they stand.
+ */
+extern unsigned long	getfcr(void);
+extern unsigned long	getfsr(void);
+extern void	setfcr(unsigned long);
+extern void	setfsr(unsigned long);
+
+int feclearexcept(int mask)
+{
+	setfsr(getfsr() & ~(mask & FE_ALL_EXCEPT));
+	return 0;
+}
+
+int feraiseexcept(int mask)
+{
+	setfsr(getfsr() | (mask & FE_ALL_EXCEPT));
+	return 0;
+}
+
+int fetestexcept(int mask)
+{
+	return (int)getfsr() & mask & FE_ALL_EXCEPT;
+}
+
+int fegetround(void)
+{
+	return getfcr() & FE_TOWARDZERO;
+}
+
+int __fesetround(int r)
+{
+	setfcr((getfcr() & ~(unsigned long)FE_TOWARDZERO) | r);
+	return 0;
+}
+
+int fegetenv(fenv_t *envp)
+{
+	envp->__fpcr = getfcr();
+	envp->__fpsr = getfsr();
+	return 0;
+}
+
+int fesetenv(const fenv_t *envp)
+{
+	/* as main9.s starts every program */
+	if(envp == FE_DFL_ENV){
+		setfcr(0);
+		setfsr(0);
+		return 0;
+	}
+	setfcr(envp->__fpcr);
+	setfsr(envp->__fpsr);
+	return 0;
+}
 #else
 
 /* Dummy functions for archs lacking fenv implementation */

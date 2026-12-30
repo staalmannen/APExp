@@ -114,3 +114,45 @@ never ended, in the kernel, which `XDrawArc` found; and **a process whose pid ha
 before could be given the old one's exit message**. The second made php's suite
 report a hundred kills that were none, once the pids had gone round 32768; a
 long run should also raise `kernel.pid_max`.
+
+## arm64
+
+linux-abiemu runs arm64 Plan 9 programs on an arm64 Linux kernel, and QEMU emulates
+that one on a PC: `qemu-system-aarch64 -M virt -cpu cortex-a72`, Ubuntu's arm64 kernel,
+and linux-abiemu's modules compiled with `aarch64-linux-gnu-gcc` against that kernel's
+headers. The disk is the same as for amd64. 9front's own arm64 programs come from
+`objtype=arm64 mk install` in `/sys/src` of the amd64 guest.
+
+So two guests: the amd64 one compiles (`objtype=arm64 mk install` in APExp, or `pcc` with
+the binds of `apexp-sh`), a tar goes over, the arm64 one runs it. The emulation is slow,
+but the C tests take only a minute.
+
+**Compare the output of the tools with amd64's, byte for byte.** `bash`, `sed`, `sort` and
+all C tests worked while some of the bytes that `xz` wrote were wrong. Its own reader said
+"corrupt", but only a comparison told where.
+
+## Bell Labs' Plan 9
+
+Two ways, and both are needed: the emulation compiles fast, the real kernel answers what
+that kernel has.
+
+1. **Their files, on linux-abiemu.** Cross-build Labs' `sys/src` for 386 in the 9front guest
+   (`0intro/plan9` has no binaries), then enter a namespace of nothing but that tree:
+
+       L=/usr/glenda/l9
+       bind /dev $L/dev; bind /proc $L/proc; bind /net $L/net; bind '#e' $L/env; bind '#d' $L/fd
+       bind $L/386/bin $L/bin; bind -a $L/rc/bin $L/bin
+       bind $L /
+
+   The last line needs a linux-abiemu from 2026-12-30 on. APExp's `mk install` in there
+   uses their compiler, `mk`, `rc` and `awk` and no file of 9front's.
+
+2. **Their kernel, in QEMU.** `mk 'CONF=pce'` in `sys/src/9/pc` (a copy of `pcf` that boots from
+   `tcp` only), and then `sys/lib/tests/local9front/labs-boot 9pce ROOT u9fs`, where the last
+   is their own `sys/src/cmd/unix/u9fs`, compiled here with
+   `gcc -fcommon -DBit5=2 -DRunemax=0x10FFFF`. The script says what the traps were.
+   Without `-vga none` the BIOS did not get past the video ROM.
+   Copy `adm/timezone/GMT` over `adm/timezone/local`: otherwise the machine is hours ahead
+   of its file server, a touched file lies in the future, and `make` runs for ever.
+
+   `u9fs` runs as root here: tests of "permission denied" fail for that reason.

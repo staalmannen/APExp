@@ -45,12 +45,18 @@ extern	int *_errnoloc;
 void **_privates;
 int _nprivates;
 char *_plan9err;
+void *_notestk;
 
 enum{
 	NPRIVATES=16,
 };
 
+/* set in thread/_stack.c, if that is linked */
+void	(*_mainstack)(void (*)(Mainargs*), Mainargs*);
+
 #pragma profile off
+
+static void	callmain(Mainargs*);
 
 void
 _callmain(int (*f)(int, char**), int argc, char *arg0)
@@ -58,14 +64,33 @@ _callmain(int (*f)(int, char**), int argc, char *arg0)
 	int errno;
 	char err[ERRMAX];
 	void *privates[NPRIVATES];
+	unsigned long long notestk[NOTESTK/sizeof(unsigned long long)];
+	Mainargs a;
 
+	/*
+	 * All of this must stay on the kernel's stack: each thread has a
+	 * copy of it at the same address, which is how it has its own errno.
+	 */
 	memset(privates, 0, sizeof(privates));
 	err[0] = '\0';
 	_privates = privates;
 	_nprivates = NPRIVATES;
 	_errnoloc = &errno;
 	_plan9err = &err[0];
+	notestk[0] = 0;
+	_notestk = notestk;
 
+	a.f = f;
+	a.argc = argc;
+	a.argv = &arg0;
+	if(_mainstack)
+		(*_mainstack)(callmain, &a);	/* back only if it cannot */
+	callmain(&a);
+}
+
+static void
+callmain(Mainargs *a)
+{
 	/*
 	 * argv0 is set HERE because this is the only place that always
 	 * runs. It is lib9's global, and lib9 fills it from ARGBEGIN --
@@ -84,7 +109,7 @@ _callmain(int (*f)(int, char**), int argc, char *arg0)
 	 * and it covers every caller rather than each program setting its
 	 * own.
 	 */
-	argv0 = arg0;
+	argv0 = a->argv[0];
 
 	/*
 	 * C++ STATIC CONSTRUCTORS, and this is the only place they can
@@ -118,7 +143,7 @@ _callmain(int (*f)(int, char**), int argc, char *arg0)
 	 */
 	_cxxinit();
 
-	exit(f(argc, &arg0));
+	exit((*a->f)(a->argc, a->argv));
 }
 
 int

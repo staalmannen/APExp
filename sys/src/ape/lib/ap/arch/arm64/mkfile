@@ -6,6 +6,7 @@ LIB=$APEXPROOT/$objtype/lib/ape/libap.a
 OFILES=\
 	_seek.$O\
 	cycles.$O\
+	atomcas.$O\
 	getfcr.$O\
 	lock.$O\
 	main9.$O\
@@ -15,6 +16,9 @@ OFILES=\
 	notetramp.$O\
 	setjmp.$O\
 	tas.$O\
+	ucontext.$O\
+	onstack.$O\
+	makecontext.$O\
 # lib9\
 	getcallerpc.$O
 

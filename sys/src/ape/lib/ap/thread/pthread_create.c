@@ -61,63 +61,90 @@ extern int	_RFORK(int);
  *    present, which is this tree's commonest bug wearing its other
  *    face.*
  *
- * detachstate is honoured; the other attributes are not.
+ * detachstate and the stack are honoured; the other attributes are not.
  *
  * RFNOWAIT: a thread is no child process, and wait() must not report it.
  * pthread_join waits on a semaphore instead, so any thread can join any
  * other, where only its creator could.
  */
-int
-pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*f)(void*), void *arg)
+static void
+start(void *v)
 {
-	void *p;
-	int pid;
-	Thread *priv;
-	void *tag;
+	Thread *priv = v;
 
-	priv = _pthreadalloc();
-	if(priv == NULL)
-		return EAGAIN;
-	priv->created = 1;
-	_threadsinit();
-	sigprocmask(SIG_BLOCK, NULL, &priv->sigset);
-	priv->detached = attr != NULL && attr->detach == PTHREAD_CREATE_DETACHED;
-	tag = (void *)priv;
+	pthread_exit((*priv->f)(priv->arg));
+	abort(); /* can't reach here */
+}
+
+/*
+ * On the kernel's stack (see _stack.c), of which the child has its own copy.
+ * So nothing here is disturbed when the parent returns.
+ */
+static void
+mkthread(void *v)
+{
+	Thread *priv = v;
+	int pid;
+
 	/*
 	 * No RFFDG: descriptors belong to the process. With a copy a file
 	 * opened after the thread began was not open in it, though _fdinfo,
 	 * which is shared, said so: zstd's readers got "Read error".
 	 */
 	pid = _RFORK(RFPROC|RFMEM|RFNOWAIT);
-	switch(pid){
-	case -1:
-		_syserrno();
-		_pthreadfree(priv);
-		return errno;
-	case 0:
-		/*
-		 * Wait for the parent to put our pid in the Thread record.
-		 * Until it has, pthread_self() names a thread _pthreadget()
-		 * cannot find, and pthread_exit's assert would fire on the
-		 * way out of f().
-		 *
-		 * RFMEM shares data and bss, which is where `privileges[]'
-		 * lives, so both ends see the same record and the same tag.
-		 * The STACK is not shared -- dupseg() gives SG_STACK a new
-		 * segment whatever RFMEM says -- so the parent returning
-		 * through this frame does not disturb the child sitting in
-		 * it.
-		 */
-		priv->pid = getpid();	/* for _endthreads() */
-		_RENDEZVOUS(tag, (void *)0);
-		p = f(arg);
-		pthread_exit(p);
-		abort(); /* can't reach here */
+	if(pid != 0){
+		if(pid < 0)
+			_syserrno();
+		priv->forkret = pid;
+		return;
 	}
-	_pthreadsetpid(priv, pid);
+	/*
+	 * Wait for the parent to put our pid in the Thread record.
+	 * Until it has, pthread_self() names a thread _pthreadget()
+	 * cannot find, and pthread_exit's assert would fire on the
+	 * way out of f().
+	 */
+	priv->pid = getpid();	/* for _endthreads() */
+	*(int*)_notestk = 0;	/* a handler that our creator is in is not ours */
+	_RENDEZVOUS(priv, (void *)0);
+#ifdef _SHAREDSTACKS
+	if(priv->stktop != NULL)
+		_onstack(priv->stktop, start, priv);
+#endif
+	start(priv);
+}
+
+int
+pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*f)(void*), void *arg)
+{
+	int e;
+	Thread *priv;
+
+	priv = _pthreadalloc();
+	if(priv == NULL)
+		return EAGAIN;
+	priv->created = 1;
+	priv->f = f;
+	priv->arg = arg;
+	_threadsinit();
+	sigprocmask(SIG_BLOCK, NULL, &priv->sigset);
+	priv->detached = attr != NULL && attr->detach == PTHREAD_CREATE_DETACHED;
+	e = _threadstack(priv, attr);
+	if(e != 0){
+		_pthreadfree(priv);
+		return e;
+	}
+	_offstack(mkthread, priv);
+	if(priv->forkret < 0){
+		e = errno;
+		free(priv->stk);
+		_pthreadfree(priv);
+		return e;
+	}
+	_pthreadsetpid(priv, priv->forkret);
 	if(t != NULL)
-		*t = pid;
-	_RENDEZVOUS(tag, (void *)0);
+		*t = priv->forkret;
+	_RENDEZVOUS(priv, (void *)0);
 	return 0;
 }
 
@@ -131,9 +158,10 @@ pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*f)(void*), void
  * _fdinfomark, _umaskmark, _bufmark, _rdevmark and _selregmark.
  * 2: detached threads, and pthread_join from any thread.
  * 4: descriptors are shared.
+ * 5: so are stacks, on amd64 and 386, and each has its own signals.
  */
 int
 _pthreadmark(void)
 {
-	return 4;
+	return 5;
 }
