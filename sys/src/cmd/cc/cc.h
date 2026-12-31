@@ -615,6 +615,7 @@ EXTERN	char*	outfile;
 EXTERN	char*	pathname;
 EXTERN	int	peekc;
 EXTERN	long	stkoff;
+EXTERN	long	cursafe;	/* of the back ends; not 1c, 2c */
 EXTERN	Type*	strf;
 EXTERN	Type*	strl;
 EXTERN	Type*	strpad;		/* unnamed bit-fields before the first member */

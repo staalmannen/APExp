@@ -327,6 +327,46 @@ name(int n, char *s) \
 WAIT(wait1, 1)
 WAIT(wait2, 2)
 
+/*
+ * The compiler's own variables, made while it generates code: they lay on the
+ * place where the function keeps its frame pointer (GNU make's envp was nil)
+ * or its old SP. A bit-field of a call's result needs one; _Complex too.
+ */
+struct flags { int pad; unsigned a:4, b:1, c:3; } fl;
+struct flags *getfl(int *n) { ++*n; return &fl; }
+
+int
+hidden(int k, char **last)
+{
+	int n, i, sum;
+	char *p;
+
+	n = 0;
+	getfl(&n)->b = 1;
+	getfl(&n)->c = 5;
+	if(last == NULL || strcmp(last[0], "last") != 0 || n != 2)
+		return 0;
+	p = alloca(k);
+	memset(p, 1, k);
+	getfl(&n)->a = 9;
+	sum = 0;
+	for(i = 0; i < 1000; i++) {
+		int v[k+i%7];
+		memset(v, 0, sizeof v);
+		getfl(&n)->a += 1;
+		{
+			char w[k];
+			memset(w, 2, k);
+			getfl(&n)->c = i;
+			getfl(&n)->b ^= 1;
+			sum += w[k-1] + v[k-1];
+		}
+		getfl(&n)->a++;
+	}
+	return n == 4003 && sum == 2000 && p[k-1] == 1 && strcmp(last[0], "last") == 0 &&
+		fl.a == ((9+2000)&15) && fl.b == 1 && fl.c == (999&7);
+}
+
 int
 main(void)
 {
@@ -356,6 +396,10 @@ main(void)
 		ok(members(&o, 0), "13 sizes out of a struct");
 	}
 	ok(wait1(40, "s") && wait2(40, "s"), "14 results that wait for a call");
+	{
+		char *l = "last";
+		ok(hidden(30, &l), "15 variables that the compiler makes");
+	}
 	depth();
 	printf("%d failures\n", nfail);
 	return nfail;

@@ -10,9 +10,8 @@
  * only thing known about any place is its distance from the SP of now:
  *
  *	SP + 0		where the linker has saved LR, in the first SP
- *	SP + 8		arguments of calls and temporaries, maxargsafe bytes
- *	SP + 8 + maxargsafe	Rfp is here (`slot'), or 8 above that: 7l makes
- *			the frame a multiple of 16
+ *	SP + 8		arguments of calls and temporaries, and what tmpauto() made
+ *	SP + slot	Rfp is here; 7l makes the frame a multiple of 16
  *	above		what was allocated, or the autos
  *
  * Every allocation writes Rfp again in the slot of its new SP.  cgen knows
@@ -29,7 +28,7 @@
 enum
 {
 	Rfp	= REGDYN,
-	/* numbers that wait for maxargsafe to be known */
+	/* numbers that wait for the size of the frame */
 	Mark	= 0x7a110ca,	/* from the new SP to the block */
 	Msize	= 0x7a110cb,	/* what is added to the size */
 };
@@ -184,20 +183,21 @@ void
 dynstkfix(void *text)
 {
 	Prog *q, *n;
+	static long autos;
 	long frame, slot, i, count, base, new, *map;
 
 	if(text == nil) {
 		reg[Rfp]++;
-		/* the lowest auto: just above arguments and temporaries */
+		/* an auto: tmpauto() can still put others below it */
 		stkoff = round(stkoff, 8) + 8;
+		autos = stkoff;
 		return;
 	}
 	reg[Rfp]--;
 
 	q = text;
 	frame = (q->to.offset + 8 + 15) & ~15;	/* as 7l does it */
-	/* the lowest auto; temporaries begin below it, and not below the padding */
-	slot = frame - (q->to.offset - maxargsafe);
+	slot = frame - autos;
 
 	count = 0;
 	for(; q != P; q = q->link)
