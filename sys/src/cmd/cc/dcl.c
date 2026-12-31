@@ -414,9 +414,17 @@ loop:
 			t = types[TINT];
 			lastfield = 1;
 		}
-		if(lastfield > tfield->width*8) {
+		if(lastfield > (conformalign? t->width: tfield->width)*8) {
 			diag(n, "field width larger than field unit");
 			lastfield = 1;
+		}
+		if(conformalign) {
+			/* sualign() finds the place; see there */
+			bitseen = 1;
+			if(n->left == Z)
+				epad(t, lastfield);
+			n = n->left;
+			goto loop;
 		}
 		lastbit += lastfield;
 		if(lastbit > tfield->width*8) {
@@ -714,70 +722,71 @@ isstruct(Node *a, Type *t)
 }
 
 /*
- * EMIT A BIT-FIELD GROUP'S STATIC INITIALISER BYTE BY BYTE, over the
- * bytes the GROUP occupies rather than the bytes its CONTAINER does.
+ * STATIC INITIALISERS OF BIT-FIELDS, byte by byte.
  *
- * WHAT THIS IS FOR.  `init1' accumulates a group's constants into one
- * value shifted by each field's `shift', and the old code handed that
- * to `gextern' as a single DATA of `bitaggt->width' -- `tfield's
- * width, four bytes, at the container's offset.  **A container is not
- * the group**: with the head of a container shared (`sualign's
- * conforming arm) the three bytes before the group belong to ordinary
- * members, and with the tail shared the bytes after it do.  A DATA
- * four bytes wide at the container therefore writes over them, and
- * `6l' answers `multiple initialization' -- not a false alarm, since
- * the same four bytes really were written twice.
- *
- * GNU make's `struct function_table_entry' is what found it: a union,
- * a `const char *', `len', `minimum_args' and `maximum_args' as three
- * `unsigned char', then `expand_args:1, alloc_fn:1, adds_command:1'.
- * The ordinary members end at byte 19, so the group's container is the
- * aligned unit at 16 and its one live byte is 19 -- and the link
- * reported exactly `DATA function_table_init<8>+16(SB)/4,$16777216'
- * for every one of eighty-odd entries, 0x01000000 being `expand_args'
- * at shift 24.
- *
- * **THE TAIL RULE HAD THE SAME LATENT DEFECT**, which is worth saying
- * rather than filing this as the head rule's cost:
- * `struct{unsigned a:1; char c;} x = {1, 'z'};' puts `c' at byte 1,
- * inside the same container, so a four-byte DATA at 0 would have
- * clobbered it.  Nothing in the tree had statically initialised that
- * shape, so it never fired.  *A bug that needs two features at once to
- * become reachable is still one bug, and this is the fix for both.*
- *
- * BYTE BY BYTE RATHER THAN ONE NARROWER DATA, and the linker decides
- * that: `6l/asm.c's `datblk' switches on `p->from.scale' with
- * **`case 1, 2, 4, 8` and a `diag("bad nuxi")` default**, so a group
- * spanning three bytes -- 24 bits, or 17 starting at a byte boundary
- * -- has no width to ask for.  One-byte records always exist, need no
- * per-architecture width table across the eleven linkers, and cost at
- * most four DATA lines per statically-initialised group.
- *
- * Zero bytes are skipped because a DATA-less byte is already zero;
- * `init1' relies on that for whole zero initialisers two hundred lines
- * above, so it is this file's own invariant rather than an assumption.
- *
- * `first' and `end' are BIT positions within the struct, and `ct' is
- * the group's first field -- its `offset' is the container, which is
- * what the accumulated value's shifts are relative to.
+ * A field's container also holds other members, and the linker wants every
+ * byte of the data written at most once (`multiple initialization'), in units
+ * of 1, 2, 4 or 8. So the bits are gathered here, for the outermost struct
+ * that is being initialised, and written out at its end. Bytes that are zero
+ * need no DATA. Designators may come in any order, and twice.
  */
-static void
-gbitagg(Sym *s, Node *a, long o, Type *ct, long first, long end)
+typedef struct Bitbyte Bitbyte;
+struct Bitbyte
 {
-	vlong v;
-	long b, b0, b1;
+	long	o;
+	int	v;
+	Bitbyte	*link;
+};
+static Bitbyte *bitbytes;
+static int bitdepth;
 
-	if(a == Z || ct == T)
-		return;
-	v = a->vconst;
-	b0 = first/8;
-	b1 = (end + 7)/8;
-	for(b = b0; b < b1; b++) {
-		a->vconst = (v >> ((b - ct->offset)*8)) & 0xffLL;
-		if(a->vconst != 0)
-			gextern(s, a, o + b, 1);
+static void
+bitinit(Type *t, long o, uvlong v)
+{
+	Bitbyte *b, **bp;
+	uvlong m;
+	long a;
+	int i, w;
+
+	m = t->nbits >= 64? ~0ULL: (1ULL<<t->nbits) - 1;
+	v = (v & m) << t->shift;
+	m <<= t->shift;
+	w = conformalign? t->cont: tfield->width;
+	for(i = 0; i < w; i++) {
+		if(((m >> i*8) & 0xff) == 0)
+			continue;
+		a = o + (bigendian()? w-1-i: i);
+		for(bp = &bitbytes; (b = *bp) != nil; bp = &b->link)
+			if(b->o == a)
+				break;
+		if(b == nil) {
+			b = alloc(sizeof(*b));
+			b->o = a;
+			b->v = 0;
+			b->link = nil;
+			*bp = b;
+		}
+		b->v = b->v & ~(int)((m >> i*8) & 0xff) | (int)((v >> i*8) & 0xff);
 	}
-	a->vconst = v;
+}
+
+static Node*
+bitflush(Sym *s, Node *l)
+{
+	Bitbyte *b;
+	Node *a;
+
+	if(--bitdepth > 0)
+		return l;
+	for(b = bitbytes; b != nil; b = b->link)
+		if(b->v != 0) {
+			a = new(OCONST, Z, Z);
+			a->type = types[TINT];
+			a->vconst = b->v;
+			gextern(s, a, b->o, 1);
+		}
+	bitbytes = nil;
+	return l;
 }
 
 Node*
@@ -785,9 +794,7 @@ init1(Sym *s, Type *t, long o, int exflag)
 {
 	Node *a, *l, *r, *pre, nod;
 	Type *t1;
-	long e, w, so, mw, bitfirst, bitend;
-	static Node *bitagg;
-	static Type *bitaggt;
+	long e, w, so, mw;
 
 	a = peekinit();
 	if(a == Z)
@@ -893,6 +900,10 @@ init1(Sym *s, Type *t, long o, int exflag)
 					s->name);
 				return Z;
 			}
+			if(t->nbits) {
+				bitinit(t, o, a->vconst);
+				return Z;
+			}
 			/*
 			 * A zero initialiser needs no DATA record: the
 			 * object goes in BSS, which is already zero. That
@@ -903,14 +914,6 @@ init1(Sym *s, Type *t, long o, int exflag)
 			if(vconst(a) == 0
 			&& !(typefd[a->type->etype] && fpnegzero(a->fconst)))
 				return Z;
-
-			if(t->nbits) {
-				if(bitagg == Z)
-					bitagg = a;
-				a->vconst = (a->vconst & ((1ULL<<t->nbits) - 1)) << t->shift;
-				a->vconst = bitagg->vconst = a->vconst | bitagg->vconst;
-				return Z;
-			}
 
 			goto gext;
 		}
@@ -1083,8 +1086,7 @@ init1(Sym *s, Type *t, long o, int exflag)
 			return Z;
 		}
 		l = Z;
-		bitfirst = 0;
-		bitend = -1;
+		bitdepth++;
 
 	again:
 		for(t1 = t->link; t1 != T; t1 = t1->down) {
@@ -1103,35 +1105,6 @@ init1(Sym *s, Type *t, long o, int exflag)
 					parent->left = Z;
 				else
 					nextinit();
-			}
-			if(t1->nbits) {
-				long fb;
-
-				/*
-				 * A NEW GROUP IS A GAP IN THE BITS, not a
-				 * change of container offset, which is what
-				 * this tested before.  Within a group `cc.y's
-				 * `lastbit' makes the fields contiguous; a
-				 * group boundary always leaves a gap -- either
-				 * an ordinary member between them or an
-				 * overflow into the next unit.  **And with the
-				 * container's head shared the old test is
-				 * wrong rather than merely indirect**: in
-				 * `struct{unsigned a:1; char c; unsigned b:1;}'
-				 * both groups round DOWN to the container at 0,
-				 * so comparing offsets would merge them and
-				 * emit `c's byte from the bit-field value.
-				 */
-				fb = t1->offset*8 + t1->shift;
-				if(bitend != fb || !bitagg) {
-					if(a->op == OELEM && bitend != -1)
-						diag(a, "named bitfield static initializers not supported %F", a);
-					gbitagg(s, bitagg, o, bitaggt, bitfirst, bitend);
-					bitagg = Z;
-					bitaggt = t1;
-					bitfirst = fb;
-				}
-				bitend = fb + t1->nbits;
 			}
 			r = init1(s, t1, o+t1->offset, 1);
 			l = newlist(l, r);
@@ -1190,11 +1163,7 @@ init1(Sym *s, Type *t, long o, int exflag)
 		 */
 		if(a && (a->op == OELEM || a->op == OARRAY) && !exflag)
 			diag(a, "structure element not found %F", a);
-		if(bitend != -1) {
-			gbitagg(s, bitagg, o, bitaggt, bitfirst, bitend);
-			bitagg = Z;
-		}
-		return l;
+		return bitflush(s, l);
 	}
 }
 
@@ -1225,7 +1194,7 @@ memberalign(Type *l)
 {
 	int a;
 
-	if(l->nbits)
+	if(l->nbits && !conformalign)
 		a = align(1, tfield, Ael1);
 	else
 		a = align(1, l, Ael1);
@@ -1236,11 +1205,75 @@ memberalign(Type *l)
 	return a;
 }
 
+int
+bigendian(void)
+{
+	return align(0, types[TCHAR], Aarg1) != 0;
+}
+
+/*
+ * WHERE A BIT-FIELD GOES WITH -J: gcc's rule, which is the SysV ABI's.
+ *
+ * A field takes the next free bits, unless it would then touch more units of
+ * its DECLARED type than one of them has room for; it goes to the next unit
+ * then. So `char a : 1' makes a struct of one byte, and a `long long' can have
+ * 64 bits. Width 0 goes to the next unit in any case. The struct gets the
+ * alignment of the declared type (memberalign()), but not from an unnamed one.
+ *
+ * `al' and `w' differ where a `long long' is aligned to 4 (386) and after
+ * `#pragma pack'. A field of 32 bits then may lie in two words.
+ *
+ * It is READ AND WRITTEN in `cont' bytes at `offset': a unit of the declared
+ * type, or a word if the unit has 64 bits and one word holds the field. On a
+ * big-endian machine the first field has the HIGH bits, so that the free bytes
+ * of a unit are those the next member gets; `shift' counts from the low end.
+ */
+static vlong
+bitskip(Type *l, vlong pos)
+{
+	int al, w;
+
+	al = align(1, l, Ael1)*8;
+	w = l->width*8;
+	if(l->nbits == 0 || (pos%al + l->nbits + al-1)/al > w/al)
+		pos = (pos + al-1)/al*al;
+	return pos;
+}
+
+static vlong
+bitplace(Type *l, vlong pos)
+{
+	int al, w;
+
+	pos = bitskip(l, pos);
+	al = align(1, l, Ael1);
+	w = l->width;
+	if(w == 8 && pos%32 + l->nbits <= 32)
+		w = 4;
+	if(al > w)
+		al = w;
+	l->cont = w;
+	l->offset = pos/8/al*al;
+	l->shift = pos - (vlong)l->offset*8;
+	if(bigendian())
+		l->shift = w*8 - l->shift - l->nbits;
+	return pos + l->nbits;
+}
+
+static vlong
+bitpads(Type *l, vlong pos)
+{
+	for(; l != T; l = l->down)
+		pos = bitskip(l, pos) + l->nbits;
+	return pos;
+}
+
 void
 sualign(Type *t)
 {
 	Type *l;
-	long o, w, nw, bw, gbit, fbit;
+	long o, w, bw;
+	vlong pos;
 	int a, ma;
 
 	/*
@@ -1268,13 +1301,10 @@ sualign(Type *t)
 	 * variable with one purpose too many*, and the compiler cannot
 	 * warn: both uses are a `long' holding a small number.
 	 *
-	 * `gbit' IS CARRIED THE SAME WAY and for the same reason -- it
-	 * is where bit 0 of the current group landed, in absolute bits
-	 * -- so it is subject to exactly the hazard above.  Nothing but
-	 * the conforming bit-field arm may write it.
+	 * `pos' is the first free bit, for the conforming arm only.
 	 */
 	o = 0;
-	gbit = 0;
+	pos = 0;
 	switch(t->etype) {
 
 	case TSTRUCT:
@@ -1283,120 +1313,13 @@ sualign(Type *t)
 		bw = 0;
 		a = 1;
 		for(l = t->link; l != T; l = l->down) {
+			if(conformalign)
+				pos = bitpads(l->prepad, pos);
 			if(l->nbits && conformalign) {
-				/*
-				 * CONFORMING, THE SECOND RULE: a bit-field
-				 * group that FOLLOWS an ordinary member starts
-				 * at the next available BIT, and its container
-				 * is the `tfield'-aligned unit CONTAINING that
-				 * bit -- rounded DOWN, not up.
-				 *
-				 * The FIRST rule, which landed earlier and is
-				 * folded into this same arm below, shares a
-				 * container's unused TAIL with the member that
-				 * comes after. This shares its unused HEAD with
-				 * the member that came before, which is the
-				 * other half of the same gcc/SysV rule and the
-				 * one `-J' left behind: `w = round(w,
-				 * tfield->width)' at group start closed the
-				 * head unconditionally, so `struct{char c;
-				 * unsigned a:1; char d;}' was `d@5 size 8'
-				 * where gcc says `d@2 size 4'.
-				 *
-				 * `gbit' IS THE WHOLE MECHANISM, and it exists
-				 * because `l->shift' is not absolute.  `cc.y's
-				 * OBIT arm counts `lastbit' from the GROUP's
-				 * start, so a field's `shift' is its bit offset
-				 * within the group, measured as though the
-				 * group began on a container boundary.  `gbit'
-				 * records where bit 0 of the group really went,
-				 * in absolute bits from the struct's start, and
-				 * `fbit = gbit + l->shift' is where this field
-				 * really goes.  *The grammar's own numbers are
-				 * relative and only this function knows the
-				 * base*, which is why the fix cannot be a
-				 * smaller change in cc.y.
-				 *
-				 * AND THE CROSSING TEST HAS TO BE REDONE HERE,
-				 * which is the part reading the grammar does
-				 * not give you.  `cc.y' already splits a group
-				 * whose bits pass `tfield->width*8' -- but it
-				 * tests against a container starting at bit 0
-				 * of the group, and with the head shared the
-				 * first container has fewer bits left than
-				 * that.  So a field the grammar thought fitted
-				 * may not: `struct{char c[3]; unsigned a:16;}'
-				 * is one group of one field to the grammar, and
-				 * bits 24..39 cross the 32-bit boundary.  C and
-				 * the SysV ABI both say such a field begins at
-				 * the next unit boundary, so `o' is bumped and
-				 * `gbit' carried with it -- the carry being for
-				 * the LATER fields of the same group, since the
-				 * ones already placed are already right.
-				 *
-				 * gcc: that struct is size 8 with the field at
-				 * bits 32..47, and `straddle'/`straddle2' in
-				 * `sys/lib/tests/sualign-model.py' measure both
-				 * shapes against it.
-				 *
-				 * ---------------------------------------------
-				 * AND THE TAIL IS SHARED HERE TOO -- this arm
-				 * is both rules, which is why `-9' is the only
-				 * way back to either.  `w' advances to the
-				 * group's last USED byte rather than past its
-				 * container, so the next ordinary member may
-				 * sit in what is left of it at its own
-				 * alignment.
-				 *
-				 * `nw > w' RATHER THAN A BARE ASSIGNMENT, and
-				 * the honest account is that it CANNOT FIRE
-				 * TODAY.  I wrote first that kencc does not
-				 * restart the container when an ordinary member
-				 * comes BETWEEN two bit fields, so `nw' for the
-				 * second could be below `w' and a bare
-				 * assignment would move `w' BACKWARDS, putting
-				 * a later member on top of an earlier one.
-				 * **The GRAMMAR says otherwise**: `cc.y's
-				 * `edecor: xdecor' arm does `lastbit = 0;
-				 * firstbit = 1;' for every ordinary declarator,
-				 * so `b' in `struct{unsigned a:1; char x;
-				 * unsigned b:1; char y;}' starts a fresh group
-				 * and `nw' only ever grows.
-				 *
-				 * *It stays because the invariant it protects
-				 * -- `w' never retreats -- is not local to this
-				 * function*: it holds only as long as that
-				 * grammar action does, which is two files away,
-				 * and one comparison is a cheaper guard than a
-				 * rule nobody re-checks.  Marked as defensive
-				 * rather than left to read as load-bearing,
-				 * which is the almost-true-claim trap this tree
-				 * has already paid for once.
-				 */
-				if(l->shift <= 0) {
-					l->shift = -l->shift;
-					gbit = w*8 - l->shift;
-				}
-				fbit = gbit + l->shift;
-				/*
-				 * round DOWN by division rather than by a
-				 * mask: `round()' next door uses `%' for the
-				 * same reason, and nothing here needs
-				 * `tfield->width' to be a power of two.
-				 */
-				o = (fbit/8) / tfield->width * tfield->width;
-				if(fbit + l->nbits > (o + tfield->width)*8) {
-					o = round((fbit + 7)/8, tfield->width);
-					gbit += o*8 - fbit;
-					fbit = o*8;
-				}
-				l->offset = o;
-				l->shift = fbit - o*8;
-				if(o + tfield->width > bw)
-					bw = o + tfield->width;
-				nw = (fbit + l->nbits + 7)/8;
-				if(nw > w)
-					w = nw;
+				pos = bitplace(l, pos);
+				if(l->offset + l->cont > bw)
+					bw = l->offset + l->cont;
+				w = (pos + 7)/8;
 			} else if(l->nbits) {
 				/*
 				 * THE 9front RULE, kept for `pcc -9' and for
@@ -1421,11 +1344,18 @@ sualign(Type *t)
 							l->sym->name);
 					else
 						diag(Z, "incomplete structure element");
+				if(conformalign)
+					w = (pos + 7)/8;
 				w = align(w, l, Ael1);
 				if(l->alignas_req > 0)
 					w = round(w, l->alignas_req);
 				l->offset = w;
 				w = align(w, l, Ael2);
+				pos = (vlong)w*8;
+			}
+			if(conformalign && l->pad != T) {
+				pos = bitpads(l->pad, pos);
+				w = (pos + 7)/8;
 			}
 			ma = memberalign(l);
 			if(ma > a)
@@ -1493,7 +1423,12 @@ sualign(Type *t)
 					diag(Z, "incomplete union element");
 			l->offset = 0;
 			l->shift = 0;
-			o = align(align(0, l, Ael1), l, Ael2);
+			if(conformalign && l->nbits) {
+				o = (bitplace(l, 0) + 7)/8;
+				if(l->cont > o)
+					o = l->cont;
+			} else
+				o = align(align(0, l, Ael1), l, Ael2);
 			if(o > w)
 				w = o;
 			ma = memberalign(l);
@@ -2416,6 +2351,25 @@ tmerge(Type *t1, Sym *s)
 	}
 }
 
+/*
+ * -J: an unnamed bit-field of n bits. It is no member -- nothing that walks
+ * over the members is to see it -- so it hangs on the member before it.
+ */
+void
+epad(Type *t, long n)
+{
+	Type **p;
+
+	t = copytyp(t);
+	t->sym = S;
+	t->down = T;
+	t->nbits = n;
+	p = strl == T? &strpad: &strl->pad;
+	while(*p != T)
+		p = &(*p)->down;
+	*p = t;
+}
+
 void
 edecl(int c, Type *t, Sym *s)
 {
@@ -2437,7 +2391,13 @@ edecl(int c, Type *t, Sym *s)
 		t->alignas_req = alignasval;
 		alignasval = 0;
 	}
-	if(lastfield) {
+	t->pad = T;
+	t->prepad = strpad;
+	strpad = T;
+	if(lastfield && conformalign) {
+		t->nbits = lastfield;
+		t->shift = 0;
+	} else if(lastfield) {
 		t->shift = lastbit - lastfield;
 		t->nbits = lastfield;
 		if(firstbit)

@@ -65,6 +65,13 @@ complextest(Node *n)
 	complex1(n, 1);
 }
 
+/* the same, where nobody wants the value */
+void
+complexvoid(Node *n)
+{
+	complex1(n, -1);
+}
+
 static void
 complex1(Node *n, int test)
 {
@@ -81,7 +88,12 @@ complex1(Node *n, int test)
 		return;
 	if(atomseen)
 		atomreads(n, 0);
-	if(test && n->type != T && iscmplx(n->type->etype)) {
+	if(bitseen) {
+		if(test < 0)
+			bitunused(n);
+		bitreads(n);
+	}
+	if(test > 0 && n->type != T && iscmplx(n->type->etype)) {
 		t = new1(OXXX, Z, Z);
 		*t = *n;
 		*n = *cplxtest(t);
@@ -346,6 +358,36 @@ tcomo(Node *n, int f)
 	case OPOSTINC:
 	case OPOSTDEC:
 		o = atomas(n);
+		if(o < 0)
+			goto bad;
+		if(o > 0)
+			return tcomo(n, f);
+		l = n->left;
+		break;
+	}
+	if(bitseen)
+	switch(n->op) {
+	case OAS:
+	case OASI:
+	case OASADD:
+	case OASSUB:
+	case OASMUL:
+	case OASLMUL:
+	case OASDIV:
+	case OASLDIV:
+	case OASMOD:
+	case OASLMOD:
+	case OASAND:
+	case OASOR:
+	case OASXOR:
+	case OASASHL:
+	case OASASHR:
+	case OASLSHR:
+	case OPREINC:
+	case OPREDEC:
+	case OPOSTINC:
+	case OPOSTDEC:
+		o = bitas(n);
 		if(o < 0)
 			goto bad;
 		if(o > 0)
@@ -1421,6 +1463,13 @@ tcoma(Node *l, Node *n, Type *t, int f)
 		tcoma(l, Z, t->down, 0);
 	if(tcom(n) || tcompat(n, T, n->type, targ))
 		return 1;
+	if(t == T && bitseen && n->op == OBIT) {
+		n1 = new1(OXXX, Z, Z);
+		*n1 = *n;
+		n1 = bitprom(n1);
+		if(n1->op != OBIT)
+			*n = *n1;
+	}
 	if(sametype(t, types[TVOID])) {
 		diag(n, "too many function arguments: %F", l);
 		return 1;

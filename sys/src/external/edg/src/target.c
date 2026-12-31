@@ -7456,7 +7456,7 @@ _ZN3edg14targ_word_modeE = _ZN3edg6tmk_SIE;
 
 _ZN3edg50targ_zero_width_bit_field_affects_struct_alignmentE = 1;
 
-_ZN3edg35targ_zero_width_bit_field_alignmentE = 4; 
+_ZN3edg35targ_zero_width_bit_field_alignmentE = (-1); 
 
 }
 #line 62 "src/target_map.h"
@@ -7689,7 +7689,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_win64")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win64")), ((const char *)("4"))); 
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win64")), ((const char *)("(-1)"))); 
 
 }
 #line 62 "src/target_map.h"
@@ -7922,7 +7922,7 @@ _ZN3edg14targ_word_modeE = _ZN3edg6tmk_SIE;
 
 _ZN3edg50targ_zero_width_bit_field_affects_struct_alignmentE = 1;
 
-_ZN3edg35targ_zero_width_bit_field_alignmentE = 4; 
+_ZN3edg35targ_zero_width_bit_field_alignmentE = (-1); 
 
 }
 #line 62 "src/target_map.h"
@@ -8155,7 +8155,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_win32")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win32")), ((const char *)("4"))); 
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win32")), ((const char *)("(-1)"))); 
 
 }
 #line 62 "src/target_map.h"
@@ -8470,7 +8470,7 @@ _ZN3edg14targ_word_modeE = _ZN3edg6tmk_DIE;
 
 _ZN3edg50targ_zero_width_bit_field_affects_struct_alignmentE = 1;
 
-_ZN3edg35targ_zero_width_bit_field_alignmentE = 4; 
+_ZN3edg35targ_zero_width_bit_field_alignmentE = (-1); 
 
 }
 #line 62 "src/target_map.h"
@@ -8703,7 +8703,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_linux_aarch64")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_linux_aarch64")), ((const char *)("4"))); 
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_linux_aarch64")), ((const char *)("(-1)"))); 
 
 }
 #line 62 "src/target_map.h"

@@ -228,7 +228,7 @@ loop:
 	switch(o) {
 
 	default:
-		complex(n);
+		complexvoid(n);
 		cgen(n, Z);
 		break;
 

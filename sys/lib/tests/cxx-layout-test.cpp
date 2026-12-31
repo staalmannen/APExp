@@ -44,11 +44,14 @@ struct WC { char c; wchar_t w; };
 struct B1 { unsigned a : 3; unsigned b : 7; char c; };
 struct B2 { char c; unsigned a : 5; };
 struct B3 { short s; unsigned a : 20; unsigned b : 20; };
-/* no bit-field of more than 32 bits: kencc refuses it, in C too */
+struct B4 { unsigned long long a : 40; long long b : 30; char e; };
 struct B5 { unsigned a : 4; unsigned : 0; unsigned b : 4; };
-/* no unnamed one before an ordinary member: kencc gives its bits to that member
- * (0.6.md, compiler) */
 struct B6 { int a : 3, : 6, b : 7; char e; };
+struct B7 { char c; int : 7; char e; };
+struct B8 { char c : 3; };
+struct B9 { char a; int : 0; };
+struct Ba0 { char c; short a : 5; char e; };
+struct Bb0 { char c; char : 0; char e; };
 union U1 { char c; double d; };
 union U2 { char c[5]; short s; };
 struct UU { char c; U1 u; char e; };
@@ -79,6 +82,8 @@ int main()
 	SIZE(B1); OFF(B1, c);
 	SIZE(B2); SIZE(B3);
 	SIZE(B5); SIZE(B6); OFF(B6, e);
+	SIZE(B4); OFF(B4, e); SIZE(B7); OFF(B7, e); SIZE(B8); SIZE(B9);
+	SIZE(Ba0); OFF(Ba0, e); SIZE(Bb0); OFF(Bb0, e);
 	SIZE(U1); SIZE(U2); SIZE(UU); OFF(UU, u); OFF(UU, e);
 	SIZE(Vt); SIZE(VD);
 	SIZE(Ba); SIZE(De); SIZE(VB); SIZE(Em); SIZE(DE);

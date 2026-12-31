@@ -165,4 +165,4 @@ TARG_WCHAR_T_INT_KIND_win32=((an_integer_kind)ik_unsigned_int)
 TARG_WINT_T_INT_KIND_win32=((an_integer_kind)ik_unsigned_short)
 TARG_WORD_MODE_win32=((a_type_mode_kind)tmk_SI)
 TARG_ZERO_WIDTH_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_win32=1
-TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win32=4
+TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win32=-1

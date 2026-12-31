@@ -109,6 +109,23 @@ main(void)
 	/* gcc's -Wsign-compare fires here, and that is the point */
 	check("4e  -1 < (uint)0 is false", !(vneg1 < (vui_neg1 + 1u)));
 
+	printf("-- 5: long long holds every unsigned int, so they meet in long long\n");
+	{
+		volatile long long m7 = -7;
+		volatile unsigned int u3 = 3;
+		long long y = -7;
+
+		check("5a  -7LL % 3U == -1", m7 % u3 == -1);
+		check("5b  -7LL / 3U == -2", m7 / u3 == -2);
+		check("5c  -7LL < 3U", m7 < u3);
+		y %= u3;
+		check("5d  y = -7LL, y %= 3U gives -1", y == -1);
+		y = -7;
+		y /= 3U;
+		check("5e  y = -7LL, y /= 3U gives -2", y == -2);
+		check("5f  control: -7LL > 3ULL", m7 > (unsigned long long)u3);
+	}
+
 	printf("promote-test: %d failure(s)\n", fails);
 	return fails;
 }

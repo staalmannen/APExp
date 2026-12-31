@@ -881,6 +881,11 @@ arith(Node *n, int f)
 	Node *n1;
 	long w, x;
 
+	if(bitseen) {
+		n->left = bitprom(n->left);
+		if(n->right != Z)
+			n->right = bitprom(n->right);
+	}
 	t1 = n->left->type;
 	if(n->right == Z)
 		t2 = t1;
@@ -924,6 +929,15 @@ arith(Node *n, int f)
 		if(pj >= TCHAR && pj <= TUSHORT)
 			pj = TINT;
 		kp = tab[pi][pj];
+		/*
+		 * and `long long' holds every value of a 32-bit unsigned
+		 * type: `tab' made -7LL % 3U 0, and -7LL < 3U false.
+		 * With -J only; code for Plan 9 may count on `tab'.
+		 */
+		if(conformalign && kp == TUVLONG)
+		if(pi == TVLONG && ewidth[pj] < ewidth[TVLONG]
+		|| pj == TVLONG && ewidth[pi] < ewidth[TVLONG])
+			kp = TVLONG;
 		if(f == 1) {
 			if(k < TINT)
 				k = kp;
