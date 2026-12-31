@@ -123,6 +123,7 @@ Armember *newmember(void);
 void	objsym(Sym*, void*);
 int	is_j(Biobuf*);
 int	readar_j(Biobuf*, vlong, Arfile*);
+void	leaveout(Arfile*, Arsymref*);
 int	openar(char*, int, int);
 int	page(Arfile*);
 void	pmode(long);
@@ -248,6 +249,7 @@ rcmd(char *arname, int count, char **files)
 	int i;
 	Arfile *ap;
 	Armember *bp;
+	Arsymref *sym;
 	Dir *d;
 	Biobuf *bfile;
 
@@ -297,9 +299,11 @@ rcmd(char *arname, int count, char **files)
 		}
 		skip(&bar, bp->size);
 		dupfound = 0;
+		sym = ap->sym;
 		scanobj(bfile, ap, d->length);
 		if(dupfound) {
 			/* duplicate symbol: skip replacement, keep old member absent */
+			leaveout(ap, sym);
 			dupfound = 0;
 			free(d);
 			Bterm(bfile);
@@ -327,9 +331,11 @@ rcmd(char *arname, int count, char **files)
 				fprint(2, "can't stat %s\n", file);
 			else {
 				dupfound = 0;
+				sym = astart->sym;
 				scanobj(bfile, astart, d->length);
 				if(dupfound) {
 					/* duplicate symbol: skip this member, continue with rest */
+					leaveout(astart, sym);
 					dupfound = 0;
 					free(d);
 					Bterm(bfile);
@@ -703,6 +709,31 @@ readar_j(Biobuf *b, vlong end, Arfile *ap)
 		}
 	}
 	return 1;
+}
+
+/*
+ *	A file with a duplicate text symbol does not get into the archive:
+ *	say which, and forget its other symbols.  They stayed in the table,
+ *	with the next member's offset, and the linker loaded that one twice.
+ */
+void
+leaveout(Arfile *ap, Arsymref *old)
+{
+	Arsymref *as;
+	Hashchain **l;
+	int i;
+
+	fprint(2, "ar: %s is left out\n", file);
+	for(as = ap->sym; as != old; as = as->next) {
+		symdefsize -= 4+(as->len+1)+1;
+		for(i = 0; i < NHASH; i++)
+			for(l = &hash[i]; *l; )
+				if((*l)->name == as->name)
+					*l = (*l)->next;
+				else
+					l = &(*l)->next;
+	}
+	ap->sym = old;
 }
 
 /*

@@ -3931,3 +3931,13 @@ they divide now. `divpow-test` has all powers.
 They are keywords here (C23), and 9front's own source has variables of these names.
 `-Dbool=_bool` is no way out, since some of the sources define the macros themselves.
 Only `riscv64/mkfile` passes the flag, for 9front's source.
+
+## `ar` left a file out and kept its names
+
+A file with a function that the archive already has is left out (0.5's fix for `ar` stopping at
+the first one). The names read before the duplicate stayed in `__.SYMDEF`, with the offset of
+the *next* member: the linker loaded that one twice and said "redefinition" for all of it. Seen
+in LibreSSL on riscv64, whose `crypto_init.c` has its own `crypto_cpu_caps_init`; `zip` and
+`php` did not link. `leaveout()` forgets the names, and the message says which file it was.
+**A file left out is still exit status 0**: look for `is left out` in the log of a new library.
+`ardup-test.rc`.

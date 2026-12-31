@@ -58,9 +58,12 @@
 uint64_t OPENSSL_ia32cap_P;
 uint64_t crypto_cpu_caps_amd64;
 
+/* the others get an empty one from crypto_init.c */
+#ifdef HAVE_CRYPTO_CPU_CAPS_INIT
 void
 crypto_cpu_caps_init(void)
 {
 	OPENSSL_ia32cap_P = 0;
 	crypto_cpu_caps_amd64 = 0;
 }
+#endif

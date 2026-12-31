@@ -276,7 +276,7 @@ every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-at
 **`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and
 **`asm-xcheck.sh`** (host, GATES: `cc/x86enc.c` against GNU `as`, 2977 instructions; run it after
 any change there).
-**`divpow-test`** (signed division by every power of two: `7c`, `5c`) and **`textref-test`** (a function's
+**`ardup-test.rc`** (`ar` and a duplicate function) and **`divpow-test`** (signed division by every power of two: `7c`, `5c`) and **`textref-test`** (a function's
 bytes read through its name: the linkers).
 **`structcopy-test`** (copies of 1 to 80 bytes: `7c` lost the first bytes of a 6-byte struct, five others the last).
 **`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
