@@ -2,7 +2,6 @@
  * void *memmove(void *d, void *s, size_t n), and memcpy.  Eight bytes at a
  * time when both can be aligned: a machine need not have more than that.
  */
-TEXT memcpy(SB), 1, $-4
 TEXT memmove(SB), 1, $-4
 	MOV	s+8(FP), R9
 	MOV	n+16(FP), R10

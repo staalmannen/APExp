@@ -172,6 +172,7 @@ enum
 	NHASH		= 10007,
 	MINSIZ		= 64,
 	NENT		= 100,
+	NHUNK		= 100000,
 	MAXIO		= 8192,
 	MAXHIST		= 20,				/* limit of path elements for history symbols */
 };

@@ -123,7 +123,7 @@ void	newfile(char*, int);
 Sym*	slookup(char*);
 Sym*	lookup(void);
 void	syminit(Sym*);
-int	yylex(void);
+long	yylex(void);
 int	getc(void);
 int	getnsc(void);
 void	unget(int);

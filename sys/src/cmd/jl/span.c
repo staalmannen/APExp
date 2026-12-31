@@ -242,6 +242,15 @@ aclass(Adr *a)
 					a->sym->name, TNAME);
 				a->sym->type = SDATA;
 			}
+			switch(a->sym->type) {
+			case STEXT:
+			case SLEAF:
+			case SSTRING:
+				/* in the text: *(char*)main */
+				instoffset = a->sym->value + a->offset
+					+ INITTEXT - INITDAT - BIG;
+				return C_LEXT;
+			}
 			instoffset = a->sym->value + a->offset - BIG;
 			if(instoffset >= -BIG && instoffset < BIG)
 				return C_SEXT;
