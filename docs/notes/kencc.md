@@ -3901,3 +3901,21 @@ Checked: `bitlayout-xcheck.py`, 1500 random structs a run, sizes and alignments 
 kencc and `cpfe` for 32 bits, and gcc and kencc for 64; `bitrand-gen.py`, 100 programs of 25
 functions with clang's answers on amd64 and 386, no difference. Without `-J` the ten compilers
 write the same code as before for the tests here, but for the order of the data.
+
+## Structures that are not a multiple of 4 bytes
+
+With `-J` a `struct { short a; char b[4]; }` has 6 bytes; under the 9front rule
+every structure was a multiple of 8. `sugen()` copies longs, and only `6c`, `8c`,
+`1c` and `2c` were ready for a rest. `5c`, `9c`, `kc`, `qc` and `vc` divided the
+size by 4 and did not copy the rest. `7c` copied it, byte by byte, and then set the
+offset back by the size *without* the rest, so the longs came from and went to
+offset 2: the first bytes stayed what they were. `bitrand-test` found it, on
+RISC-V, whose compiler began as a copy of `7c`. `structcopy-test` asks for every
+size from 1 to 80.
+
+## The compiler's own variables and `alloca`
+
+A function that calls `alloca()` or has a VLA keeps the frame it began with in a
+variable. `tmpauto()` in `dcl.c` could give a temporary of the compiler the same
+place on the stack, and GNU make then ran with an environment of nil. `vla-test`,
+section 15.

@@ -276,6 +276,7 @@ every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-at
 **`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and
 **`asm-xcheck.sh`** (host, GATES: `cc/x86enc.c` against GNU `as`, 2977 instructions; run it after
 any change there).
+**`structcopy-test`** (copies of 1 to 80 bytes: `7c` lost the first bytes of a 6-byte struct, five others the last).
 **`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
 storage; `-D__thread=` shares the variable on purpose. gcc fails three).
 **`truefalse-test.c` is the one NATIVE test here** — `6c`/`6l`, not
