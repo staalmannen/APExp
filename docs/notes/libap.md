@@ -498,7 +498,8 @@ system calls.
 
 `append-test` on 386 with the library before: 476 to 680 of 2050 bytes lost, 110 to 167 of 256
 lines damaged, in three runs of three; after: 0 in 10. amd64: 0 in 60, six at a time. Bell Labs'
-kernel, 386: 0 failures (sections 1 to 7). Tcl's `exec-19.1`, which failed two times in three, passes.
+kernel, 386: 0 failures, `opencreat-test` too. *A clean build of amd64 and 386 with all three
+fixes: C 105 of 105 on both, C++ 12 of 12, the programs' tests 0.* Tcl's `exec-19.1`, which failed two times in three, passes.
 
 ### fcntl/ — record locks refused everything, and NetHack read it as "held"
 
