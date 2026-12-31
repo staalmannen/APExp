@@ -439,7 +439,7 @@ still closes them, through the same pipe-EOF mechanism Tcl uses.
 against the installed library, so the test declares it `extern` and an
 old libap fails to **link** rather than passing quietly.
 
-### fcntl/, unistd/ — O_APPEND is not atomic, and cannot be
+### fcntl/, unistd/ — O_APPEND, and create() that empties a file
 
 Tcl's `exec-19.1` appends to one file from four shells at once and
 checks the size. It wants 26 and gets 24. Its own comment says what it
@@ -464,11 +464,41 @@ rather than three, because a clean run with a handful of writes means
 "they never overlapped" just as readily as "they cannot overlap" -- *a
 negative result with two explanations is not a result.*
 
-**Not fixed, and deliberately.** Plan 9's one atomic append is
-`DMAPPEND`, a permanent mode bit on the **file**. Setting it would change
-that file for every other program and every later open, which is not
-what `O_APPEND` means for a descriptor. This is the same shape as
-`symlink()`: do not invent semantics to make a test pass.
+Plan 9's one atomic append is `DMAPPEND`, a permanent mode bit on the **file**, for every
+other program and every later open. That is not what `O_APPEND` means, and for a long time
+this section ended there: "not fixed, and cannot be".
+
+**0.8: those who append take turns** (`unistd/_append.c`). *One write cannot be made atomic, but
+our own writers can wait for each other.* The lock is a file in `#s`, named after the file's
+`qid.path`, created with `OEXCL|ORCLOSE`: it is the kernel's, so it is the same in every
+name space, costs no 9P and goes when its owner dies. Things to know:
+
+- Signals are held back while we have it. A handler may append to the same file, or
+  `longjmp()` away.
+- Who cannot get it in about a second (up to ten, by the kernel's clock) writes without, as
+  everybody did before. So does a file that is not a file server's (`#M`), and one with
+  `DMAPPEND`, whose server does it.
+- **It holds off nobody else**: rc's `>>`, a native program, another machine on the same
+  file server.
+- Cost under emulation: 0.26 ms an append, a plain write 0.006.
+- `pwrite()` ignores `O_APPEND` now, as POSIX says; it moved the descriptor's position.
+
+**The test then found a second bug, one time in ten on a busy machine**: a whole writer's lines
+were gone. `open()` with `O_CREAT` looked whether the file was there and if not called
+`create()`, and *create() of a file that exists empties it*. So the one who came second
+destroyed what the first had written, and with `O_EXCL` both had the file: 16 of 150 rounds
+of `opencreat-test`. Every lock file and `mkstemp()` rest on that. `OEXCL` now, and look
+again if it fails. **An existence check followed by create() is always this bug here.**
+
+**And a third, from bash**: with the lock no byte of four `echo ... >>f` loops was lost, and
+150 of 400 lines were still in pieces. `__stdio_write` wrote the buffer and then what did not
+go into it, *two write()s where musl has one writev()*, so every line of a line-buffered FILE
+was its text and, separately, its newline. One write now if it fits: 0 of 400, and half the
+system calls.
+
+`append-test` on 386 with the library before: 476 to 680 of 2050 bytes lost, 110 to 167 of 256
+lines damaged, in three runs of three; after: 0 in 10. amd64: 0 in 60, six at a time. Bell Labs'
+kernel, 386: 0 failures (sections 1 to 7). Tcl's `exec-19.1`, which failed two times in three, passes.
 
 ### fcntl/ — record locks refused everything, and NetHack read it as "held"
 

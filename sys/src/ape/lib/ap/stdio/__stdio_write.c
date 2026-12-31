@@ -1,6 +1,7 @@
 #include "stdio_impl.h"
 #include <unistd.h>
 #include <errno.h>
+#include <string.h>
 
 static int writeall(FILE *f, const unsigned char *p, size_t n)
 {
@@ -14,13 +15,24 @@ static int writeall(FILE *f, const unsigned char *p, size_t n)
 	return 0;
 }
 
-/* what is in the buffer, and then buf */
+/*
+ * What is in the buffer, and then buf.  In one write() if there is room, as
+ * musl does with writev(): a line of a line-buffered FILE was its text and,
+ * separately, its newline, and with O_APPEND or on a pipe another process's
+ * line got in between.
+ */
 size_t __stdio_write(FILE *f, const unsigned char *buf, size_t len)
 {
 	size_t n = f->wpos - f->wbase;
+	size_t rest = len;
 
+	if (n > 0 && len > 0 && len <= f->wend - f->wpos) {
+		memcpy(f->wpos, buf, len);
+		n += len;
+		rest = 0;
+	}
 	if ((n > 0 && writeall(f, f->wbase, n) < 0) ||
-	    (len > 0 && writeall(f, buf, len) < 0)) {
+	    (rest > 0 && writeall(f, buf, rest) < 0)) {
 		f->wpos = f->wbase = f->wend = f->buf;
 		return 0;
 	}

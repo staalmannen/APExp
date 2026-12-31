@@ -54,6 +54,7 @@ OFILES=\
 	unlink.$O\
 	writev.$O\
 	write.$O\
+	_append.$O\
 # musl\
 	ualarm.$O\
 # GNU extensions\
@@ -67,6 +68,7 @@ OFILES=\
 
 HFILES=\
 	../include/priv.h\
+	../include/lib.h\
 
 <$APEXPROOT/sys/src/cmd/mksyslib
 

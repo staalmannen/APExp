@@ -33,12 +33,12 @@
  * shells wake on the same second boundary, which is the collision the
  * test is built to provoke.
  *
- * WHAT A "YES" TO (b) WOULD MEAN. That this is a platform limitation
- * rather than a bug to fix here. Plan 9's one atomic append is
- * DMAPPEND, a permanent mode bit on the FILE -- setting it would change
- * the file for every other program and every later open, which is not
- * what O_APPEND means for a descriptor. Do not invent semantics to make
- * a test pass; record it instead.
+ * IT WAS "YES" UNTIL 0.8: 1280 of 2050 bytes gone. libap's own writers
+ * take turns now (unistd/_append.c), with a file in #s for a lock, and
+ * sections 5 to 8 are about that: long lines stay whole, a signal
+ * handler that appends to the same file is not in its way, and a process
+ * killed with it does not keep it. It needs _append(), and so does not
+ * link with an older libap.
  *
  * Correct on glibc, which is where it was checked -- and there section
  * 3 must report ZERO lost bytes, because a real O_APPEND is atomic.
@@ -52,6 +52,8 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <signal.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -110,10 +112,69 @@ seed(void)
 	return 0;
 }
 
+#ifdef __APEXP__
+extern long _append(int, const void*, long);
+#endif
+
+static int
+opena(void)
+{
+	return open(path, O_WRONLY|O_CREAT|O_APPEND, 0666);
+}
+
+#define LONGL	120
+#define NLONG	64
+
+/* every line of every writer there once, in its order, and whole? */
+static int
+checklines(void)
+{
+	FILE *f;
+	char b[LONGL+2];
+	int next[NPROC], n, i, c, bad;
+
+	memset(next, 0, sizeof next);
+	bad = 0;
+	if((f = fopen(path, "r")) == NULL)
+		return -1;
+	while((n = fread(b, 1, LONGL, f)) == LONGL){
+		c = b[0]-'a';
+		if(c < 0 || c >= NPROC || b[LONGL-1] != '\n' || atoi(b+1) != next[c]){
+			bad++;
+			continue;
+		}
+		next[c]++;
+		for(i = 8; i < LONGL-1; i++)
+			if(b[i] != b[0]){
+				bad++;
+				break;
+			}
+	}
+	fclose(f);
+	for(i = 0; i < NPROC; i++)
+		if(next[i] != NLONG)
+			bad++;
+	return n == 0? bad: bad+1;
+}
+
+static int sigfd;
+static volatile sig_atomic_t sigs;
+
+static void
+onusr1(int s)
+{
+	(void)s;
+	write(sigfd, "h\n", 2);
+	sigs++;
+}
+
 int
 main(void)
 {
-	int fd, i, j, st;
+	double t;
+	time_t t0;
+	char lb[LONGL+1];
+	int fd, i, j, n, st;
 	pid_t pid[NPROC];
 	off_t sz;
 	char line[LINELEN];
@@ -253,6 +314,111 @@ main(void)
 		(long long)sz, 2 + NPROC * NLINE * LINELEN);
 	ok("a single appender loses nothing",
 		sz == 2 + (off_t)NPROC * NLINE * LINELEN);
+
+#ifdef __APEXP__
+	if(_append == 0)	/* that it links is what we want to know */
+		return 1;
+#endif
+	printf("--- 5. long lines from four processes stay whole ---\n");
+	unlink(path);
+	fflush(stdout);
+	for(i = 0; i < NPROC; i++)
+		if((pid[i] = fork()) == 0){
+			fd = opena();
+			for(j = 0; j < NLONG; j++){
+				memset(lb, 'a'+i, LONGL);
+				sprintf(lb+1, "%06d", j);
+				lb[7] = ' ';
+				lb[LONGL-1] = '\n';
+				if(write(fd, lb, LONGL) != LONGL)
+					_exit(2);
+			}
+			_exit(0);
+		}
+	for(i = 0; i < NPROC; i++)
+		waitpid(pid[i], &st, 0);
+	i = checklines();
+	printf("  note %d line(s) wrong\n", i);
+	ok("each line is there once, in order and whole", i == 0);
+
+	printf("--- 6. a handler that appends to the same file ---\n");
+	unlink(path);
+	fflush(stdout);
+	sigfd = fd = opena();
+	signal(SIGUSR1, onusr1);
+	pid[0] = getpid();
+	if((pid[1] = fork()) == 0){
+		for(i = 0; i < 20; i++){
+			kill(pid[0], SIGUSR1);
+			usleep(10000);
+		}
+		_exit(0);
+	}
+	t0 = time(NULL);
+	n = 0;
+	while(waitpid(pid[1], &st, WNOHANG) == 0){
+		if(write(fd, "m\n", 2) == 2)
+			n++;
+	}
+	t = difftime(time(NULL), t0);
+	printf("  note %d writes, %d from the handler, %.0f s\n", n, (int)sigs, t);
+	ok("the handler ran", sigs > 0);
+	ok("all of them are there", filesize(path) == 2*((off_t)n+sigs));
+	ok("nobody waited for himself", t < 8);
+	signal(SIGUSR1, SIG_DFL);
+	close(fd);
+
+	printf("--- 7. a writer that is killed does not keep the lock ---\n");
+	unlink(path);
+	fflush(stdout);
+	t = 0;
+	for(i = 0; i < 10; i++){
+		if((pid[0] = fork()) == 0){
+			fd = opena();
+			for(;;)
+				write(fd, "k\n", 2);
+		}
+		usleep(50000 + i*1000);
+		kill(pid[0], SIGKILL);
+		waitpid(pid[0], &st, 0);
+		fd = opena();
+		t0 = time(NULL);
+		if(write(fd, "x\n", 2) != 2)
+			t = 100;
+		if(difftime(time(NULL), t0) > t)
+			t = difftime(time(NULL), t0);
+		close(fd);
+	}
+	printf("  note the longest write took %.0f s\n", t);
+	ok("the next one can write at once", t <= 1);
+
+	printf("--- 8. stdio writes a line at once ---\n");
+	/*
+	 * bash's echo, and anything else with a line buffer: the text and
+	 * its newline were two write()s, and somebody else's came between.
+	 */
+	unlink(path);
+	fflush(stdout);
+	for(i = 0; i < NPROC; i++)
+		if((pid[i] = fork()) == 0){
+			FILE *f = fopen(path, "a");
+
+			setvbuf(f, NULL, _IOLBF, BUFSIZ);
+			for(j = 0; j < NLONG; j++){
+				memset(lb, 'a'+i, LONGL);
+				sprintf(lb+1, "%06d", j);
+				lb[7] = ' ';
+				lb[LONGL-1] = 0;
+				fprintf(f, "%s\n", lb);
+			}
+			fclose(f);
+			_exit(0);
+		}
+	for(i = 0; i < NPROC; i++)
+		waitpid(pid[i], &st, 0);
+	i = checklines();
+	printf("  note %d line(s) wrong\n", i);
+	ok("lines of a line-buffered FILE stay whole", i == 0);
 
 	unlink(path);
 	printf("%d failure(s)\n", failures);

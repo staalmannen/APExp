@@ -120,7 +120,12 @@ aio_worker(void *arg)
 			            cb->aio_nbytes,
 			            cb->aio_offset);
 		else if(cb->__op == LIO_WRITE)
-			ret = pwrite(cb->aio_fildes,
+			/* aio_write(): with O_APPEND at the end */
+			ret = (fcntl(cb->aio_fildes, F_GETFL) & O_APPEND)?
+				write(cb->aio_fildes,
+				      (const void *)cb->aio_buf,
+				      cb->aio_nbytes):
+				pwrite(cb->aio_fildes,
 			             (const void *)cb->aio_buf,
 			             cb->aio_nbytes,
 			             cb->aio_offset);

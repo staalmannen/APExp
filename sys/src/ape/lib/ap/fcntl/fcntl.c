@@ -245,6 +245,8 @@ fcntl(int fd, int cmd, ...)
 			fans->flags &= ~(FD_BUFFERED|FD_BUFFEREDX);
 			fans->buf = 0;
 			fans->oflags = oflags;
+			fans->appstate = fi->appstate;
+			fans->appkey = fi->appkey;
 			fans->uid = fi->uid;
 			fans->gid = fi->gid;
 			break;

@@ -319,7 +319,7 @@ lays out? amd64's struct with a `double` was 4 short. EDG's C has a 386 arm, `#i
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
 `asyncconnect-test`, `connectselect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
-`binfloat-test`, `rawmode-test`, `execfail-test`, `append-test`,
+`binfloat-test`, `rawmode-test`, `execfail-test`, `append-test`, `opencreat-test`,
 `strerror-test`, `sincos-test`, `explog-test`, `fparith-test`,
 `float-overflow-test`, `malloc-reuse-test`, `socket-server-test`,
 `dup-fdinfo-test`, `rmdir-test`, `copyfile-test`, `deeppath-test`,

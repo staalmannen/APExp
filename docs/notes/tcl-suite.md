@@ -8075,4 +8075,4 @@ the day before had 39. What the lab adds to the list of the VM:
 - `unixFCmd-16.1`; `socket_inet6`: the IPv6 twins of three that fail for IPv4.
 
 `exec-19.1` (25 bytes for 26, two times in three) is the append race, on the
-VM's list too.
+VM's list too. *0.8: fixed in libap; 6 of 6 (`libap.md`, O_APPEND).*

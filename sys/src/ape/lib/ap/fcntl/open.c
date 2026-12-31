@@ -24,6 +24,56 @@
  *
  *	cp: cannot stat '/amd64/bin/ape/cut/6.cut': No such system call
  */
+/*
+ * O_CREAT.  create() of a file that exists empties it, so a plain one after
+ * looking whether it is there destroys what another process has written to it
+ * in the meantime: two that open a new log with O_APPEND, and one of them
+ * loses its lines (append-test, 5).  And O_EXCL let two of them have the
+ * file, which is what a lock file is not to do.  OEXCL makes create() fail
+ * then, and we look again.
+ */
+static int
+opencreat(const char *path, int flags, long f, int mode)
+{
+	int n, e, tries;
+	long trunc;
+
+	trunc = 0;
+	if((flags&O_TRUNC)&&(flags&(O_RDWR|O_WRONLY)))
+		trunc = OTRUNC;
+	for(tries = 0; ; tries++){
+		if(access(path, 0) >= 0){
+			if(flags&O_EXCL){
+				errno = EEXIST;
+				return -1;
+			}
+			n = _OPEN(path, f|trunc);
+			if(n >= 0)
+				return n;
+			_syserrno();
+			/* gone again? */
+			if(errno != ENOENT || tries >= 5)
+				return -1;
+		}else{
+			/*
+			 * POSIX: the file-creation mask removes bits here.
+			 * The mask starts at 0, so this changes nothing for
+			 * a program that never calls umask(); see stat/umask.c.
+			 */
+			n = _CREATE(path, f|OEXCL, (mode&0777) & ~_umaskbits());
+			if(n >= 0)
+				return n;
+			_syserrno();
+			e = errno;
+			/* not by its message: file servers have several */
+			if(tries >= 5 || access(path, 0) < 0){
+				errno = e;
+				return -1;
+			}
+		}
+	}
+}
+
 int
 open(const char *path, int flags, ...)
 {
@@ -37,28 +87,12 @@ open(const char *path, int flags, ...)
 	f = flags&O_ACCMODE;
 	if(flags&O_CLOEXEC) f |= OCEXEC;
 	if(flags&O_CREAT){
-		if(access(path, 0) >= 0){
-			if(flags&O_EXCL){
-				errno = EEXIST;
-				return -1;
-			}else{
-				if((flags&O_TRUNC)&&(flags&(O_RDWR|O_WRONLY)))
-					f |= 16;
-				n = _OPEN(path, f);
-			}
-		}else{
-			va_start(va, flags);
-			mode = va_arg(va, int);
-			va_end(va);
-			/*
-			 * POSIX: the file-creation mask removes bits here.
-			 * The mask starts at 0, so this changes nothing for
-			 * a program that never calls umask(); see stat/umask.c.
-			 */
-			n = _CREATE(path, f, (mode&0777) & ~_umaskbits());
-		}
+		va_start(va, flags);
+		mode = va_arg(va, int);
+		va_end(va);
+		n = opencreat(path, flags, f, mode);
 		if(n < 0)
-			_syserrno();
+			return -1;
 	}else{
 		if((flags&O_TRUNC)&&(flags&(O_RDWR|O_WRONLY)))
 			f |= 16;
@@ -76,6 +110,7 @@ open(const char *path, int flags, ...)
 		fi->flags = FD_ISOPEN;
 		if(flags&O_CLOEXEC) fi->flags |= FD_CLOEXEC;
 		fi->oflags = flags&(O_ACCMODE|O_NONBLOCK|O_APPEND);
+		fi->appstate = 0;
 		fi->uid = -2;
 		fi->gid = -2;
 		fi->name = malloc(strlen(path)+1);
