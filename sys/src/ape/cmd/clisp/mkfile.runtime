@@ -182,7 +182,7 @@ configure:V:
 		root=`{cd $APEXPROOT; pwd}
 		srcroot=`{cd $CLISPSRC; pwd}
 		here=`{pwd}
-		if (~ $objtype arm64 spim) {
+		if (~ $objtype arm64 riscv64 spim) {
 			echo 'CLISP upstream does not support the 9front '$objtype' target yet'
 			exit 1
 		}
@@ -509,7 +509,7 @@ install:V: build
 
 installall:V:
 	for (objtype in $CPUS) @{
-		if (~ $objtype arm64 spim)
+		if (~ $objtype arm64 riscv64 spim)
 			echo '---- clisp skipped for' $objtype '----'
 		if not
 			mk $MKFLAGS install

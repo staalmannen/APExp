@@ -167,13 +167,14 @@ OFILES=\
 
 DIRS=src src/adfa src/cfg src/codegen src/debug src/dfa src/encoding src/msg src/nfa src/options src/parse src/regexp src/skeleton src/util
 
-all:V:	$TARG
+all:V:	$O.$TARG
 
 dirs:V:
 	for(i in $DIRS) mkdir -p $i
 
-$TARG:	dirs $OFILES
-	$CXX -fexceptions -o $TARG $OFILES
+# with $O: another architecture must not take this one's program for its own
+$O.$TARG:	dirs $OFILES
+	$CXX -fexceptions -o $target $OFILES
 
 # `dfa_unity.cc' is THIS directory's, not upstream's: six of re2c's
 # sources compiled as one translation unit because `--instantiate local'
@@ -218,7 +219,7 @@ src/msg/help_re2c.$O:	$RE2CSRC/bootstrap/src/msg/help_re2c.cc
 # build product in both.
 install:V:	$BIN/$TARG $APEXPROOT/sys/man/1/re2c
 
-$BIN/$TARG:	$TARG
+$BIN/$TARG:	$O.$TARG
 	cp $prereq $BIN/$TARG
 
 $APEXPROOT/sys/man/1/re2c:	$RE2CSRC/bootstrap/doc/re2c.1
@@ -234,7 +235,7 @@ installall:V:
 # fails after a successful translation.
 clean:V:
 	for(i in $DIRS) rm -f $i/*.[$OS] $i/*.o $i/*.eccp.c
-	rm -f $TARG
+	rm -f [$OS].$TARG $TARG
 
 nuke:V:	clean
 

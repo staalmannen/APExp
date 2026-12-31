@@ -71,8 +71,10 @@ install:V: $O.rl
 	cp $O.rl $BIN/rl
 	chmod +x $BIN/rl
 
+# two steps: CFLAGS has -c, and with that an object file was installed as `rl'
 $O.rl: $RLSRC/examples/rl.c $LIB $TERMCAP
-	$CC $CFLAGS $prereq -o $target
+	$CC $CFLAGS -o rl.$O $RLSRC/examples/rl.c
+	$CC -o $target rl.$O $LIB $TERMCAP
 
 
 

@@ -178,17 +178,18 @@ OFILES=\
 # looks like it.*  `LIB_OBJ' is the shared-library build's and is not
 # used here.
 
-all:V:	$TARG
+all:V:	$O.$TARG
 
-$TARG:	$OFILES
-	$CXX -fexceptions -o $TARG $OFILES
+# with $O: another architecture must not take this one's program for its own
+$O.$TARG:	$OFILES
+	$CXX -fexceptions -o $target $OFILES
 
 %.$O:	$RARSRC/%.cpp
 	$CXX $CXXFLAGS -o $stem.$O $RARSRC/$stem.cpp
 
 install:V:	$BIN/$TARG
 
-$BIN/$TARG:	$TARG
+$BIN/$TARG:	$O.$TARG
 	cp $prereq $BIN/$TARG
 
 # `$CPUS' and not a list of our own: it comes from `/$objtype/mkfile'
@@ -206,7 +207,7 @@ installall:V:
 # `cc' failure after a successful translation, where the generated C is
 # deliberately left behind for someone to read.
 clean:V:
-	rm -f *.[$OS] *.o *.eccp.c $TARG
+	rm -f [$OS].$TARG *.[$OS] *.o *.eccp.c $TARG
 
 nuke:V:	clean
 

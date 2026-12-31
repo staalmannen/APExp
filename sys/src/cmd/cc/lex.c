@@ -125,6 +125,12 @@ main(int argc, char *argv[])
 		dodefine("__APEXP_CONFORMALIGN__");
 		break;
 
+	case 'k':			/* bool, true and false are names, as in 9front's sources */
+		slookup("bool")->lexical = LNAME;
+		slookup("true")->lexical = LNAME;
+		slookup("false")->lexical = LNAME;
+		break;
+
 	case 'C':			/* COMDAT: mark TEXT/GLOBL dupok; see cc.h */
 		dupokall = 1;
 		/*

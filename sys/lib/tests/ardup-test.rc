@@ -1,0 +1,28 @@
+#!/bin/rc
+# ardup-test.rc [ar]: a file with a duplicate text symbol stays out of the archive, and all of
+# its names must too.  They were in the table with the next member's offset, so the linker
+# loaded that member twice: "redefinition", in LibreSSL on riscv64.
+rfork en
+ar=ar; if(! ~ $#* 0) ar=$1
+fail=0
+d=/tmp/ardup.$pid; mkdir $d; cd $d
+switch($objtype){
+case amd64;	c=6
+case 386;	c=8
+case arm64;	c=7
+case riscv64;	c=j
+}
+echo 'int same(void){return 1;}' >a.c
+echo 'int only(void){return 2;} int same(void){return 3;} int onlytoo;' >b.c
+echo 'int last(void){return 4;}' >c.c
+echo 'extern int last(void); int only(void){return 5;}' >d.c
+for(i in a b c d) $c^c $i.c
+$ar vu x.a a.$c b.$c c.$c d.$c >o >[2=1]
+fn is { if(~ $1 $2) echo 'PASS ' $3; if not { echo 'FAIL ' $3: $1, not $2; fail=1 } }
+is `{grep -c 'b\.. is left out' o} 1 'the message names the file'
+is `{$ar t x.a | grep -c 'b\.'} 0 'the file is not a member'
+is `{strings -m 4 x.a | sed '/onlytoo/!d' | wc -l} 0 'a name of it is not in the table'
+is `{$ar t x.a | grep -c 'd\.'} 1 'a later file may define the other name'
+cd /tmp; rm -rf $d
+echo ardup-test: $fail 'failure(s)'
+if(! ~ $fail 0) exit failed

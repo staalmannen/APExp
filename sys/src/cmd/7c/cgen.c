@@ -166,7 +166,7 @@ cgenrel(Node *n, Node *nn, int inrel)
 	case ODIV:
 	case OMOD:
 		if(nn != Z)
-		if((t = vlog(r)) >= 0) {
+		if((t = vlog(r)) >= 0 && t < 31) {
 			/* signed div/mod by constant power of 2 */
 			cgen(l, nn);
 			gopcode(OGE, nodconst(0), nn, Z);
