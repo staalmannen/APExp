@@ -28,6 +28,11 @@
  * (same mechanism lib9p/libdraw use). Harmless when building libvterm.a. */
 #pragma lib "libvterm.a"
 
+/* The compiler's own keywords, unless 9front's CFLAGS turned them off (-k, riscv64). */
+#define bool _Bool
+#define true 1
+#define false 0
+
 /* Fixed-width types (Plan 9 amd64: int=4, long=4, pointer=8). */
 typedef uchar    uint8_t;
 typedef char     int8_t;
