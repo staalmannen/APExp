@@ -705,7 +705,7 @@ void *alloca ();
 #elif defined(__x86_64__)
 # define C_MACHINE_TYPE "x86-64"
 #elif defined(__riscv)
-# if defined(__LP64__) || defined(_LP64)
+# if __riscv_xlen == 64
 #  define C_MACHINE_TYPE "riscv64"
 # else
 #  define C_MACHINE_TYPE "riscv"

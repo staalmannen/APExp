@@ -65,7 +65,7 @@ typedef _Atomic uintmax_t               atomic_uintmax_t;
 typedef struct { _Atomic int _val; } atomic_flag;
 #define ATOMIC_FLAG_INIT { 0 }
 
-#if defined(__x86_64__) || defined(__i386__) || defined(__arm64__)
+#if defined(__x86_64__) || defined(__i386__) || defined(__arm64__) || defined(__riscv)
 #define __ATOMIC_LF	2	/* compare and swap, libap/arch/$objtype/atomcas.s */
 #else
 #define __ATOMIC_LF	0	/* one lock, libap/builtin/atomcaslock.c */

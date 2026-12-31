@@ -75,7 +75,7 @@ ONIGSRC=$APEXPROOT/sys/src/external/oniguruma/src
 # *Two rounds on one line, and both were the `=' rule from a different
 # direction.*  `lib/chicken/mkfile''s `$WORD64' survives only because
 # `-DC_SIXTY_FOUR -DC_LLP' happens to contain neither character.
-ONIGPTR=`{if(~ $objtype amd64 arm64 power64) echo 8; if not echo 4}
+ONIGPTR=`{if(~ $objtype amd64 arm64 power64 riscv64) echo 8; if not echo 4}
 
 # SIZEOF_VOIDP arrives here and NOT in config.h on purpose: see that
 # file.  The LLP64 set is measured -- `SZ_IND' is 8 in exactly

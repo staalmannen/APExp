@@ -1,6 +1,6 @@
-**/*.[8qkv5967o]
-**/*[8qkv5967o].pcc
-**/[8qkv5967o].out
+**/*.[8qkv5967jo]
+**/*[8qkv5967jo].pcc
+**/[8qkv5967jo].out
 386/bin/*
 386/lib/*
 68020/bin/*
@@ -11,6 +11,8 @@ arm/bin/*
 arm/lib/*
 arm64/bin/*
 arm64/lib/*
+riscv64/bin/*
+riscv64/lib/*
 mips/bin/*
 mips/lib/*
 power/bin/*

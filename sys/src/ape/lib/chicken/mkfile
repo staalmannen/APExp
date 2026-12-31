@@ -90,7 +90,7 @@ LD=pcc
 # word.  **They are defined and never used** -- zero uses anywhere in
 # the tree -- so it is latent rather than live, and upstream carries
 # the same latent bug on MinGW64.  Recorded, not patched.
-WORD64=`{if(~ $objtype amd64 arm64 power64) echo -DC_SIXTY_FOUR -DC_LLP}
+WORD64=`{if(~ $objtype amd64 arm64 power64 riscv64) echo -DC_SIXTY_FOUR -DC_LLP}
 CFLAGS= -c -I$CHCSRC -DHAVE_CHICKEN_CONFIG_H -DHAVE_ALLOCA_H -DC_BUILDING_LIBCHICKEN\
 	-UPIC -DC_ENABLE_PTABLES $WORD64 -DSIGIO=SIGURG
 

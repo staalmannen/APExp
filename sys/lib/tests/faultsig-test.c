@@ -92,7 +92,7 @@ main(void)
 	try("write to 0", wr, SIGSEGV);
 	try("not an address", noncanon, SIGSEGV);
 	try("write to the program", text, SIGSEGV);
-#if !defined(__arm64__) && !defined(__aarch64__)	/* there it is 0 */
+#if !defined(__arm64__) && !defined(__aarch64__) && !defined(__riscv)	/* there it is 0, or -1 */
 	try("division by 0", divi, SIGFPE);
 #endif
 	try("abort()", ab, SIGABRT);

@@ -5,7 +5,7 @@ typedef unsigned long long u64;
 
 /*
  * If *p is *old, make it new and return 1; else *old = *p and return 0.
- * For 386, amd64 and arm64 in arch/$objtype/atomcas.s, for the others in atomcaslock.c.
+ * For 386, amd64, arm64 and riscv64 in arch/$objtype/atomcas.s, for the others in atomcaslock.c.
  */
 extern int _cas1(u8*, u8*, u32);
 extern int _cas2(u16*, u16*, u32);

@@ -130,6 +130,62 @@ int fesetenv(const fenv_t *envp)
 	setfsr(envp->__fpsr);
 	return 0;
 }
+#elif defined(__riscv)
+/*
+ * fcsr (arch/riscv64/getfcr.s), whose flags are the FE_* values.  fenv_t is
+ * fcsr as it stands.
+ */
+extern unsigned long	getfcr(void);
+extern unsigned long	getfsr(void);
+extern void	setfcr(unsigned long);
+extern void	setfsr(unsigned long);
+
+int feclearexcept(int mask)
+{
+	setfsr(getfsr() & ~(mask & FE_ALL_EXCEPT));
+	return 0;
+}
+
+int feraiseexcept(int mask)
+{
+	setfsr(getfsr() | (mask & FE_ALL_EXCEPT));
+	return 0;
+}
+
+int fetestexcept(int mask)
+{
+	return (int)getfsr() & mask & FE_ALL_EXCEPT;
+}
+
+int fegetround(void)
+{
+	return getfcr() >> 5;
+}
+
+int __fesetround(int r)
+{
+	setfcr(r << 5);
+	return 0;
+}
+
+int fegetenv(fenv_t *envp)
+{
+	*envp = getfcr() | getfsr();
+	return 0;
+}
+
+int fesetenv(const fenv_t *envp)
+{
+	/* as main9.s starts every program */
+	if(envp == FE_DFL_ENV){
+		setfcr(0);
+		setfsr(0);
+		return 0;
+	}
+	setfcr(*envp & 0xe0);
+	setfsr(*envp & FE_ALL_EXCEPT);
+	return 0;
+}
 #else
 
 /* Dummy functions for archs lacking fenv implementation */

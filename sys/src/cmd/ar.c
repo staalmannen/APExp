@@ -5,6 +5,9 @@
 #include <libc.h>
 #include <bio.h>
 #include <mach.h>
+#include "jc/j.out.h"
+
+enum { Objriscv64 = 100 };	/* not one of libmach's */
 #include <ar.h>
 #ifndef IOUNIT
 #define IOUNIT 32768	/* only 9front's libc.h has it */
@@ -118,6 +121,8 @@ void	mesg(int, char*);
 Arfile	*newtempfile(char*);
 Armember *newmember(void);
 void	objsym(Sym*, void*);
+int	is_j(Biobuf*);
+int	readar_j(Biobuf*, vlong, Arfile*);
 int	openar(char*, int, int);
 int	page(Arfile*);
 void	pmode(long);
@@ -560,6 +565,8 @@ scanobj(Biobuf *b, Arfile *ap, long size)
 		return;
 	offset = Boffset(b);
 	obj = objtype(b, 0);
+	if (obj < 0 && is_j(b))
+		obj = Objriscv64;
 	if (obj < 0) {			/* not an object file */
 		allobj = 0;
 		d = dirfstat(Bfildes(b));
@@ -576,14 +583,126 @@ scanobj(Biobuf *b, Arfile *ap, long size)
 		return;
 	}
 	lastobj = obj;
-	if (!readar(b, obj, offset+size, 0)) {
+	if (obj == Objriscv64? !readar_j(b, offset+size, ap): !readar(b, obj, offset+size, 0)) {
 		fprint(2, "ar: invalid symbol reference in file %s\n", file);
 		allobj = 0;
 		Bseek(b, offset, 0);
 		return;
 	}
 	Bseek(b, offset, 0);
-	objtraverse(objsym, ap);
+	if(obj != Objriscv64)
+		objtraverse(objsym, ap);
+}
+
+/*
+ *	The host's libmach reads the objects of the host's compilers, and
+ *	there is no riscv64 among them.  This is enough of libmach's 7obj.c
+ *	and obj.c for jc's: the global symbols that a file defines.
+ */
+int
+is_j(Biobuf *b)
+{
+	char s[4];
+	int n;
+
+	n = Bread(b, s, sizeof s);
+	Bseek(b, -n, 1);
+	return n == sizeof s
+		&& (uchar)s[0] == ANAME		/* as */
+		&& s[1] == D_FILE		/* type */
+		&& s[2] == 1			/* sym */
+		&& s[3] == '<';			/* name of file */
+}
+
+static int
+addr_j(Biobuf *b, int *name, int *sym)
+{
+	int t, n;
+
+	t = Bgetc(b);
+	Bgetc(b);				/* reg */
+	*sym = (uchar)Bgetc(b);
+	*name = Bgetc(b);
+	switch(t) {
+	default:
+		return 0;
+	case D_NONE:
+	case D_REG:
+	case D_FREG:
+		n = 0;
+		break;
+	case D_CTLREG:
+	case D_OREG:
+	case D_CONST:
+	case D_BRANCH:
+		n = 4;
+		break;
+	case D_VCONST:
+	case D_FCONST:
+	case D_SCONST:
+		n = 8;
+		break;
+	}
+	while(n-- > 0)
+		Bgetc(b);
+	return 1;
+}
+
+int
+readar_j(Biobuf *b, vlong end, Arfile *ap)
+{
+	static struct { char *id; int type; } h[NSYM];
+	char buf[1024], *id;
+	int as, c, i, n, t, fname, fsym, tname, tsym;
+	Sym s;
+
+	for(i = 0; i < NSYM; i++) {
+		free(h[i].id);
+		h[i].id = nil;
+	}
+	while(Boffset(b) < end) {
+		as = Bgetc(b);
+		if(as <= AXXX || as >= ALAST)
+			break;			/* as libmach does: the padding */
+		if(as == ANAME || as == ASIGNAME) {
+			if(as == ASIGNAME)
+				Bread(b, buf, 4);
+			t = Bgetc(b);
+			i = Bgetc(b);
+			if(i < 0 || i >= NSYM)
+				return 0;
+			id = nil;
+			n = 0;
+			do {			/* C++ names can be longer than buf */
+				if(n % sizeof buf == 0) {
+					id = realloc(id, n + sizeof buf);
+					if(id == nil)
+						sysfatal("out of memory");
+				}
+				c = Bgetc(b);
+				if(c < 0) {
+					free(id);
+					return 0;
+				}
+				id[n++] = c;
+			} while(c != 0);
+			free(h[i].id);
+			h[i].id = id;
+			h[i].type = t;
+			continue;
+		}
+		Bread(b, buf, 5);		/* reg, line */
+		if(!addr_j(b, &fname, &fsym) || !addr_j(b, &tname, &tsym))
+			return 0;
+		if((as == ATEXT || as == AGLOBL) && fname == D_EXTERN) {
+			if(fsym >= NSYM || h[fsym].id == nil)
+				return 0;
+			s.name = h[fsym].id;
+			s.type = as == ATEXT? 'T': 'D';
+			objsym(&s, ap);
+		}
+	}
+	return 1;
 }
 
 /*

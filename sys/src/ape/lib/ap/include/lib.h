@@ -54,7 +54,7 @@ extern int	_pthreadlive(void);
 extern void	*_notestk;
 
 /* thread/_stack.c */
-#if defined(__x86_64__) || defined(__i386__) || defined(__arm64__)
+#if defined(__x86_64__) || defined(__i386__) || defined(__arm64__) || defined(__riscv)
 #define _SHAREDSTACKS	1
 #endif
 #define _THREADSTK	(sizeof(void*) == 8 ? 8*1024*1024 : 4*1024*1024)

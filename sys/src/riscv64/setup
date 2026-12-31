@@ -1,0 +1,135 @@
+#!/bin/rc
+# setup [root]: give 9front its riscv64
+#
+# 9front has no riscv64.  APExp has the compilers, and here is what 9front's
+# own source needs besides: the machine's part of libc, libthread and libmach
+# and a line in a few files.  Run it from this directory, once; again does no
+# harm.  Then
+#
+#	bind -b $APEXP/$cputype/bin /bin	# jc, ja, jl, ar
+#	cd /sys/src; objtype=riscv64 mk libs
+#
+# makes the libraries; not where mount-include has been run, for there
+# /riscv64/lib is APExp's.  It changes files in /sys/src and /sys/include.
+rfork e
+r=$"1
+s=$r/sys/src
+if(! test -f jdb.c -o -f libmach/jdb.c){
+	echo setup: run me in sys/src/riscv64 >[1=2]
+	exit usage
+}
+fn put {	# put file dir: what differs
+	if(! cmp -s $1 $2/`{basename $1}) { echo $2/`{basename $1}; cp $1 $2 }
+}
+fn edit {	# edit file word <commands of ed: unless word is in it
+	if(! grep $2 $1 >/dev/null) {
+		echo $1
+		ed - $1
+	}
+}
+mkdir -p $r/riscv64/include/ape $r/riscv64/lib/ape $r/riscv64/bin
+mkdir -p $s/^(libc libmp libsec)^/riscv64 $s/cmd/jc
+put ../../../riscv64/mkfile $r/riscv64
+for(f in ../../../riscv64/include/*.h) put $f $r/riscv64/include
+for(f in libc/*) put $f $s/libc/riscv64
+put ../cmd/jc/j.out.h $s/cmd/jc
+for(f in libmach/*.c) put $f $s/libmach
+cp libthread.c $s/libthread/riscv64.c
+cp $s/libsec/arm64/mkfile $s/libsec/riscv64/mkfile
+sed 's/arm64/riscv64/' $s/libmp/arm64/mkfile >$s/libmp/riscv64/mkfile
+
+edit $s/mkfile.proto '^OS.*j' <<'!'
+/^OS=/s/$/j/
+w
+!
+edit $s/mkfile.proto riscv64 <<'!'
+/^CPUS=/s/$/ riscv64/
+w
+!
+edit $s/libc/9syscall/mkfile riscv64 <<'!'
+/case power$/i
+		case riscv64
+			j=$i
+			if(~ $i seek) j=_seek
+			echo TEXT $j'(SB)', 1, '$0'
+			echo MOV R8, '0(FP)'
+			echo MOVW '$'$n, R8
+			echo ECALL
+			echo RET
+.
+w
+!
+edit $r/sys/include/a.out.h riscv64 <<'!'
+/arm64/a
+#define	Z_MAGIC		_MAGIC(HDR_MAGIC, 30)	/* riscv64 */
+.
+/MAX_MAGIC/s/28/30/
+w
+!
+edit $r/sys/include/mach.h MRISCV64 <<'!'
+/MARM64,/a
+	MRISCV64,
+.
+/FARM64B,/a
+	FRISCV64,		/* riscv64 */
+	FRISCV64B,		/* riscv64 bootable */
+.
+/AARM64,/a
+	ARISCV64,
+.
+/ObjArm64,/a
+	ObjRiscv64,		/* .j */
+.
+w
+!
+edit $s/libmach/mkfile jdb <<'!'
+/^	9\./a
+	j.$O\
+	jdb.$O\
+	jobj.$O\
+.
+w
+!
+edit $s/libmach/executable.c riscv64 <<'!'
+/marm64;/a
+extern	Mach	mriscv64;
+.
+/	{ R_MAGIC,/i
+	{ Z_MAGIC,			/* riscv64 j.out */
+		"riscv64 plan 9 executable",
+		"riscv64 plan 9 dlm",
+		FRISCV64,
+		1,
+		&mriscv64,
+		sizeof(Exec)+8,
+		nil,
+		commonllp64 },
+.
+w
+!
+edit $s/libmach/setmach.c riscv64 <<'!'
+/marm64,/s//marm64, mriscv64,/
+/arm64mach,/s//arm64mach, riscv64mach,/
+/"power",/i
+	{	"riscv64",			/*RISC-V*/
+		FRISCV64,
+		FRISCV64B,
+		ARISCV64,
+		&mriscv64,
+		&riscv64mach,	},
+.
+w
+!
+edit $s/libmach/obj.c Riscv64 <<'!'
+/_is9/a
+	_isj(char*),
+.
+/_read9/a
+	_readj(Biobuf*, Prog*),
+.
+/ObjArm64/a
+	[ObjRiscv64]	"riscv64 .j",	_isj, _readj,
+.
+w
+!
+echo done
