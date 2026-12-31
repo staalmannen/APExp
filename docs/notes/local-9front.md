@@ -131,6 +131,10 @@ but the C tests take only a minute.
 all C tests worked while some of the bytes that `xz` wrote were wrong. Its own reader said
 "corrupt", but only a comparison told where.
 
+**riscv64 is the same** with `qemu-system-riscv64 -M virt`, Ubuntu 24.04's riscv64 kernel
+6.17.0-35 (not a later one) and `riscv64-linux-gnu-gcc`. 9front has no riscv64 programs:
+run `sys/src/riscv64/setup` in the amd64 guest first, then `objtype=riscv64 mk` as above.
+
 ## Bell Labs' Plan 9
 
 Two ways, and both are needed: the emulation compiles fast, the real kernel answers what

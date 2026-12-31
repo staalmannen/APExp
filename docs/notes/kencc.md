@@ -3919,3 +3919,15 @@ A function that calls `alloca()` or has a VLA keeps the frame it began with in a
 variable. `tmpauto()` in `dcl.c` could give a temporary of the compiler the same
 place on the stack, and GNU make then ran with an environment of nil. `vla-test`,
 section 15.
+
+## Signed division by a constant power of 2 (`7c`, `5c`)
+
+The mask was `nodconst((1<<t)-1)`, an int. `7c` takes that path for `long long` too, so from
+2^32 on `x / c` and `x % c` were wrong on arm64; `x / INT_MIN` on arm as well. From 2^31 on
+they divide now. `divpow-test` has all powers.
+
+## `-k`: `bool`, `true` and `false` are names
+
+They are keywords here (C23), and 9front's own source has variables of these names.
+`-Dbool=_bool` is no way out, since some of the sources define the macros themselves.
+Only `riscv64/mkfile` passes the flag, for 9front's source.

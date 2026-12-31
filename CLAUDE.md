@@ -88,7 +88,7 @@ The install target:
 
 ### Supported Architectures
 
-386, 68020, amd64, arm, arm64, mips, power, power64, sparc, sparc64, spim
+386, 68020, amd64, arm, arm64, mips, power, power64, riscv64, sparc, sparc64, spim
 
 The current architecture defined by the variable $objtype, for example $objtype=amd64 for x86_64.
 
@@ -276,6 +276,8 @@ every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-at
 **`asm-test`** (GNU's `asm` with operands, amd64 and 386: an `asm` is a CALL, `cc/gasm.c`) and
 **`asm-xcheck.sh`** (host, GATES: `cc/x86enc.c` against GNU `as`, 2977 instructions; run it after
 any change there).
+**`divpow-test`** (signed division by every power of two: `7c`, `5c`) and **`textref-test`** (a function's
+address plus an offset, as data: the linkers).
 **`structcopy-test`** (copies of 1 to 80 bytes: `7c` lost the first bytes of a 6-byte struct, five others the last).
 **`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
 storage; `-D__thread=` shares the variable on purpose. gcc fails three).
@@ -943,7 +945,8 @@ lab like amd64 (`index64-test`; what it took is in that note), the POSIX names a
 (`apdup-sweep.py` gates): give a new file a name nobody has.
 **It builds and runs on Bell Labs' Plan 9 too (386)**: no `/proc/n/ppid`, no `aux/stub`, no
 `IOUNIT` there, a stricter `8c`, and `(double)(uvlong)` or `(double)(float)` in `cc/` folds wrong
-when their compiler compiles ours. An arch `math.h` includes `math_generic.h`. What follows is 0.7's.
+when their compiler compiles ours. **riscv64 is new** (`jc`, `ja`, `jl`; `sys/src/riscv64` for 9front's
+own source): the section in `0.8-log.md`. An arch `math.h` includes `math_generic.h`. What follows is 0.7's.
 
 ## 0.7
 
