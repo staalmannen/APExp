@@ -38,6 +38,23 @@
 
 lisplib=/$objtype/lib/ape/clisp
 
+# A cross build cannot dump the memory image of the lisp.run it made. It
+# leaves the compiled Lisp files, and the image is made here, once.
+if (! test -f $lisplib/base/lispinit.mem && test -f $lisplib/fas/init.fas) {
+	new=$lisplib/base/new.$pid^.mem
+	echo 'clisp: first start, making '^$lisplib^'/base/lispinit.mem' >[1=2]
+	@{
+		cd $lisplib/fas &&
+		$lisplib/base/lisp.run -B $lisplib/ -E UTF-8 -Epathname 1:1 -Emisc 1:1 -norc -q -x '(and (load "init.fas") (ext::saveinitmem "'^$new^'") (ext::exit)) (ext::exit t)'
+	} </dev/null >/dev/null
+	if (test -s $new) mv $new $lisplib/base/lispinit.mem
+	if not {
+		rm -f $new
+		echo 'clisp: that failed; may you write to '^$lisplib^'/base?' >[1=2]
+		exit noimage
+	}
+}
+
 if (! test -f $lisplib/base/lispinit.mem) {
 	echo 'clisp: no '^$lisplib^'/base/lispinit.mem' >[1=2]
 	echo 'clisp: build it in sys/src/ape/cmd/clisp with mk install' >[1=2]

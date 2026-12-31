@@ -204,13 +204,13 @@ configure:V:
 		mkdir -p $BUILD
 		cd $BUILD
 		cp $here/config.h config.h
-		if (! ~ $objtype $cputype) {
+		if (! ~ $objtype $cputype)
+		if (! test -f $here/intparam-$objtype.h -a -f $here/floatparam-$objtype.h -a -f $here/cross-$objtype.lisp) {
 			echo 'clisp: intparam/floatparam must RUN to answer, and a'
 			echo '       '$objtype' binary cannot run on a '$cputype' host.'
-			echo '       hostcc is NOT the way out here: it would measure'
-			echo '       the HOST compiler, and kencc is LLP64, so the'
-			echo '       answer would be a wrong width rather than none.'
-			echo '       Build clisp natively.'
+			echo '       Build clisp natively once and keep the two headers of'
+			echo '       build-'$objtype' as intparam-'$objtype'.h and floatparam-'$objtype'.h,'
+			echo '       and write a cross-'$objtype'.lisp like that of 386'
 			exit 1
 		}
 		for (h in unitypes uniwidth uniname)
@@ -226,10 +226,20 @@ configure:V:
 		echo '#define CXX ""' >> cflags.h
 		echo '#define CXXFLAGS ""' >> cflags.h
 		echo '#define X_LIBS ""' >> cflags.h
-		pcc -Fw -DHAVE_LONG_LONG_INT -o intparam $srcroot/src/intparam.c
-		./intparam intparam.h
-		pcc -Fw -DHAVE_LONG_LONG_INT -o floatparam $srcroot/src/floatparam.c
-		./floatparam floatparam.h
+		if (! ~ $objtype $cputype) {
+			cp $here/intparam-$objtype.h intparam.h
+			cp $here/floatparam-$objtype.h floatparam.h
+		}
+		if not {
+			pcc -Fw -DHAVE_LONG_LONG_INT -o intparam $srcroot/src/intparam.c
+			./intparam intparam.h
+			pcc -Fw -DHAVE_LONG_LONG_INT -o floatparam $srcroot/src/floatparam.c
+			./floatparam floatparam.h
+			for (h in intparam floatparam)
+				if (test -f $here/$h-$objtype.h)
+					cmp $here/$h-$objtype.h $h.h || echo 'clisp: '$h-$objtype.h' is not what this compiler answers'
+		}
+		echo 'clisp: configured for '$objtype
 	}
 
 # ***THE LINK OF `lisp.run', WHICH IS WHAT `makemake' EXISTED TO
@@ -395,29 +405,40 @@ lisprun:V: configure
 # separates the two, so each stage announces itself before it starts:
 # *a fault, a kill and a clean finish all give the prompt back*, so a
 # silent stop has to be distinguishable from a finished one.
-base:V: lisprun
+#
+# A CROSS BUILD has the native clisp compile the 86 files, and stops there:
+# only the target can dump an image of its own lisp.run. A `.fas' is bytecode
+# and the same on every platform (doc/impbyte.xml), but for the limits that
+# the compiler folds in: cross-$objtype.lisp. `install' puts them in
+# fas/, and rc/bin/ape/clisp does stage 3 when it is first started.
+base:V: base-`{if(~ $objtype $cputype) echo native; if not echo cross}
+
+base-cross:V: lisprun
+	@{
+		here=`{pwd}
+		srcroot=`{cd $CLISPSRC; pwd}
+		host=`{cd $APEXPROOT; pwd}^/$cputype/lib/ape/clisp
+		if (! test -f $host/base/lispinit.mem) {
+			echo 'clisp: a cross build needs the '$cputype' clisp: install that first'
+			exit 1
+		}
+		cd $BUILD
+		SRC=$srcroot/src/
+		cp $SRC^cfgunix.lisp config.lisp
+		RUN=($host/base/lisp.run -B $host/ -M $host/base/lispinit.mem -E UTF-8 -Epathname 1:1 -Emisc 1:1 -norc)
+		for (f in $LPARTS) {
+			echo 'clisp:   compiling '$f
+			$RUN -q -i $here/cross-$objtype.lisp -c $SRC^$f^.lisp -o ./
+			test -s $f.fas
+		}
+		$RUN -q -i $here/cross-$objtype.lisp -c config.lisp
+	}
+
+base-native:V: lisprun
 	@{
 		root=`{cd $APEXPROOT; pwd}
 		srcroot=`{cd $CLISPSRC; pwd}
 		cd $BUILD
-		LPARTS=(init defseq backquote defmacro macros1 macros2 defs1 \
-			lambdalist places floatprint defpackage type subtypep \
-			clos-package clos-macros clos-class0 clos-metaobject1 \
-			clos-slotdef1 clos-stablehash1 clos-specializer1 \
-			clos-class1 clos-class2 clos-class3 defstruct format \
-			international savemem functions trace cmacros compiler \
-			defs2 loop clos clos-stablehash2 clos-specializer2 \
-			clos-specializer3 clos-class4 clos-class5 clos-class6 \
-			clos-slotdef2 clos-slotdef3 clos-slots1 clos-slots2 \
-			clos-method1 clos-method2 clos-method3 clos-method4 \
-			clos-methcomb1 clos-methcomb2 clos-methcomb3 \
-			clos-methcomb4 clos-genfun1 clos-genfun2a clos-genfun2b \
-			clos-genfun3 clos-genfun4 clos-genfun5 clos-dependent \
-			clos-print clos-custom documentation fill-out disassem \
-			condition loadform gstream xcharin keyboard screen \
-			runprog query reploop dribble complete pprint describe \
-			room edit macros3 clhs inspect gray case-sensitive \
-			exporting deprecated)
 		RUN=(./lisp.run -B ./ -E UTF-8 -Epathname 1:1 -Emisc 1:1 -norc)
 		MEMOPT=(-m 2MW)
 		SRC=$srcroot/src/
@@ -474,7 +495,13 @@ LISPLIB=$LIBDIR/clisp
 install:V: build
 	mkdir -p $LISPLIB/base $LISPLIB/data
 	cp $BUILD/lisp.run $LISPLIB/base/lisp.run
-	cp $BUILD/lispinit.mem $LISPLIB/base/lispinit.mem
+	if (~ $objtype $cputype)
+		cp $BUILD/lispinit.mem $LISPLIB/base/lispinit.mem
+	if not {
+		rm -f $LISPLIB/base/lispinit.mem
+		mkdir -p $LISPLIB/fas
+		cp $BUILD/*.fas $LISPLIB/fas
+	}
 	cp $CLISPSRC/utils/unicode/UnicodeDataFull.txt $LISPLIB/data/UnicodeDataFull.txt
 	cp $CLISPSRC/doc/Symbol-Table.text $LISPLIB/data/Symbol-Table.text
 	echo 'clisp: installed into '$LISPLIB

@@ -78,8 +78,9 @@ _OPTIONAL_APPS=\
 	openssl\
 	curl\
 
-# clisp's build runs the clisp that it makes: not in a cross build
-_NATIVE_APPS=`{if(~ $objtype $cputype) echo clisp}
+# clisp has run on these two. Its build runs the clisp that it makes, or in
+# a cross build the one of this machine: install that first.
+_NATIVE_APPS=`{if(~ $objtype 386 amd64 && ~ $cputype 386 amd64) echo clisp}
 # mkmk is a Plan 9 program and not an APE one: it wants the system's own
 # libraries, which need not be there for another architecture
 _PLAN9_APPS=`{if(test -f /$objtype/lib/libbio.a) echo mkmk}

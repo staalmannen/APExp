@@ -2,7 +2,8 @@ APEXPROOT=../../../../..
 APE=$APEXPROOT/sys/src/ape
 <$APE/config
 CLISPSRC=$APEXPROOT/sys/src/external/clisp/src
-BIN=$APEXPROOT/$objtype/bin/ape
+# comment5, gctrigger and varbrace are run here
+BIN=$APEXPROOT/$cputype/bin/ape
 BUILD=build-$objtype
 
 # $CPARTS and $GLPARTS are shared with mkfile.runtime; see that file

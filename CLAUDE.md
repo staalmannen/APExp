@@ -1300,7 +1300,7 @@ silent:
   automatically only for `SYS::*QUIET*` or batch mode. For a script,
   `clisp -q -x '(progn (print (+ 1 2)) (values))'` — no banner, and
   zero values means no echo.
-  **It is in `_OPTIONAL_APPS`**, and `install` depends on `base`, a `V:`
+  **It is in the default build of amd64 and 386** (386 from amd64 too: `0.8-log.md`), and `install` depends on `base`, a `V:`
   target, so every tree-wide `mk install` runs the whole bootstrap again.
   Depending on `$BUILD/lispinit.mem` as a FILE would make that cheap.
 

@@ -75,3 +75,21 @@ CPARTS=\
 # escape hatch and this comment is where to start.
 GLPARTS=\
 	localcharset strnlen1 uniname/uniname uniwidth/width
+
+# the Lisp sources of the base image, in the order of `makemake.in's $LPARTS
+LPARTS=\
+	init defseq backquote defmacro macros1 macros2 defs1 lambdalist\
+	places floatprint defpackage type subtypep clos-package\
+	clos-macros clos-class0 clos-metaobject1 clos-slotdef1\
+	clos-stablehash1 clos-specializer1 clos-class1 clos-class2\
+	clos-class3 defstruct format international savemem functions trace\
+	cmacros compiler defs2 loop clos clos-stablehash2\
+	clos-specializer2 clos-specializer3 clos-class4 clos-class5\
+	clos-class6 clos-slotdef2 clos-slotdef3 clos-slots1 clos-slots2\
+	clos-method1 clos-method2 clos-method3 clos-method4 clos-methcomb1\
+	clos-methcomb2 clos-methcomb3 clos-methcomb4 clos-genfun1\
+	clos-genfun2a clos-genfun2b clos-genfun3 clos-genfun4 clos-genfun5\
+	clos-dependent clos-print clos-custom documentation fill-out\
+	disassem condition loadform gstream xcharin keyboard screen\
+	runprog query reploop dribble complete pprint describe room edit\
+	macros3 clhs inspect gray case-sensitive exporting deprecated
