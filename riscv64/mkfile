@@ -4,3 +4,6 @@ CC=jc
 LD=jl
 AS=ja
 O=j
+
+# keywords for APExp's compilers, names for 9front's sources
+CFLAGS=$CFLAGS -Dbool=_bool -Dtrue=_true -Dfalse=_false

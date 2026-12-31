@@ -1,0 +1,7 @@
+riscv64 for 9front
+
+9front has no riscv64.  The compiler, the assembler and the linker (jc, ja,
+jl) are APExp's, in sys/src/cmd, from Inferno's by way of goken9cc; this
+directory is what 9front's own source needs besides, to be compiled with
+them: the machine's part of libc, libthread and libmach.  `setup' puts it
+there.  A program runs on linux-abiemu; there is no kernel.
