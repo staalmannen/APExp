@@ -874,6 +874,7 @@ sugen(Node *n, Node *nn, long w)
 	Node nod0, nod1, nod2, nod3, nod4, *l, *r;
 	Type *t;
 	long pc1;
+	long o1, o2;
 	int i, m, c;
 
 	if(n == Z || n->type == T)
@@ -1100,6 +1101,24 @@ copy:
 		n->type = types[TLONG];
 		reglcgen(&nod1, n, Z);
 		n->type = t;
+	}
+
+	/* with -J a structure need not be a multiple of a long */
+	if((m = w % SZ_LONG) > 0) {
+		o1 = nod1.xoffset;
+		o2 = nod2.xoffset;
+		nod1.xoffset += w - m;
+		nod2.xoffset += w - m;
+		regalloc(&nod3, &regnode, Z);
+		for(; m > 0; m--) {
+			gins(AMOVB, &nod1, &nod3);
+			gins(AMOVB, &nod3, &nod2);
+			nod1.xoffset++;
+			nod2.xoffset++;
+		}
+		regfree(&nod3);
+		nod1.xoffset = o1;
+		nod2.xoffset = o2;
 	}
 
 	w /= SZ_LONG;
