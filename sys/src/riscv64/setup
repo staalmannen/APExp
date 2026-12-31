@@ -35,6 +35,7 @@ for(f in libc/*) put $f $s/libc/riscv64
 put ../cmd/jc/j.out.h $s/cmd/jc
 for(f in libmach/*.c) put $f $s/libmach
 cp libthread.c $s/libthread/riscv64.c
+cp acid $r/sys/lib/acid/riscv64
 cp $s/libsec/arm64/mkfile $s/libsec/riscv64/mkfile
 sed 's/arm64/riscv64/' $s/libmp/arm64/mkfile >$s/libmp/riscv64/mkfile
 
