@@ -4,7 +4,7 @@
  * another way.
  */
 #include <stddef.h>	/* for the name of the machine */
-#if !defined(__x86_64__) && !defined(__i386__) && !defined(__arm64__)
+#if !defined(__x86_64__) && !defined(__i386__) && !defined(__arm64__) && !defined(__riscv)
 #include <lock.h>
 #include "atomimpl.h"
 

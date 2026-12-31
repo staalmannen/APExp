@@ -29,6 +29,7 @@ _ARCHS=	386\
 		mips\
 		power\
 		power64\
+		riscv64\
 		sparc\
 		sparc64\
 		spim

@@ -1,0 +1,17 @@
+</$objtype/mkfile
+
+TARG=jl
+OFILES=	asm.$O	compress.$O	obj.$O	optab.$O	pass.$O	span.$O	list.$O	enam.$O	compat.$O	noop.$O
+
+HFILES=	l.h	../jc/j.out.h	../cc/compat.h
+APEXPROOT=../../../..
+BIN=$APEXPROOT/$objtype/bin
+<$APEXPROOT/sys/src/cmd/mkone
+
+../jc/enam.c: ../jc/j.out.h
+	@ { cd ../jc; mk enam.c }
+
+enam.$O:	../jc/enam.c
+	$CC $CFLAGS ../jc/enam.c
+
+compat.$O:	../cc/compat

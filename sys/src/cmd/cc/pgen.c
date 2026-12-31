@@ -113,7 +113,7 @@ codgen(Node *n, Node *nn)
 	if(!debug['N'] || debug['R'] || debug['P'])
 		regopt(sp);
 	
-	if(thechar=='6' || thechar=='7' || thechar=='9' || hasdoubled)	/* [sic] */
+	if(thechar=='6' || thechar=='7' || thechar=='j' || thechar=='9' || hasdoubled)	/* [sic] */
 		maxargsafe = round(maxargsafe, 8);
 	sp->to.offset += maxargsafe + stkoff - frame;	/* and tmpauto() */
 	if(dynstack)

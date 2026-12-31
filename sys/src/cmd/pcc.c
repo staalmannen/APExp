@@ -27,6 +27,7 @@ Objtype objtype[] = {
 	{"arm",		"5c", "5l", "5"},
 	{"arm64",	"7c", "7l", "7"},
 	{"amd64",	"6c", "6l", "6"},
+	{"riscv64",	"jc", "jl", "j"},
 	{"386",		"8c", "8l", "8"},
 	{"sparc",	"kc", "kl", "k"},
 	{"power",	"qc", "ql", "q"},
@@ -52,7 +53,7 @@ int	Monly, Mwith, Muser, Mphony;
 char	*Mfile, *Mtarget;
 
 char	*Sfile;		/* where -S writes */
-char	*allos = "2678kqv";
+char	*allos = "25678jkqv";
 
 void	append(List *, char *);
 char	*changeext(char *, char *);

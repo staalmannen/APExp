@@ -10,7 +10,7 @@ APE=$APEXPROOT/sys/src/ape
 
 # archivers and code generators. For which $objtype: see _CXX_APPS in
 # ../cmd/mkfile
-_CXX=`{if(~ $objtype 386 amd64 arm64 power64) echo unrar re2c}
+_CXX=`{if(~ $objtype 386 amd64 arm64 power64 riscv64) echo unrar re2c}
 
 DIRS= \
 	$_CXX \

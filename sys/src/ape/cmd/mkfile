@@ -87,14 +87,14 @@ _PLAN9_APPS=`{if(test -f /$objtype/lib/libbio.a) echo mkmk}
 
 # EDG's C++ compiler has the sizes of a target folded into it: 64-bit
 # pointers, or 386 (external/edg/NOTE, EDG32).
-_CXX_APPS=`{if(~ $objtype 386 amd64 arm64 power64) echo edg}
+_CXX_APPS=`{if(~ $objtype 386 amd64 arm64 power64 riscv64) echo edg}
 
 # Go 1.4 is the last one written in C, and has no compiler for the rest.
 _GO_APPS=`{if(~ $objtype 386 amd64 arm) echo go}
 
 # perl: see ../lib/mkfile
 # autoconf and automake are perl programs
-_PERL_APPS=`{if(~ $objtype 386 amd64 arm64 power64) echo perl autotools}
+_PERL_APPS=`{if(~ $objtype 386 amd64 arm64 power64 riscv64) echo perl autotools}
 
 DIRS=\
 	$_CORE_APPS\

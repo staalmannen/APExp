@@ -97,11 +97,11 @@ _ZIP_LIBS=\
 
 # EDG's runtime, as its compiler, has the sizes of a target folded into it:
 # 64-bit pointers, or 386 (external/edg/NOTE, EDG32).
-_CXX_LIBS=`{if(~ $objtype 386 amd64 arm64 power64) echo edg}
+_CXX_LIBS=`{if(~ $objtype 386 amd64 arm64 power64 riscv64) echo edg}
 
 # perl's config.h has an answer for 64- and for 32-bit pointers (386 is the
 # one 32-bit target that has run it; a UV is 64 bits on both).
-_PERL_LIBS=`{if(~ $objtype 386 amd64 arm64 power64) echo perl}
+_PERL_LIBS=`{if(~ $objtype 386 amd64 arm64 power64 riscv64) echo perl}
 
 DIRS=\
 	$_CORE_LIBS\
