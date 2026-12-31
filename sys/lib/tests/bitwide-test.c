@@ -52,6 +52,9 @@ struct L1 { int i; L a : 3; };
 struct L2 { int i; U a : 40; };
 struct I3 { unsigned u : 3; int s : 3; unsigned w : 32; U l : 3; };
 union X { U a : 40; char c; };
+enum E8 { E0, E1, E7 = 7 };
+typedef enum { M1 = -1, M0, M3 = 3 } EM;
+struct En { enum E8 e : 3; const enum E8 k : 3; EM m : 3; };
 
 static struct W sw = { 'c', 0xfedcba9876ULL, -5, 0x123456789abcdef0ULL, -0x80000001LL, -3 };
 static struct W aw[2] = { { 1, 2, 3, 4, 5, 6 }, { .f = 7, .a = 0xffffffffffULL, .b = -1, .b = 9 } };
@@ -153,6 +156,18 @@ main(void)
 	i.u = clob(&i);
 	eq("the call that writes to the same word", i.s, 1);
 	eq("  and the field", i.u, 2);
+	{
+		static struct En n = { E7, E7, M1 };
+		enum E8 v;
+
+		eq("enum 0..7 in 3 bits", n.e, 7);
+		eq("  and const", n.k, 7);
+		eq("enum -1..3 in 3 bits", n.m, -1);
+		n.e = E0;
+		eq("  e - 1 < 0", n.e - 1 < 0, 1);
+		v = -1;
+		eq("a variable of it", (int)v, -1);
+	}
 	eq("static u", si.u, 5);
 	eq("static s", si.s, -2);
 	eq("static w", si.w, 0x80000001LL);

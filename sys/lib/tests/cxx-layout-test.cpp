@@ -51,6 +51,8 @@ struct B7 { char c; int : 7; char e; };
 struct B8 { char c : 3; };
 struct B9 { char a; int : 0; };
 struct Ba0 { char c; short a : 5; char e; };
+enum E8 { E0, E7 = 7 };
+struct B10 { E8 e : 3; unsigned long long l : 40; int i : 3; };
 struct Bb0 { char c; char : 0; char e; };
 union U1 { char c; double d; };
 union U2 { char c[5]; short s; };
@@ -82,6 +84,14 @@ int main()
 	SIZE(B1); OFF(B1, c);
 	SIZE(B2); SIZE(B3);
 	SIZE(B5); SIZE(B6); OFF(B6, e);
+	{
+		B10 b;
+
+		b.e = E7; b.l = 0x9876543210ULL; b.i = -3;
+		check("an enum in 3 bits", b.e, 7);
+		check("40 bits", b.l >> 8, 0x98765432UL);
+		check("a signed one", -b.i, 3);
+	}
 	SIZE(B4); OFF(B4, e); SIZE(B7); OFF(B7, e); SIZE(B8); SIZE(B9);
 	SIZE(Ba0); OFF(Ba0, e); SIZE(Bb0); OFF(Bb0, e);
 	SIZE(U1); SIZE(U2); SIZE(UU); OFF(UU, u); OFF(UU, e);

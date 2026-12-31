@@ -2397,6 +2397,8 @@ edecl(int c, Type *t, Sym *s)
 	if(lastfield && conformalign) {
 		t->nbits = lastfield;
 		t->shift = 0;
+		if(t->posenum && lastfield < t->width*8)
+			t->etype = TUINT;
 	} else if(lastfield) {
 		t->shift = lastbit - lastfield;
 		t->nbits = lastfield;
@@ -2434,6 +2436,24 @@ maxtype(Type *t1, Type *t2)
 	if(t1->etype > t2->etype)
 		return t1;
 	return t2;
+}
+
+/*
+ * The type of the enum that ends here. It is an int, but with -J a bit-field
+ * of it is unsigned if no value is negative, as with gcc: the 7 of 0..7 in
+ * three bits was read as -1. edecl() looks at posenum.
+ */
+Type*
+enumtype(void)
+{
+	Type *t;
+
+	t = en.tenum;
+	if(conformalign && t->etype == TINT && !en.negenum) {
+		t = copytyp(t);
+		t->posenum = 1;
+	}
+	return t;
 }
 
 void
@@ -2476,6 +2496,8 @@ doenum(Sym *s, Node *n)
 
 	if(!typefd[s->tenum->etype]) {
 		s->vconst = convvtox(en.lastenum, s->tenum->etype);
+		if(!typeu[s->tenum->etype] && s->vconst < 0)
+			en.negenum = 1;
 		en.lastenum++;
 	} else {
 		s->fconst = en.floatenum;

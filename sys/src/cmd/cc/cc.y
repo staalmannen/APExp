@@ -1505,6 +1505,7 @@ complex:
 	{
 		en.tenum = T;
 		en.cenum = T;
+		en.negenum = 0;
 	}
 	enum '}'
 	{
@@ -1516,17 +1517,18 @@ complex:
 			diag(Z, "enum type ambiguous: %s", $2->name);
 			en.tenum = types[TINT];
 		}
-		$$->link = en.tenum;
-		$$ = en.tenum;
+		$$->link = enumtype();
+		$$ = $$->link;
 	}
 |	LENUM '{'
 	{
 		en.tenum = T;
 		en.cenum = T;
+		en.negenum = 0;
 	}
 	enum '}'
 	{
-		$$ = en.tenum;
+		$$ = enumtype();
 	}
 |	LTYPE
 	{
