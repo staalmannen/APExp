@@ -8,8 +8,8 @@
  * SP it began with and a place to get it back from.  Once SP has moved the
  * only thing known about any place is its distance from the SP of now:
  *
- *	SP + 0		arguments of calls and temporaries, maxargsafe bytes
- *	SP + maxargsafe	R13 is here (`slot')
+ *	SP + 0		arguments of calls and temporaries, and what tmpauto() made
+ *	SP + slot	R13 is here
  *	above		what was allocated, or the autos
  *
  * Every allocation writes R13 again in the slot of its new SP.  cgen knows
@@ -26,7 +26,7 @@
 enum
 {
 	Rfp	= D_R13,
-	/* numbers that wait for maxargsafe to be known */
+	/* numbers that wait for the size of the frame */
 	Mark	= 0x7a110ca,	/* offset of the LEAQ */
 	Msize	= 0x7a110cb,	/* what is added to the size */
 };
@@ -155,19 +155,22 @@ void
 dynstkfix(void *text)
 {
 	Prog *q, *n;
+	static long autos;
 	long frame, slot, i, count, base, new, *map;
 
 	if(text == nil) {
 		reg[Rfp]++;
-		/* the lowest auto: just above arguments and temporaries */
+		/* an auto: tmpauto() can still put others below it */
 		stkoff = round(stkoff, 8) + 8;
+		autos = stkoff;
 		return;
 	}
 	reg[Rfp]--;
 
 	q = text;
-	slot = maxargsafe;
+	q->to.offset = round(q->to.offset, 8);
 	frame = q->to.offset;
+	slot = frame - autos;
 
 	count = 0;
 	for(; q != P; q = q->link)

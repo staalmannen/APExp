@@ -10,7 +10,9 @@ static Node*	initz(Node*, Type*, long, Node*);
  * a function is checked when code is generated for it: its blocks are
  * closed by then, and adecl() would start again at the top of the frame,
  * on the function's own variables.  _Complex arithmetic did that.  Then
- * the frame grows instead, which codgen() adds to TEXT.
+ * the frame grows instead, which codgen() adds to TEXT.  regsalloc() counts
+ * from stkoff too, and what it gave may still be in use (the SP that a block
+ * with a VLA keeps): cursafe bytes.
  */
 Node*
 tmpauto(Type *t, char *prefix)
@@ -25,7 +27,7 @@ tmpauto(Type *t, char *prefix)
 	if(autobn != 0)
 		adecl(CAUTO, t, s);
 	else {
-		stkoff = align(stkoff, t, Aaut3);
+		stkoff = align(stkoff + cursafe, t, Aaut3);
 		s->type = t;
 		s->class = CAUTO;
 		s->offset = -stkoff;
