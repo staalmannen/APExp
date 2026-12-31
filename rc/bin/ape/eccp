@@ -618,7 +618,29 @@ stis = ()
 if(! ~ $#objs 0 || ! ~ $#objects 0){
 	# awk, as above: `mk install' in a plain window finds 9front's sed,
 	# to which `\(' is a bracket.  It would find none and say nothing.
-	stis = `{nm $objs $objects >[2]/dev/null | awk '{for(i = 1; i < NF; i++) if($i == "T" && $(i+1) ~ /^__sti__/) print $(i+1)}' | sort | uniq}
+	names = $out^.munch.names
+	if(nm $objs $objects >$names >[2]/dev/null)
+		stis = `{awk '{for(i = 1; i < NF; i++) if($i == "T" && $(i+1) ~ /^__sti__/) print $(i+1)}' $names | sort | uniq}
+	if not {
+		# `nm' is the host's and does not know every object this
+		# compiles for (9front's own: no `.j').  `ar' is ours and does;
+		# the table it writes has the functions an object defines.
+		# NOT SILENT: unrar for riscv64 linked without constructors.
+		lib = $out^.munch.a
+		rm -f $names
+		for(f in $objs $objects) {
+			t = $lib
+			if(~ $f *.a) t = $f
+			if not {
+				rm -f $lib
+				ar rc $lib $f || die 'ar: static initialisers of' $f
+			}
+			ar p $t __.SYMDEF >>$names || die 'ar: static initialisers of' $f
+		}
+		stis = `{tr -c 'A-Za-z0-9_' '\012' <$names | awk '{if(i = index($0, "__sti__")) print substr($0, i)}' | sort | uniq}
+		rm -f $lib
+	}
+	rm -f $names
 }
 if(! ~ $vflag '') echo 'eccp: munch: '^$#stis^' static-initialiser function(s)' >[1=2]
 if(! ~ $#stis 0){
