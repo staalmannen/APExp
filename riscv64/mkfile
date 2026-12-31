@@ -5,5 +5,5 @@ LD=jl
 AS=ja
 O=j
 
-# keywords for APExp's compilers, names for 9front's sources
-CFLAGS=$CFLAGS -Dbool=_bool -Dtrue=_true -Dfalse=_false
+# bool, true and false: keywords for APExp's compilers, names in 9front's sources
+CFLAGS=$CFLAGS -k

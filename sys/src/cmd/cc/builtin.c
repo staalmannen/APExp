@@ -787,7 +787,7 @@ atomics(Node *n, char *s, Node **a, int na)
 		i = 0;
 		if(na >= 1 && a[0]->op == OCONST)
 			i = a[0]->vconst;
-		return cst((thechar == '6' || thechar == '8') &&
+		return cst((thechar == '6' || thechar == '8' || thechar == 'j') &&
 			(i == 1 || i == 2 || i == 4 || i == 8), types[TINT]);
 	}
 

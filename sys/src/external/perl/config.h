@@ -1205,6 +1205,8 @@
 #define APEXP_OBJTYPE "386"
 #elif defined(__arm64__)
 #define APEXP_OBJTYPE "arm64"
+#elif defined(__riscv)
+#define APEXP_OBJTYPE "riscv64"
 #else
 #define APEXP_OBJTYPE "power64"
 #endif

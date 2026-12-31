@@ -4,7 +4,7 @@
 #define SDL_LIL_ENDIAN  1234
 #define SDL_BIG_ENDIAN  4321
 
-#if defined(__amd64__) || defined(__386__) || defined(__arm__) || defined(__arm64__) || defined(__spim__)
+#if defined(__amd64__) || defined(__386__) || defined(__arm__) || defined(__arm64__) || defined(__riscv) || defined(__spim__)
 #define SDL_BYTEORDER	SDL_LIL_ENDIAN
 #elif defined(__mips__) || defined(__power__)
 #define SDL_BYTEORDER	SDL_BIG_ENDIAN
