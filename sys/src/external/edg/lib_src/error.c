@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:17 2026 */
+#else
+/* Wed Dec 30 18:34:38 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "lib_src/error.c"
 #line 56 "ape-sys/_iofile.h"
@@ -96,7 +105,11 @@ __3023_15_s = ((const char *)"registration for thread termination notification f
 goto __T789090984;
 case 5:
 default:
+#ifndef EDG32
 { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/error.c")), 70); abort(); } ;
+#else
+{ fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("error.c")), 70); abort(); } ;
+#endif
 goto __T789090984;
 } __T789090984:;
 return __3023_15_s;

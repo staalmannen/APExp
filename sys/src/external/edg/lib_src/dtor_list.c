@@ -1,14 +1,27 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:17 2026 */
+#else
+/* Wed Dec 30 18:34:38 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "lib_src/dtor_list.c"
 #line 28 "lib_src/dtor_list.h"
 struct a_needed_destruction;
 #line 10 "ape-arch/stddef_arch.h"
+#ifndef EDG32
 typedef unsigned long long size_t;
+#else
+typedef unsigned long size_t;
+#endif
 #line 127 "lib_src/runtime.h"
 typedef void (*a_destructor_ptr)(void *);
 
@@ -81,7 +94,11 @@ a_dso_handle __3413_56_dso_handle)
 auto int __3422_28_success = 1;
 auto a_needed_destruction_ptr __3423_28_ndp;
 
+#ifndef EDG32
 __3423_28_ndp = ((a_needed_destruction_ptr)(malloc(32ULL)));
+#else
+__3423_28_ndp = ((a_needed_destruction_ptr)(malloc(16UL)));
+#endif
 if (__3423_28_ndp == ((a_needed_destruction_ptr)0)) {
 __3422_28_success = 0;
 } else  {

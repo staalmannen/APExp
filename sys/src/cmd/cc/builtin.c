@@ -463,6 +463,272 @@ atomreads(Node *n, int lv)
 	atomreads(n->right, 0);
 }
 
+/*
+ * BIT-FIELDS WITH -J are gone before the code generators see them: a read is
+ * made of shifts and a mask, a write reads and writes the whole container.
+ * The bitload() of the ten generators knows 32 bits only, computes in tfield's
+ * type whatever the other operand is, and gives the value of `x.f = -1' as 7.
+ * Without -J nothing here is used.
+ */
+#define	BITVALUE	77	/* class of the OCOMMA: the store, then its value */
+
+static Type*
+bitword(int w)
+{
+	switch(w) {
+	case 1:
+		return types[TUCHAR];
+	case 2:
+		return types[TUSHORT];
+	case 4:
+		return types[TUINT];
+	}
+	return types[TUVLONG];
+}
+
+/* the type of the field's value */
+static Type*
+bitvalue(Type *t)
+{
+	t = copytyp(t);
+	t->nbits = 0;
+	t->shift = 0;
+	t->garb &= ~GQUAL;
+	return t;
+}
+
+/* the value of the field t, whose container is c */
+static Node*
+bitget(Node *c, Type *t)
+{
+	Node *n;
+	int w, sg;
+
+	w = t->cont == 8? 64: 32;
+	sg = !typeu[t->etype];
+	n = cast(c, w == 64? types[TUVLONG]: types[TUINT]);
+	if(sg) {
+		if(w > t->shift + t->nbits)
+			n = new1(OASHL, n, cst(w - t->shift - t->nbits, types[TINT]));
+		n = cast(n, w == 64? types[TVLONG]: types[TINT]);
+		if(w > t->nbits)
+			n = new1(OASHR, n, cst(w - t->nbits, types[TINT]));
+	} else {
+		if(t->shift > 0)
+			n = new1(OLSHR, n, cst(t->shift, types[TINT]));
+		if(t->shift + t->nbits < t->cont*8)
+			n = new1(OAND, n, cst((1ULL<<t->nbits) - 1,
+				w == 64? types[TUVLONG]: types[TUINT]));
+	}
+	return cast(n, bitvalue(t));
+}
+
+/*
+ * What an operand of an expression becomes: C promotes a field of fewer bits
+ * than an int has to int, also an unsigned one.
+ */
+Node*
+bitprom(Node *n)
+{
+	Type *t;
+
+	if(n == Z || n->op != OBIT)
+		return n;
+	t = n->type;
+	if(t == T || t->nbits == 0 || t->nbits > ewidth[TINT]*8)
+		return n;
+	if(t->nbits == ewidth[TINT]*8 && typeu[t->etype])
+		t = types[TUINT];
+	else
+		t = types[TINT];
+	if(n->type->etype == t->etype)
+		return n;
+	return cast(n, t);
+}
+
+/*
+ * an assignment, op= or ++ of a bit-field: is it one?
+ * As in atomas(), n->left is not to go through tcom() twice.
+ */
+int
+bitas(Node *n)
+{
+	Node *l, *r, *c, *p, *v, *pre, *val;
+	Type *t, *bt, *ut, *wt;
+	uvlong m;
+	int op, inc;
+
+	l = n->left;
+	if(tcom(l))
+		return -1;
+	if(l->op != OBIT) {
+		n->left = done(l);
+		return 0;
+	}
+	t = l->type;
+	bt = bitvalue(t);
+	ut = bitword(t->cont);
+	wt = t->cont == 8? types[TUVLONG]: types[TUINT];
+	if(t->garb & GVOLATILE) {
+		ut = copytyp(ut);
+		ut->garb |= GVOLATILE;
+	}
+	op = 0;
+	inc = 0;
+	switch(n->op) {
+	case OASADD:	op = OADD; break;
+	case OASSUB:	op = OSUB; break;
+	case OASMUL:
+	case OASLMUL:	op = OMUL; break;
+	case OASDIV:
+	case OASLDIV:	op = ODIV; break;
+	case OASMOD:
+	case OASLMOD:	op = OMOD; break;
+	case OASAND:	op = OAND; break;
+	case OASOR:	op = OOR; break;
+	case OASXOR:	op = OXOR; break;
+	case OASASHL:	op = OASHL; break;
+	case OASASHR:
+	case OASLSHR:	op = OASHR; break;
+	case OPREINC:
+	case OPOSTINC:	op = OADD; inc = 1; break;
+	case OPREDEC:
+	case OPOSTDEC:	op = OSUB; inc = 1; break;
+	}
+	if(n->op != OASI)
+		constas(n, t, T);
+
+	pre = Z;
+	c = l->left;
+	c->type = ut;
+	if(c->op != ONAME && !(c->op == OIND && c->left->op == ONAME)
+	&& !(c->op == OIND && c->left->op == OADD && !side(c)
+	  && c->left->left->op != OIND && c->left->right->op != OIND)) {
+		p = tmpauto(typ(TIND, ut), "bp");
+		p->type->width = types[TIND]->width;
+		c = new1(OADDR, done(c), Z);
+		pre = new1(OAS, p, c);
+		c = new1(OIND, copytree(p), Z);
+		c->type = ut;
+		c->addable = 1;
+	}
+
+	if(inc)
+		r = cst(1, types[TINT]);
+	else {
+		r = n->right;
+		if(tcom(r))
+			return -1;
+		if(op == 0) {
+			typeext(bt, r);
+			if(tcompat(n, bt, r->type, tasign))
+				return -1;
+		}
+		r = done(r);
+	}
+	val = Z;
+	if(op != 0) {
+		v = bitget(done(copytree(c)), t);
+		if(n->op == OPOSTINC || n->op == OPOSTDEC) {
+			val = tmpauto(bt, "bv");
+			p = new1(OAS, val, v);
+			pre = pre == Z? p: new1(OCOMMA, pre, p);
+			val = done(copytree(val));
+			v = copytree(val);
+		}
+		if(t->nbits < ewidth[TINT]*8)
+			v = cast(v, types[TINT]);
+		else if(t->nbits == ewidth[TINT]*8 && typev[t->etype])
+			v = cast(v, typeu[t->etype]? types[TUINT]: types[TINT]);
+		r = new1(op, v, r);
+	}
+	v = cast(r, bt);
+	if(tcom(v))
+		return -1;
+	if(side(v)) {
+		/* it may change the other fields of the container */
+		p = tmpauto(bt, "bv");
+		r = new1(OAS, p, done(v));
+		pre = pre == Z? r: new1(OCOMMA, pre, r);
+		v = copytree(p);
+	}
+	v = done(v);
+	if(t->nbits < t->cont*8) {
+		m = (1ULL<<t->nbits) - 1;
+		v = new1(OAND, cast(v, wt), cst(m, wt));
+		if(t->shift > 0)
+			v = new1(OASHL, v, cst(t->shift, types[TINT]));
+		m <<= t->shift;
+		m = ~m;
+		if(t->cont < 8)
+			m &= (1ULL<<(t->cont*8)) - 1;
+		v = new1(OOR, new1(OAND, cast(done(copytree(c)), wt), cst(m, wt)), v);
+	}
+	r = new1(OAS, done(copytree(c)), cast(v, bitword(t->cont)));
+	if(pre != Z)
+		r = new1(OCOMMA, pre, r);
+	if(val == Z)
+		val = bitget(done(copytree(c)), t);
+	r = new1(OCOMMA, r, val);
+	r->class = BITVALUE;
+	r->lineno = n->lineno;
+	*n = *r;
+	return 1;
+}
+
+/* n is evaluated for its effect */
+void
+bitunused(Node *n)
+{
+	Node *l;
+
+	while(n->op == OCOMMA) {
+		if(n->class != BITVALUE) {
+			n = n->right;
+			continue;
+		}
+		l = n->left;
+		*n = *l;
+	}
+}
+
+/* the reads; tcom() has been over n */
+void
+bitreads(Node *n)
+{
+	Node *c;
+
+	if(n == Z)
+		return;
+	switch(n->op) {
+	case OCONST:
+	case OSTRING:
+	case OLSTRING:
+	case ONAME:
+		return;
+	case OCOMMA:
+		bitunused(n->left);
+		break;
+	case OBIT:
+		if(n->type->cont == 0)
+			return;
+		c = n->left;
+		bitreads(c);
+		c->type = bitword(n->type->cont);
+		if(n->type->garb & GVOLATILE) {
+			c->type = copytyp(c->type);
+			c->type->garb |= GVOLATILE;
+		}
+		c = bitget(done(c), n->type);
+		c->lineno = n->lineno;
+		tcom(c);
+		*n = *c;
+		return;
+	}
+	bitreads(n->left);
+	bitreads(n->right);
+}
+
 static struct
 {
 	char	*name;

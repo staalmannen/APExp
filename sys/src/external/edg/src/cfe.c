@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:52:57 2026 */
+#else
+/* Wed Dec 30 18:34:09 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "src/cfe.c"
 #line 56 "ape-sys/_iofile.h"
@@ -4512,7 +4521,11 @@ enum _ZN3edg27a_module_entry_locator_kindE {
 _ZN3edg9melk_noneE,
 _ZN3edg8melk_ifcE};
 #line 10 "ape-arch/stddef_arch.h"
+#ifndef EDG32
 typedef unsigned long long size_t;
+#else
+typedef unsigned long size_t;
+#endif
 #line 21 "ape-sys/stdio.h"
 typedef struct _IO_FILE FILE;
 #line 515 "src/basics.h"

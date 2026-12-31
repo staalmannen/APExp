@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:17 2026 */
+#else
+/* Wed Dec 30 18:34:39 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "lib_src/thread_dtor.c"
 #line 28 "lib_src/dtor_list.h"
@@ -33,7 +42,11 @@ void (*destroy)(void *);
 
 
 struct _ZN11pthread_keyUt_E *arenas;
+#ifndef EDG32
 int n;char __dummy[4];};
+#else
+int n;};
+#endif
 #line 182 "include_c++/cxxabi.h"
 extern int __cxa_atexit(void (*)(void *), void *, void *);
 #line 74 "lib_src/dtor_list.h"

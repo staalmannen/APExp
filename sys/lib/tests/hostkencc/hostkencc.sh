@@ -207,7 +207,7 @@ fi
 # bison, not Plan 9 yacc. The conflict counts are the recorded baseline
 # (22 shift/reduce, 6 reduce/reduce) and are printed so a change to
 # `cc.y' that moves them is visible here rather than on the VM.
-if [ ! -f "$OUT/y.tab.c" ]; then
+if [ ! "$OUT/y.tab.c" -nt "$CMD/cc/cc.y" ]; then
 	echo "hostkencc: bison cc.y"
 	( cd "$OUT" && bison -y -d -o y.tab.c "$CMD/cc/cc.y" 2>&1 |
 		sed -n 's/^.*warning: \(.*conflicts.*\)$/hostkencc:   \1/p' )

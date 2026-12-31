@@ -252,7 +252,9 @@ LIB=$APEXPROOT/$objtype/lib/ape/libedg.a
 
 CC=pcc
 LD=pcc
-CFLAGS= -c -C
+# the arms for 32-bit pointers in EDG's C: external/edg/NOTE
+EDG32=`{if(~ $objtype 386) echo -DEDG32}
+CFLAGS= -c -C $EDG32
 
 %.$O: $EDGSRC/%.c
 	$CC $CFLAGS $EDGSRC/$stem.c

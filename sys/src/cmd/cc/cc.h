@@ -217,6 +217,10 @@ struct	Type
 	Node*	vlaptr;		/* hidden auto: where the VLA is */
 	short	alignas_req;	/* _Alignas() override; 0 = use type's natural alignment */
 	short	talign;		/* struct/union natural alignment; 0 = not computed. See -P. */
+	char	posenum;	/* -J: an enum without negative values */
+	char	cont;		/* -J: a bit-field is read and written in this many bytes */
+	Type*	prepad;		/* -J: unnamed bit-fields before the first member */
+	Type*	pad;		/* -J: unnamed bit-fields after this member */
 };
 
 #define	T	((Type*)0)
@@ -572,6 +576,7 @@ EXTERN struct
 	Type*	cenum;		/* type of current enum run */
 	vlong	lastenum;	/* value of current enum */
 	double	floatenum;	/* value of current enum */
+	int	negenum;	/* one of them is negative */
 } en;
 
 EXTERN	int	autobn;
@@ -612,6 +617,7 @@ EXTERN	int	peekc;
 EXTERN	long	stkoff;
 EXTERN	Type*	strf;
 EXTERN	Type*	strl;
+EXTERN	Type*	strpad;		/* unnamed bit-fields before the first member */
 EXTERN	char	symb[NSYMB];
 EXTERN	Sym*	symstring;
 EXTERN	int	taggen;
@@ -728,6 +734,7 @@ EXTERN	int	fproundflg;
 EXTERN	int	profileflg;
 EXTERN	int	ncontin;
 EXTERN	int	newvlongcode;
+EXTERN	int	bitseen;	/* -J: there is a bit-field */
 EXTERN	int	atomseen;	/* there is an _Atomic object */
 EXTERN	int	(*asmcalls)(Node*);	/* asm statements: gasm.c, or nil */
 EXTERN	void	(*asmdone)(void);	/* after a function */
@@ -1038,6 +1045,14 @@ Node*	allocanode(Node*);
 int	atomas(Node*);
 int	atomorder(char*);
 void	atomreads(Node*, int);
+int	bitas(Node*);
+void	bitreads(Node*);
+void	bitunused(Node*);
+Node*	bitprom(Node*);
+void	complexvoid(Node*);
+void	epad(Type*, long);
+Type*	enumtype(void);
+int	bigendian(void);
 int	builtin(Node*);
 int	isbuiltin(char*);
 Node*	asmstmt(Node*, Node*, Node*, Node*);

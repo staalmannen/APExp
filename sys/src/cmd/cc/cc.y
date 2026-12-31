@@ -19,6 +19,7 @@ static Type *auto_deduct_type(Node*, Node*);
 		Type*	t1;
 		Type*	t2;
 		Type*	t3;
+		Type*	t4;
 		uchar	c;
 	} tyty;
 	struct
@@ -1270,10 +1271,12 @@ sbody:
 	{
 		$<tyty>$.t1 = strf;
 		$<tyty>$.t2 = strl;
+		$<tyty>$.t4 = strpad;
 		$<tyty>$.t3 = lasttype;
 		$<tyty>$.c = lastclass;
 		strf = T;
 		strl = T;
+		strpad = T;
 		lastbit = 0;
 		firstbit = 1;
 		lastclass = CXXX;
@@ -1284,6 +1287,7 @@ sbody:
 		$$ = strf;
 		strf = $<tyty>2.t1;
 		strl = $<tyty>2.t2;
+		strpad = $<tyty>2.t4;
 		lasttype = $<tyty>2.t3;
 		lastclass = $<tyty>2.c;
 	}
@@ -1501,6 +1505,7 @@ complex:
 	{
 		en.tenum = T;
 		en.cenum = T;
+		en.negenum = 0;
 	}
 	enum '}'
 	{
@@ -1512,17 +1517,18 @@ complex:
 			diag(Z, "enum type ambiguous: %s", $2->name);
 			en.tenum = types[TINT];
 		}
-		$$->link = en.tenum;
-		$$ = en.tenum;
+		$$->link = enumtype();
+		$$ = $$->link;
 	}
 |	LENUM '{'
 	{
 		en.tenum = T;
 		en.cenum = T;
+		en.negenum = 0;
 	}
 	enum '}'
 	{
-		$$ = en.tenum;
+		$$ = enumtype();
 	}
 |	LTYPE
 	{

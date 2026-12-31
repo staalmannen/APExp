@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:17 2026 */
+#else
+/* Wed Dec 30 18:34:39 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "lib_src/throw.c"
 struct __C1; struct __EDG_type_info; struct __class_type_info; struct __si_class_type_info; struct __fundamental_type_info;
@@ -47,9 +56,17 @@ struct a_mem_allocation;
 #line 251
 union _ZN28_INTERNAL_7_throw_c_721f9a2eUt_E;
 #line 32 "include_c++/typeinfo.stdh"
+#ifndef EDG32
 struct _ZSt9type_info; struct __C1 { void (*f)(); long long d;}; struct __EDG_type_info { const long long *__vptr; const char *__name;}; struct __class_type_info { struct __EDG_type_info base;}; struct __si_class_type_info { struct __class_type_info base; const struct __class_type_info *base_type;}; 
+#else
+struct _ZSt9type_info; struct __C1 { void (*f)(); long d;}; struct __EDG_type_info { const int *__vptr; const char *__name;}; struct __class_type_info { struct __EDG_type_info base;}; struct __si_class_type_info { struct __class_type_info base; const struct __class_type_info *base_type;}; struct 
+#endif
 #line 32
+#ifndef EDG32
 struct __fundamental_type_info { struct __EDG_type_info base;};
+#else
+__fundamental_type_info { struct __EDG_type_info base;};
+#endif
 #line 66 "lib_src/basics.h"
 typedef unsigned char a_byte;
 
@@ -57,7 +74,11 @@ typedef unsigned char a_byte;
 typedef int a_boolean;
 typedef a_byte a_byte_boolean;
 #line 10 "ape-arch/stddef_arch.h"
+#ifndef EDG32
 typedef unsigned long long size_t;
+#else
+typedef unsigned long size_t;
+#endif
 #line 21 "ape-sys/stdio.h"
 typedef struct _IO_FILE FILE;
 #line 101 "lib_src/runtime.h"
@@ -116,7 +137,11 @@ an_object_handle handle;
 
 a_sizeof_t element_size;
 
+#ifndef EDG32
 an_element_count array_size;char __dummy[4];};
+#else
+an_element_count array_size;};
+#endif
 #line 177
 typedef struct an_eh_array_supplement an_eh_array_supplement;
 
@@ -160,7 +185,11 @@ void *catch_info;
 
 
 
+#ifndef EDG32
 a_region_number region_number;char __dummy[6];};
+#else
+a_region_number region_number;char __dummy[2];};
+#endif
 #line 385
 struct _ZN17an_eh_stack_entryUt_Ut0_E {
 
@@ -175,7 +204,11 @@ an_eh_array_supplement *array_table;
 
 
 
+#ifndef EDG32
 a_region_number saved_region_number;char __dummy[6];};
+#else
+a_region_number saved_region_number;char __dummy[2];};
+#endif
 #line 354
 union _ZN17an_eh_stack_entryUt_E {
 #line 382
@@ -229,7 +262,11 @@ void *object_address;
 
 void *pointer_buffer;
 #line 71
+#ifndef EDG32
 long long ptr_to_data_member_buffer;
+#else
+int ptr_to_data_member_buffer;
+#endif
 #line 78
 struct __C1 ptr_to_member_function_buffer;
 #line 85
@@ -284,7 +321,11 @@ a_sizeof_t size;
 a_sizeof_t used;
 
 
+#ifndef EDG32
 a_byte_boolean dynamically_allocated;char __dummy[7];};
+#else
+a_byte_boolean dynamically_allocated;char __dummy[3];};
+#endif
 
 
 
@@ -304,7 +345,11 @@ a_sizeof_t alloc_size;
 void *addr;
 
 
+#ifndef EDG32
 a_byte_boolean is_mem_block_descr_allocation;char __dummy[7];};
+#else
+a_byte_boolean is_mem_block_descr_allocation;char __dummy[3];};
+#endif
 #line 195
 typedef void (*a_destroy_exception_object_ptr)(void);
 #line 251
@@ -318,7 +363,11 @@ double dummy;};
 #line 35 "include_c++/exception.stdh"
 typedef _Bool _ZSt6__bool;
 #line 32 "include_c++/typeinfo.stdh"
+#ifndef EDG32
 struct _ZSt9type_info { const long long *__vptr;
+#else
+struct _ZSt9type_info { const int *__vptr;
+#endif
 #line 50
 const char *__type_name;};
 #line 128 "include_c++/cxxabi.h"
@@ -349,7 +398,11 @@ extern void __call_unexpected(void);
 #line 450
 extern void __cleanup_vec_new_or_delete(an_eh_stack_entry_ptr ehsep);
 #line 295 "lib_src/throw.c"
+#ifndef EDG32
 static void *_ZN28_INTERNAL_7_throw_c_721f9a2e13eh_get_memoryEy(a_sizeof_t size);
+#else
+static void *_ZN28_INTERNAL_7_throw_c_721f9a2e13eh_get_memoryEm(a_sizeof_t size);
+#endif
 #line 313
 static void _ZN28_INTERNAL_7_throw_c_721f9a2e14eh_free_memoryEPv(void *ptr);
 #line 324
@@ -357,11 +410,23 @@ static void _ZN28_INTERNAL_7_throw_c_721f9a2e20mem_block_descr_initEP17a_mem_blo
 #line 337
 static void _ZN28_INTERNAL_7_throw_c_721f9a2e25init_eh_memory_managementEv(void);
 #line 360
+#ifndef EDG32
 static void *_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEyPP16a_mem_allocation(a_sizeof_t size, a_mem_allocation_ptr *map);
+#else
+static void *_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEmPP16a_mem_allocation(a_sizeof_t size, a_mem_allocation_ptr *map);
+#endif
 #line 392
+#ifndef EDG32
 static void _ZN28_INTERNAL_7_throw_c_721f9a2e19alloc_new_mem_blockEy(a_sizeof_t size);
+#else
+static void _ZN28_INTERNAL_7_throw_c_721f9a2e19alloc_new_mem_blockEm(a_sizeof_t size);
+#endif
 #line 432
+#ifndef EDG32
 static void *_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEy(a_sizeof_t size);
+#else
+static void *_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEm(a_sizeof_t size);
+#endif
 #line 471
 static void _ZN28_INTERNAL_7_throw_c_721f9a2e17free_in_mem_blockEPv(void *ptr);
 #line 489
@@ -458,9 +523,17 @@ static a_mem_allocation_ptr mem_allocation_stack;
 
 static a_mem_block_descr initial_mem_block_descr;
 #line 261
+#ifndef EDG32
 static union _ZN28_INTERNAL_7_throw_c_721f9a2eUt_E initial_mem_block; extern  /* COMDAT group: _ZTIDn */ const struct __fundamental_type_info _ZTIDn; extern const long long _ZTVN10__cxxabiv123__fundamental_type_infoE[4]; extern  /* COMDAT group: _ZTSDn */ const char _ZTSDn[3]; extern  /* */
+#else
+static union _ZN28_INTERNAL_7_throw_c_721f9a2eUt_E initial_mem_block; extern  /* COMDAT group: _ZTIDn */ const struct __fundamental_type_info _ZTIDn; extern const int _ZTVN10__cxxabiv123__fundamental_type_infoE[4]; extern  /* COMDAT group: _ZTSDn */ const char _ZTSDn[3]; extern  /* COMDAT group:  */
+#endif
 #line 261
+#ifndef EDG32
 /*  COMDAT group: _ZTIv */ const struct __fundamental_type_info _ZTIv; extern  /* COMDAT group: _ZTSv */ const char _ZTSv[2]; extern const struct __si_class_type_info _ZTIN10__cxxabiv120__si_class_type_infoE; extern const struct __si_class_type_info _ZTIN10__cxxabiv121__vmi_class_type_infoE;
+#else
+/* _ZTIv */ const struct __fundamental_type_info _ZTIv; extern  /* COMDAT group: _ZTSv */ const char _ZTSv[2]; extern const struct __si_class_type_info _ZTIN10__cxxabiv120__si_class_type_infoE; extern const struct __si_class_type_info _ZTIN10__cxxabiv121__vmi_class_type_infoE;
+#endif
 #line 231
 static a_throw_stack_entry_ptr curr_throw_stack_entry = ((a_throw_stack_entry_ptr)0);
 
@@ -476,7 +549,11 @@ static a_mem_allocation_ptr mem_allocation_stack = ((a_mem_allocation_ptr)0);  /
 #line 241
 const struct __fundamental_type_info _ZTIv = {{(_ZTVN10__cxxabiv123__fundamental_type_infoE + 2),_ZTSv}};  /* COMDAT group: _ZTSv */ const char _ZTSv[2] = "v";
 #line 295
+#ifndef EDG32
 static void *_ZN28_INTERNAL_7_throw_c_721f9a2e13eh_get_memoryEy( a_sizeof_t __4048_39_size)
+#else
+static void *_ZN28_INTERNAL_7_throw_c_721f9a2e13eh_get_memoryEm( a_sizeof_t __4048_39_size)
+#endif
 #line 301
 {
 auto void *__4055_10_mem_block;
@@ -504,8 +581,13 @@ static void _ZN28_INTERNAL_7_throw_c_721f9a2e20mem_block_descr_initEP17a_mem_blo
 {
 (__4077_56_mbdp->next) = ((a_mem_block_descr_ptr)0);
 (__4077_56_mbdp->addr) = ((void *)0);
+#ifndef EDG32
 (__4077_56_mbdp->size) = 0ULL;
 (__4077_56_mbdp->used) = 0ULL;
+#else
+(__4077_56_mbdp->size) = 0UL;
+(__4077_56_mbdp->used) = 0UL;
+#endif
 (__4077_56_mbdp->dynamically_allocated) = ((a_byte_boolean)0U); 
 }
 
@@ -518,13 +600,22 @@ static void _ZN28_INTERNAL_7_throw_c_721f9a2e25init_eh_memory_managementEv(void)
 
 _ZN28_INTERNAL_7_throw_c_721f9a2e20mem_block_descr_initEP17a_mem_block_descr((&initial_mem_block_descr));
 (initial_mem_block_descr.addr) = ((void *)(&initial_mem_block));
+#ifndef EDG32
 (initial_mem_block_descr.size) = 8192ULL;
 (initial_mem_block_descr.used) = 0ULL;
+#else
+(initial_mem_block_descr.size) = 8192UL;
+(initial_mem_block_descr.used) = 0UL;
+#endif
 (initial_mem_block_descr.dynamically_allocated) = ((a_byte_boolean)0U);
 curr_mem_block_descr = (&initial_mem_block_descr); 
 }
 #line 360
+#ifndef EDG32
 static void *_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEyPP16a_mem_allocation( a_sizeof_t __4113_50_size, 
+#else
+static void *_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEmPP16a_mem_allocation( a_sizeof_t __4113_50_size, 
+#endif
 a_mem_allocation_ptr *__4114_34_map)
 #line 367
 {
@@ -535,7 +626,11 @@ auto int __4122_9_used;
 
 __4122_9_used = ((int)(curr_mem_block_descr->used));
 (*__4114_34_map) = ((a_mem_allocation_ptr)((void *)(((char *)(curr_mem_block_descr->addr)) + __4122_9_used)));
+#ifndef EDG32
 __4122_9_used += 32ULL;
+#else
+__4122_9_used += 16UL;
+#endif
 __4121_11_ptr = ((void *)((void *)(((char *)(curr_mem_block_descr->addr)) + __4122_9_used)));
 __4122_9_used += __4113_50_size;
 (curr_mem_block_descr->used) = ((a_sizeof_t)__4122_9_used);
@@ -546,13 +641,22 @@ mem_allocation_stack = (*__4114_34_map);
 
 ((*__4114_34_map)->alloc_size) = __4113_50_size;
 ((*__4114_34_map)->is_mem_block_descr_allocation) = ((a_byte_boolean)0U);
+#ifndef EDG32
 if (!((curr_mem_block_descr->used) <= (curr_mem_block_descr->size))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 386); abort(); } } ;
 if (!((__4113_50_size % 8ULL) == 0ULL)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 387); abort(); } } ;
+#else
+if (!((curr_mem_block_descr->used) <= (curr_mem_block_descr->size))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 386); abort(); } } ;
+if (!((__4113_50_size % 8UL) == 0UL)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 387); abort(); } } ;
+#endif
 return __4121_11_ptr;
 }
 
 
+#ifndef EDG32
 static void _ZN28_INTERNAL_7_throw_c_721f9a2e19alloc_new_mem_blockEy( a_sizeof_t __4145_44_size)
+#else
+static void _ZN28_INTERNAL_7_throw_c_721f9a2e19alloc_new_mem_blockEm( a_sizeof_t __4145_44_size)
+#endif
 #line 399
 {
 auto void *__4153_11_mem_block;
@@ -560,30 +664,55 @@ auto a_mem_allocation_ptr __4154_24_map;
 auto a_mem_block_descr_ptr __4155_25_mpdp;
 auto a_sizeof_t __4156_15_new_size;
 #line 409
+#ifndef EDG32
 __4156_15_new_size = (((__4145_44_size / 8192ULL) + 1ULL) * 8192ULL);
+#else
+__4156_15_new_size = (((__4145_44_size / 8192UL) + 1UL) * 8192UL);
+#endif
 
+#ifndef EDG32
 if ((__4156_15_new_size - __4145_44_size) < 4096ULL) {
 __4156_15_new_size += 8192ULL;
+#else
+if ((__4156_15_new_size - __4145_44_size) < 4096UL) {
+__4156_15_new_size += 8192UL;
+#endif
 }
 __4145_44_size = __4156_15_new_size;
 
 
+#ifndef EDG32
 __4155_25_mpdp = ((a_mem_block_descr_ptr)(_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEyPP16a_mem_allocation(40ULL, (&__4154_24_map))));
+#else
+__4155_25_mpdp = ((a_mem_block_descr_ptr)(_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEmPP16a_mem_allocation(24UL, (&__4154_24_map))));
+#endif
 
 (__4154_24_map->is_mem_block_descr_allocation) = ((a_byte_boolean)1U);
+#ifndef EDG32
 __4153_11_mem_block = (_ZN28_INTERNAL_7_throw_c_721f9a2e13eh_get_memoryEy(__4145_44_size));
+#else
+__4153_11_mem_block = (_ZN28_INTERNAL_7_throw_c_721f9a2e13eh_get_memoryEm(__4145_44_size));
+#endif
 
 (__4155_25_mpdp->next) = curr_mem_block_descr;
 curr_mem_block_descr = __4155_25_mpdp;
 
 (__4155_25_mpdp->addr) = __4153_11_mem_block;
 (__4155_25_mpdp->size) = __4145_44_size;
+#ifndef EDG32
 (__4155_25_mpdp->used) = 0ULL;
+#else
+(__4155_25_mpdp->used) = 0UL;
+#endif
 (__4155_25_mpdp->dynamically_allocated) = ((a_byte_boolean)1U); 
 }
 
 
+#ifndef EDG32
 static void *_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEy( a_sizeof_t __4185_43_size)
+#else
+static void *_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEm( a_sizeof_t __94275_43_size)
+#endif
 
 
 
@@ -600,18 +729,35 @@ _ZN28_INTERNAL_7_throw_c_721f9a2e25init_eh_memory_managementEv();
 }
 
 
+#ifndef EDG32
 __4191_9_needed_for_alignment = ((int)(((__4185_43_size % 8ULL) == 0ULL) ? 0ULL : (8ULL - (__4185_43_size % 8ULL))));
+#else
+__4191_9_needed_for_alignment = ((int)(((__94275_43_size % 8UL) == 0UL) ? 0UL : (8UL - (__94275_43_size % 8UL))));
+#endif
 
 
 
 
+#ifndef EDG32
 __4193_15_alloc_size = (__4185_43_size + ((unsigned long long)__4191_9_needed_for_alignment));
 if ((((__4193_15_alloc_size + 32ULL) + (curr_mem_block_descr->used)) + 72ULL) > (curr_mem_block_descr->size))
+#else
+__4193_15_alloc_size = (__94275_43_size + ((unsigned long)__4191_9_needed_for_alignment));
+if ((((__4193_15_alloc_size + 16UL) + (curr_mem_block_descr->used)) + 40UL) > (curr_mem_block_descr->size))
+#endif
 
 {
+#ifndef EDG32
 _ZN28_INTERNAL_7_throw_c_721f9a2e19alloc_new_mem_blockEy(__4193_15_alloc_size);
+#else
+_ZN28_INTERNAL_7_throw_c_721f9a2e19alloc_new_mem_blockEm(__4193_15_alloc_size);
+#endif
 }
+#ifndef EDG32
 __4192_11_ptr = (_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEyPP16a_mem_allocation(__4193_15_alloc_size, (&__4190_24_map)));
+#else
+__4192_11_ptr = (_ZN28_INTERNAL_7_throw_c_721f9a2e18alloc_in_mem_blockEmPP16a_mem_allocation(__4193_15_alloc_size, (&__4190_24_map)));
+#endif
 #line 467
 return __4192_11_ptr;
 }
@@ -627,10 +773,18 @@ auto int __4230_9_used;
 
 __4229_24_map = mem_allocation_stack;
 mem_allocation_stack = (__4229_24_map->next);
+#ifndef EDG32
 if (!((__4229_24_map->addr) == __4224_37_ptr)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 481); abort(); } } ;
+#else
+if (!((__4229_24_map->addr) == __4224_37_ptr)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 481); abort(); } } ;
+#endif
 __4230_9_used = ((int)(curr_mem_block_descr->used));
 __4230_9_used -= (__4229_24_map->alloc_size);
+#ifndef EDG32
 __4230_9_used -= 32ULL;
+#else
+__4230_9_used -= 16UL;
+#endif
 (curr_mem_block_descr->used) = ((a_sizeof_t)__4230_9_used); 
 }
 
@@ -644,7 +798,11 @@ static void _ZN28_INTERNAL_7_throw_c_721f9a2e16eh_free_on_stackEPv( void *__4242
 
 _ZN28_INTERNAL_7_throw_c_721f9a2e17free_in_mem_blockEPv(__4242_36_ptr);
 
+#ifndef EDG32
 if ((curr_mem_block_descr->used) == 0ULL) {
+#else
+if ((curr_mem_block_descr->used) == 0UL) {
+#endif
 if ((curr_mem_block_descr->next) != ((a_mem_block_descr_ptr)0)) {
 
 auto a_mem_block_descr_ptr __4254_29_mpdp_to_free;
@@ -722,7 +880,11 @@ __4446_13_vtbl_ptr = ((void *)__4443_13_temp_addr);
 #line 765
 }
 #line 772
+#ifndef EDG32
 if (!(__4430_34_obj_addr_array != ((an_object_ptr *)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 772); abort(); } } ;
+#else
+if (!(__4430_34_obj_addr_array != ((an_object_ptr *)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 772); abort(); } } ;
+#endif
 if (((int)__4444_33_flags) & 0x8) {
 
 __4445_32_ehasp = ((((__4418_43_ehsep->variant).function).array_table) + (__4431_26_ehrdp->handle));
@@ -1004,7 +1166,11 @@ if (!(__4896_59_tsep->discard_entry)) {
 
 
 if (__4896_59_tsep->is_internal) { (__4904_27_primary_tsep->discard_entry) = ((a_byte_boolean)1U); }
+#ifndef EDG32
 if (!((__4904_27_primary_tsep->use_count) > 0UL)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1164); abort(); } } ;
+#else
+if (!((__4904_27_primary_tsep->use_count) > 0UL)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1164); abort(); } } ;
+#endif
 (__4904_27_primary_tsep->use_count)--;
 }
 #line 1178
@@ -1047,7 +1213,11 @@ void __exception_caught(void)
 
 
 {
+#ifndef EDG32
 if (!(((int)(__curr_eh_stack_entry->kind)) == 3)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1228); abort(); } }
+#else
+if (!(((int)(__curr_eh_stack_entry->kind)) == 3)) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1228); abort(); } }
+#endif
 ;
 #line 1234
 __curr_eh_stack_entry = (__curr_eh_stack_entry->next); 
@@ -1059,7 +1229,11 @@ void __throw(void)
 
 
 
+#ifndef EDG32
 { static const struct __C1 __T1021736560 = {((void (*)())0),0LL};
+#else
+{ static const struct __C1 __T1021736560 = {((void (*)())0),((short)0)};
+#endif
 auto an_eh_stack_entry_ptr __4997_26_ehsep;
 auto an_eh_stack_entry_ptr __4998_26_destination_ehsep = ((an_eh_stack_entry_ptr)0);
 
@@ -1108,7 +1282,11 @@ __5003_12_object_ptr = __5004_12_object_buffer_ptr;
 }
 #line 1301
 __4997_26_ehsep = __curr_eh_stack_entry;
+#ifndef EDG32
 if (!(__4997_26_ehsep == (&(curr_throw_stack_entry->throw_marker)))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1302); abort(); } } ;
+#else
+if (!(__4997_26_ehsep == (&(curr_throw_stack_entry->throw_marker)))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1302); abort(); } } ;
+#endif
 
 __4997_26_ehsep = (__4997_26_ehsep->next);
 while (__4997_26_ehsep != ((an_eh_stack_entry_ptr)0)) { {
@@ -1123,9 +1301,17 @@ if (((int)__5059_28_kind) == 1) {
 if ((((__4997_26_ehsep->variant).try_block).catch_info) == ((void *)0)) {
 
 auto int __5077_13_result;
+#ifndef EDG32
 if ((((__4997_26_ehsep->variant).try_block).catch_entries) != ((an_exception_type_specification_ptr)0)) { auto an_exception_type_specification_ptr __T1021681112; auto a_type_info_impl_ptr __T1021682032; auto an_ETS_flag_set __T1021682768; auto an_ETS_flag_set *__T1021683504; auto 
+#else
+if ((((__4997_26_ehsep->variant).try_block).catch_entries) != ((an_exception_type_specification_ptr)0)) { auto an_exception_type_specification_ptr __T1021681112; auto a_type_info_impl_ptr __T1021682032; auto an_ETS_flag_set __T1021682768; auto an_ETS_flag_set *__T1021683504; auto an_access_flag_string 
+#endif
 #line 1325
+#ifndef EDG32
 an_access_flag_string __T1021684240; auto a_boolean __T1021684976;
+#else
+__T1021684240; auto a_boolean __T1021684976;
+#endif
 
 
 __5077_13_result = (((((((__T1021681112 = (((__4997_26_ehsep->variant).try_block).catch_entries)) , (__T1021682032 = __5005_25_thrown_type_info)) , (__T1021682768 = __5006_20_throw_flags)) , (__T1021683504 = __5007_21_throw_ptr_flags)) , (__T1021684240 = __5011_33_access_flags)) , (__T1021684976 = 
@@ -1194,7 +1380,11 @@ __curr_eh_stack_entry = __4997_26_ehsep;
 __exception_caught();
 __call_terminate();
 } else  {
+#ifndef EDG32
 { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1411); abort(); } ;
+#else
+{ fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1411); abort(); } ;
+#endif
 } } } } } } }
 __4997_26_ehsep = (__4997_26_ehsep->next);
 } __T1021588864:; } __T1021586888:;
@@ -1237,9 +1427,17 @@ if ((__5221_31_tsep->nearest_enclosing_try_block) == __4997_26_ehsep) {
 } else  { if (((int)__5183_28_kind) == 6) {
 
 
+#ifndef EDG32
 { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1481); abort(); } ;
+#else
+{ fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1481); abort(); } ;
+#endif
 } else  {
+#ifndef EDG32
 { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1483); abort(); } ;
+#else
+{ fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1483); abort(); } ;
+#endif
 } } } } } } }
 __4997_26_ehsep = (__4997_26_ehsep->next);
 }
@@ -1273,9 +1471,13 @@ __eh_curr_region = (((__4998_26_destination_ehsep->variant).try_block).region_nu
 
 
 
+#ifndef EDG32
 if (!(__curr_eh_stack_entry == (&(curr_throw_stack_entry->throw_marker)))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1529); abort(); 
 #line 1528
 } }
+#else
+if (!(__curr_eh_stack_entry == (&(curr_throw_stack_entry->throw_marker)))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1529); abort(); } }
+#endif
 ;
 (__curr_eh_stack_entry->next) = __4998_26_destination_ehsep;
 
@@ -1299,7 +1501,11 @@ if ((((__5009_5_etsp_found->flags) & 1U) != 0U) || ((__5009_5_etsp_found->ptr_fl
 __caught_object_address = ((void *)(&(curr_throw_stack_entry->pointer_buffer)));
 } else  { if (((__5009_5_etsp_found->flags) & 64U) != 0U) {
 
+#ifndef EDG32
 (curr_throw_stack_entry->ptr_to_data_member_buffer) = (-1LL);
+#else
+(curr_throw_stack_entry->ptr_to_data_member_buffer) = (-1);
+#endif
 __caught_object_address = ((void *)(&(curr_throw_stack_entry->ptr_to_data_member_buffer)));
 
 } else  {
@@ -1362,7 +1568,11 @@ a_throw_stack_entry_ptr __5388_54_primary_entry)
 auto a_throw_stack_entry_ptr __5393_27_tsep;
 auto an_eh_stack_entry_ptr __5394_26_ehsep;
 
+#ifndef EDG32
 __5393_27_tsep = ((a_throw_stack_entry_ptr)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEy(240ULL)));
+#else
+__5393_27_tsep = ((a_throw_stack_entry_ptr)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEm(164UL)));
+#endif
 #line 1650
 __5394_26_ehsep = __curr_eh_stack_entry;
 while (__5394_26_ehsep != ((an_eh_stack_entry_ptr)0)) {
@@ -1433,9 +1643,17 @@ __call_terminate();
 }
 (((((((((__T1021832536 = (__5458_27_tsep->type_info)) , (__T1021833184 = (__5458_27_tsep->destructor))) , (__T1021833920 = (__5458_27_tsep->flags))) , (__T1021834656 = (__5458_27_tsep->ptr_flags))) , (__T1021835392 = (__5458_27_tsep->access_flags))) , (__T1021836128 = ((a_boolean)(__5458_27_tsep->
 #line 1715
+#ifndef EDG32
 use_access_flags)))) , (__T1021836864 = (__5458_27_tsep->object_address))) , (__T1021837600 = __5452_36_is_internal)) , (__T1021838336 = __5458_27_tsep)) , (_ZN28_INTERNAL_7_throw_c_721f9a2e16push_throw_stackEPKSt9type_infoPFvPvEjPjPciS3_iiP19a_throw_stack_entry(__T1021832536, __T1021833184, 
+#else
+use_access_flags)))) , (__T1021836864 = (__5458_27_tsep->object_address))) , (__T1021837600 = __5452_36_is_internal)) , (__T1021838336 = __5458_27_tsep)) , (_ZN28_INTERNAL_7_throw_c_721f9a2e16push_throw_stackEPKSt9type_infoPFvPvEjPjPciS3_iiP19a_throw_stack_entry(__T1021832536, __T1021833184, __T1021833920
+#endif
 #line 1715
+#ifndef EDG32
 __T1021833920, __T1021834656, __T1021835392, __T1021836128, __T1021836864, 1, __T1021837600, __T1021838336));
+#else
+, __T1021834656, __T1021835392, __T1021836128, __T1021836864, 1, __T1021837600, __T1021838336));
+#endif
 #line 1725
 __throw(); 
 }
@@ -1465,7 +1683,11 @@ an_ETS_flag_set *__5521_31_ptr_flags)
 { auto a_type_info_impl_ptr __T1021849176; auto an_ETS_flag_set *__T1021849824; auto void *__T1021850560;
 auto void *__5528_12_object_address;
 
+#ifndef EDG32
 __5528_12_object_address = ((void *)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEy(__5520_35_size)));
+#else
+__5528_12_object_address = ((void *)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEm(__5520_35_size)));
+#endif
 (((__T1021849176 = __5519_56_type_info) , (__T1021849824 = __5521_31_ptr_flags)) , (__T1021850560 = __5528_12_object_address)) , (_ZN28_INTERNAL_7_throw_c_721f9a2e16push_throw_stackEPKSt9type_infoPFvPvEjPjPciS3_iiP19a_throw_stack_entry(__T1021849176, ((a_destructor_ptr)0), 0U, __T1021849824, ((
 #line 1778
 an_access_flag_string)0), 0, __T1021850560, 0, 0, ((a_throw_stack_entry_ptr)0)));
@@ -1486,7 +1708,11 @@ auto a_destructor_ptr __5553_21_destructor;
 #line 1808
 __5553_21_destructor = ((a_destructor_ptr)0);
 
+#ifndef EDG32
 __5552_12_object_address = ((void *)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEy(__5544_33_size)));
+#else
+__5552_12_object_address = ((void *)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEm(__5544_33_size)));
+#endif
 ((((__T1021859472 = __5543_52_type_info) , (__T1021860120 = __5553_21_destructor)) , (__T1021860856 = __5545_28_ets_flags)) , (__T1021861592 = __5552_12_object_address)) , (_ZN28_INTERNAL_7_throw_c_721f9a2e16push_throw_stackEPKSt9type_infoPFvPvEjPjPciS3_iiP19a_throw_stack_entry(__T1021859472, 
 #line 1811
 __T1021860120, __T1021860856, ((an_ETS_flag_set *)0), ((an_access_flag_string)0), 0, __T1021861592, 0, 0, ((a_throw_stack_entry_ptr)0)));
@@ -1504,7 +1730,11 @@ a_destructor_ptr __5578_24_destructor)
 { auto a_type_info_impl_ptr __T1021870600; auto a_destructor_ptr __T1021871248; auto an_ETS_flag_set __T1021871984; auto void *__T1021872720;
 auto void *__5588_12_object_address;
 
+#ifndef EDG32
 __5588_12_object_address = ((void *)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEy(__5576_35_size)));
+#else
+__5588_12_object_address = ((void *)(_ZN28_INTERNAL_7_throw_c_721f9a2e17eh_alloc_on_stackEm(__5576_35_size)));
+#endif
 ((((__T1021870600 = __5575_57_type_info) , (__T1021871248 = __5578_24_destructor)) , (__T1021871984 = ((an_ETS_flag_set)__5577_20_ets_flags))) , (__T1021872720 = __5588_12_object_address)) , (_ZN28_INTERNAL_7_throw_c_721f9a2e16push_throw_stackEPKSt9type_infoPFvPvEjPjPciS3_iiP19a_throw_stack_entry(
 #line 1838
 __T1021870600, __T1021871248, __T1021871984, ((an_ETS_flag_set *)0), ((an_access_flag_string)0), 0, __T1021872720, 0, 0, ((a_throw_stack_entry_ptr)0)));
@@ -1516,7 +1746,11 @@ void __free_thrown_object(void)
 #line 1882
 {
 #line 1888
+#ifndef EDG32
 if (!(curr_throw_stack_entry != ((a_throw_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1888); abort(); } } ;
+#else
+if (!(curr_throw_stack_entry != ((a_throw_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1888); abort(); } } ;
+#endif
 _ZN28_INTERNAL_7_throw_c_721f9a2e21destroy_thrown_objectEP19a_throw_stack_entry(curr_throw_stack_entry);
 #line 1898
 while ((curr_throw_stack_entry != ((a_throw_stack_entry_ptr)0)) && (curr_throw_stack_entry->discard_entry))
@@ -1530,7 +1764,11 @@ __5654_17_is_rethrow = ((a_boolean)(__5653_29_tsep->is_rethrow));
 __5655_13_object_address = (__5653_29_tsep->object_address);
 
 
+#ifndef EDG32
 if (!((__5654_17_is_rethrow) || (__5653_29_tsep->dtor_called))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1905); abort(); } } ;
+#else
+if (!((__5654_17_is_rethrow) || (__5653_29_tsep->dtor_called))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1905); abort(); } } ;
+#endif
 
 curr_throw_stack_entry = (__5653_29_tsep->next);
 
@@ -1554,7 +1792,11 @@ auto a_throw_stack_entry_ptr __5688_27_tsep;
 for (__5688_27_tsep = curr_throw_stack_entry; __5688_27_tsep != ((a_throw_stack_entry_ptr)0); __5688_27_tsep = (__5688_27_tsep->next)) {
 if (((__5688_27_tsep->in_handler) && (!(__5688_27_tsep->dtor_called))) && (!(__5688_27_tsep->discard_entry))) { goto __T1021892264; }
 } __T1021892264:;
+#ifndef EDG32
 if (!(__5688_27_tsep != ((a_throw_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1945); abort(); } } ;
+#else
+if (!(__5688_27_tsep != ((a_throw_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1945); abort(); } } ;
+#endif
 
 
 
@@ -1578,7 +1820,11 @@ __curr_eh_stack_entry = ((an_eh_stack_entry_ptr)0);
 void __suppress_optim_on_vars_in_try(void)
 #line 1979
 {
+#ifndef EDG32
 { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 1980); abort(); } ; 
+#else
+{ fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 1980); abort(); } ; 
+#endif
 }
 
 an_eh_stack_entry_ptr __get_curr_eh_stack_entry(void)
@@ -1598,7 +1844,11 @@ an_ETS_flag_set **__5747_30_ptr_flags)
 
 
 {
+#ifndef EDG32
 if (!(curr_throw_stack_entry != ((a_throw_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 2000); abort(); } } ;
+#else
+if (!(curr_throw_stack_entry != ((a_throw_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 2000); abort(); } } ;
+#endif
 (*__5745_61_type) = (curr_throw_stack_entry->type_info);
 (*__5746_29_flags) = (curr_throw_stack_entry->flags);
 (*__5747_30_ptr_flags) = (curr_throw_stack_entry->ptr_flags); 
@@ -1617,7 +1867,11 @@ __5771_25_ehsep = __curr_eh_stack_entry;
 for (__5771_25_ehsep = __curr_eh_stack_entry; __5771_25_ehsep != ((an_eh_stack_entry_ptr)0); __5771_25_ehsep = (__5771_25_ehsep->next)) {
 if (((int)(__5771_25_ehsep->kind)) == 2) { goto __T1021916344; }
 } __T1021916344:;
+#ifndef EDG32
 if (!(__5771_25_ehsep != ((an_eh_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("lib_src/throw.c")), 2024); abort(); } } ;
+#else
+if (!(__5771_25_ehsep != ((an_eh_stack_entry_ptr)0))) { { fprintf(stderr, ((const char *)"Assertion failed in file \"%s\", line %d\n"), ((const char *)("throw.c")), 2024); abort(); } } ;
+#endif
 if (((__5771_25_ehsep->variant).throw_specification) != ((an_exception_type_specification_ptr)0)) { auto an_exception_type_specification_ptr __T1021927720; auto a_type_info_impl_ptr __T1021928368; auto an_ETS_flag_set __T1021994744; auto an_ETS_flag_set *__T1021995480;
 auto an_exception_type_specification_ptr __5779_41_dummy_etsp;
 auto int __5780_13_catch_pos;

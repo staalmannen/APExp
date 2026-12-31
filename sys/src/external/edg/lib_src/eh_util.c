@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:17 2026 */
+#else
+/* Wed Dec 30 18:34:38 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "lib_src/eh_util.c"
 struct __C1; struct __C2; struct __C3; struct __EDG_type_info; struct __class_type_info; struct __si_class_type_info; struct __C5; struct __C6; union __C7; struct __C8;
@@ -54,11 +63,23 @@ struct _ZSt9exception;
 #line 40
 struct _ZSt13bad_exception;
 #line 32 "include_c++/typeinfo.stdh"
+#ifndef EDG32
 struct _ZSt9type_info; struct __C2 { void (*dtor)(); unsigned short handle; unsigned short next; unsigned char flags;char __dummy[3];}; struct __C3 { struct __C2 *regions; void **obj_table; struct __C1 *array_table; unsigned short saved_region_number;char __dummy[6];}; struct __EDG_type_info { const
+#else
+struct _ZSt9type_info; struct __C2 { void (*dtor)(); unsigned short handle; unsigned short next; unsigned char flags;char __dummy[3];}; struct __C3 { struct __C2 *regions; void **obj_table; struct __C1 *array_table; unsigned short saved_region_number;char __dummy[2];}; struct __EDG_type_info { const
+#endif
 #line 32
+#ifndef EDG32
  long long *__vptr; const char *__name;}; struct __class_type_info { struct __EDG_type_info base;}; struct __si_class_type_info { struct __class_type_info base; const struct __class_type_info *base_type;}; struct __C5 { const struct __EDG_type_info *tinfo; unsigned flags; unsigned *ptr_flags;}; 
+#else
+ int *__vptr; const char *__name;}; struct __class_type_info { struct __EDG_type_info base;}; struct __si_class_type_info { struct __class_type_info base; const struct __class_type_info *base_type;}; struct __C5 { const struct __EDG_type_info *tinfo; unsigned flags; unsigned *ptr_flags;}; struct 
+#endif
 #line 32
+#ifndef EDG32
 struct __C6 { long setjmp_buffer[25]; struct __C5 *catch_entries; void *rtinfo; unsigned short region_number;char __dummy[6];}; union __C7 { struct __C6 try_block; struct __C3 function; struct __C5 *throw_spec;}; struct __C8 { struct __C8 *next; unsigned char kind; union __C7 variant;};
+#else
+__C6 { int setjmp_buffer[20]; struct __C5 *catch_entries; void *rtinfo; unsigned short region_number;char __dummy[2];}; union __C7 { struct __C6 try_block; struct __C3 function; struct __C5 *throw_spec;}; struct __C8 { struct __C8 *next; unsigned char kind; union __C7 variant;};
+#endif
 #line 66 "lib_src/basics.h"
 typedef unsigned char a_byte;
 
@@ -101,7 +122,11 @@ void *catch_info;
 
 
 
+#ifndef EDG32
 a_region_number region_number;char __dummy[6];};
+#else
+a_region_number region_number;char __dummy[2];};
+#endif
 #line 385
 struct _ZN17an_eh_stack_entryUt_Ut0_E {
 
@@ -116,7 +141,11 @@ an_eh_array_supplement *array_table;
 
 
 
+#ifndef EDG32
 a_region_number saved_region_number;char __dummy[6];};
+#else
+a_region_number saved_region_number;char __dummy[2];};
+#endif
 #line 354
 union _ZN17an_eh_stack_entryUt_E {
 #line 382
@@ -141,7 +170,11 @@ unsigned char kind;
 #line 414
 union _ZN17an_eh_stack_entryUt_E variant;};
 #line 22 "include_c++/exception.stdh"
+#ifndef EDG32
 struct _ZSt9exception { const long long *__vptr;};
+#else
+struct _ZSt9exception { const int *__vptr;};
+#endif
 #line 35
 typedef _Bool _ZSt6__bool;
 
@@ -169,9 +202,13 @@ extern an_eh_stack_entry_ptr __get_curr_eh_stack_entry(void);
 #line 53 "lib_src/eh_util.c"
 extern void __default_terminate(void);
 #line 152
+#ifndef EDG32
 extern void __call_unexpected(void); extern int setjmp(long [25]); extern void __destroy_exception_object(void); extern void __exception_caught(void); extern void __rethrow(void); extern void *__throw_setup_dtor(const void *, unsigned long long, unsigned, void (*)(void *)); extern void __throw(void)
 #line 152
 ;
+#else
+extern void __call_unexpected(void); extern int setjmp(int [20]); extern void __destroy_exception_object(void); extern void __exception_caught(void); extern void __rethrow(void); extern void *__throw_setup_dtor(const void *, unsigned long, unsigned, void (*)(void *)); extern void __throw(void);
+#endif
 #line 205
 extern void __call_terminate(void);
 #line 42 "include_c++/exception.stdh"
@@ -216,13 +253,29 @@ __abort_execution(ec_terminate_called);
 #line 152
 void __call_unexpected(void)
 #line 163
+#ifndef EDG32
 { static struct __C5 __T217645056[1] = {{((const struct __EDG_type_info *)0),48U,((unsigned *)0)}}; static struct __C2 __T217648928[1] = {{((void (*)())(&__destroy_exception_object)),((unsigned short)0U),((unsigned short)65535U),((unsigned char)0U)}}; auto struct __C8 __T217602512; auto struct __C8 
+#else
+{ static struct __C5 __T91089138880[1] = {{((const struct __EDG_type_info *)0),48U,((unsigned *)0)}}; static struct __C2 __T91089142520[1] = {{((void (*)())(&__destroy_exception_object)),((unsigned short)0U),((unsigned short)65535U),((unsigned char)0U)}}; auto struct __C8 __T217602512; auto struct 
+#endif
 #line 163
+#ifndef EDG32
 __T217617208;  (__T217617208.next) = __curr_eh_stack_entry; __curr_eh_stack_entry = (&__T217617208); (__T217617208.kind) = ((unsigned char)1U); (((__T217617208.variant).function).regions) = (__T217648928); (((__T217617208.variant).function).saved_region_number) = __eh_curr_region; __eh_curr_region = 
+#else
+__C8 __T217617208;  (__T217617208.next) = __curr_eh_stack_entry; __curr_eh_stack_entry = (&__T217617208); (__T217617208.kind) = ((unsigned char)1U); (((__T217617208.variant).function).regions) = (__T91089142520); (((__T217617208.variant).function).saved_region_number) = __eh_curr_region; 
+#endif
 #line 163
+#ifndef EDG32
 ((unsigned short)65535U); { (__T217602512.next) = __curr_eh_stack_entry; __curr_eh_stack_entry = (&__T217602512); (__T217602512.kind) = ((unsigned char)5U); (((__T217602512.variant).try_block).catch_entries) = (__T217645056); (((__T217602512.variant).try_block).rtinfo) = ((void *)0); (((__T217602512
+#else
+__eh_curr_region = ((unsigned short)65535U); { (__T217602512.next) = __curr_eh_stack_entry; __curr_eh_stack_entry = (&__T217602512); (__T217602512.kind) = ((unsigned char)5U); (((__T217602512.variant).try_block).catch_entries) = (__T91089138880); (((__T217602512.variant).try_block).rtinfo) = ((
+#endif
 #line 163
+#ifndef EDG32
 .variant).try_block).region_number) = __eh_curr_region;
+#else
+void *)0); (((__T217602512.variant).try_block).region_number) = __eh_curr_region;
+#endif
 
 if ((setjmp(((((__T217602512.variant).try_block).setjmp_buffer)))) == 0) {;
 _ZSt10unexpectedv();
@@ -250,7 +303,11 @@ if (__can_throw_type(__3931_28_bad_exception_type, 0U, ((an_ETS_flag_set *)0)))
 { auto struct _ZSt13bad_exception *__T217614096;
 
 
+#ifndef EDG32
 (__T217614096 = ((struct _ZSt13bad_exception *)(__throw_setup_dtor(((const void *)(&_ZTISt13bad_exception)), 8ULL, 0U, ((void (*)(void *))_ZNSt13bad_exceptionD1Ev))))) , ((_ZNSt13bad_exceptionC1Ev(__T217614096)) , (__throw()));
+#else
+(__T217614096 = ((struct _ZSt13bad_exception *)(__throw_setup_dtor(((const void *)(&_ZTISt13bad_exception)), 4UL, 0U, ((void (*)(void *))_ZNSt13bad_exceptionD1Ev))))) , ((_ZNSt13bad_exceptionC1Ev(__T217614096)) , (__throw()));
+#endif
 } else  {
 
 

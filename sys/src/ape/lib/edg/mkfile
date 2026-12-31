@@ -242,7 +242,9 @@ OFILES=\
 
 CC=pcc
 LD=pcc
-CFLAGS= -c -C
+# the arms for 32-bit pointers in EDG's C: external/edg/NOTE
+EDG32=`{if(~ $objtype 386) echo -DEDG32}
+CFLAGS= -c -C $EDG32
 
 # THE LAST TWO OFILES ARE OURS AND THE REST ARE EDG'S, which is why
 # they sit after the generated list rather than in alphabetical order
@@ -292,7 +294,7 @@ thread_dtor.$O: $EDGSRC/thread_dtor.c
 # not a file anybody wrote, so a duplicate is the same entity by
 # construction.
 c99ord.c: $EDGSRC/c99_complex.c c99ord.awk
-	awk -f c99ord.awk $EDGSRC/c99_complex.c >c99ord.c
+	awk -v 'e32='^$"EDG32 -f c99ord.awk $EDGSRC/c99_complex.c >c99ord.c
 
 c99ord.$O: c99ord.c
 	$CC $CFLAGS c99ord.c
