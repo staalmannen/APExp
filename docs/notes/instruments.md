@@ -2092,3 +2092,15 @@ Others of 0.7:
 | `zstd-lzip-test` | does what zstd and lzip compress come back |
 | `chicken-test.scm` | compiled with `csc` and interpreted by `csi` |
 | `ocaml-ladder`, `ocaml-suite` | eight rungs, and upstream's own tests |
+
+Bit-fields (0.8):
+
+| instrument | the question |
+|---|---|
+| `bitwide-test` | more than 32 bits, unnamed ones, the declared type as unit, values, promotions, enums |
+| `bitrand-test` | 36 random functions with clang's answers; `bitrand-gen.py` makes others |
+| `bitlayout-xcheck.py` | host, GATES: random structs, gcc against kencc and (`CPFE=`) EDG |
+
+`sualign-model.py`, `bitinit-model.py` and `bfmove-sweep.py` ask about `sualign()` and
+`gbitagg()` as they were before 0.8; that code is gone. `hostkencc.sh` kept its `y.tab.c`
+when `cc.y` changed, so a grammar change seemed to do nothing.

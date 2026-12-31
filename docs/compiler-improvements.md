@@ -202,6 +202,9 @@ original compiler had partial or broken bitfield handling; this patch adds
 correct layout and code generation for signed/unsigned bitfields within
 struct members, including bitfields spanning word boundaries.
 
+With `-J` (`pcc`) the layout is gcc's since 0.8, for every declared type up to 64 bits;
+`docs/notes/kencc.md`, "Bit-fields as the ABI has them".
+
 ---
 
 ## Part V — Known invariants and build notes

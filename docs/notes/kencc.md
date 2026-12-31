@@ -3867,3 +3867,37 @@ Everything here was wrong in 9front's too, unless it says otherwise.
   with 24 bits of the offset and compared `offset / size` with 2^24, so a `MOV` was believed
   up to 128 MB and lost the rest. `v >= 1<<24` goes to the literal pool now, as it always
   did for a byte (`bigdata-test`).
+
+## Bit-fields as the ABI has them (0.8)
+
+kencc had one unit for all bit-fields, `tfield`, 32 bits. From that came four differences:
+`long long a : 40` was refused, `char a : 1` made a struct of 4 bytes, an unnamed field before
+an ordinary member took no room (the grammar only counted bits between two fields), and C++
+disagreed with C, because `cpfe` has gcc's rule and folds the sizes. All with `-J` only.
+
+- **Layout** (`bitplace()`, `dcl.c`): a field takes the next free bits, unless it would touch
+  more units of its declared type than one has room for. The type of the field stays what was
+  declared. Unnamed ones hang on the member before them (`Type.pad`): they are no members, and
+  nothing that walks over the members sees them. On a big-endian machine the first field has
+  the high bits; before, the next member could lie on top of it.
+- **Code** (`bitas()`, `bitreads()`, `builtin.c`): the front end makes shifts and masks, so
+  no backend sees an `OBIT`. Their `bitload()` knows 32 bits, computes `x.f *= 2.5` in
+  integers, and gives `x.f = -1` the value 7. The store and its value are an `OCOMMA` of
+  class `BITVALUE`; where nobody wants the value it is dropped (`complexvoid()`). A right side
+  with side effects is evaluated before the container is read.
+- **Promotion** (`bitprom()`): a field of fewer than 32 bits is an `int` in an expression, also
+  an unsigned one. A wider one has its declared type, as in C++ and clang; gcc's C gives
+  it a type of its own width.
+- **Static initialisers** (`bitinit()`): bytes are gathered for the outermost struct and written
+  once. Designators in any order; `named bitfield static initializers not supported` is gone.
+  Big-endian: the bytes were at the wrong end, also without `-J`.
+- **An enum without a negative value** makes an unsigned field (`Type.posenum`), as with gcc;
+  variables of it stay `int`. QuickTS had needed `uint8_t` for this.
+
+**Found on the way: `long long` with `unsigned int` was `unsigned long long`** (`tab`, `sub.c`):
+`-7LL % 3U` was 0 and `-7LL < 3U` false. It is `long long` now, with `-J` (`promote-test` 5).
+
+Checked: `bitlayout-xcheck.py`, 1500 random structs a run, sizes and alignments the same in gcc,
+kencc and `cpfe` for 32 bits, and gcc and kencc for 64; `bitrand-gen.py`, 100 programs of 25
+functions with clang's answers on amd64 and 386, no difference. Without `-J` the ten compilers
+write the same code as before for the tests here, but for the order of the data.

@@ -304,6 +304,10 @@ paid once and not on every import.
 `cursesx11-test` (curses and X11 in one program; a library sets `_eresizedhook`, never defines `eresized`); on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
+**`bitwide-test`**, **`bitrand-test`** (bit-fields: up to 64 bits, unnamed, enums; random ones with
+clang's answers, from `bitrand-gen.py`) and **`bitlayout-xcheck.py`** (host, GATES: random structs, gcc
+against kencc; the older `sualign`/`bitinit` models and `bfmove-sweep` describe code that is gone).
+
 **`cxx-layout-test.cpp`** (C++, amd64 and 386: does `cpfe` fold the `sizeof` and `offsetof` that kencc
 lays out? amd64's struct with a `double` was 4 short. EDG's C has a 386 arm, `#ifdef EDG32`:
 `external/edg/NOTE`, end; a correction by hand goes into both).
@@ -3829,10 +3833,8 @@ the index, so that nothing here is a surprise.
   address 4 GB away whose LOW 32 BITS are right: that is how to recognise it,
   and `sizeof` was only one way to get there.
 - A variadic sentinel must be a pointer, never `0`.
-- **An enum-typed bit-field is SIGNED under kencc** (every enum is the
-  shared `int` type) and unsigned under gcc when no enumerator is
-  negative, so `E f : 3` over 0..7 reads 4..7 back negative. It was
-  QuickTS's every-script `abort()`; declare such a field `uint8_t`.
+- **An enum-typed bit-field is SIGNED under `6c` without `-J`**, so `E f : 3` over
+  0..7 reads 4..7 back negative; for `pcc` it is gcc's rule since 0.8.
 - `free()` needs exactly the pointer `malloc()` returned.
 - `longjmp` must never write to the stack; `main9.s` must use only
   caller-saved registers.
