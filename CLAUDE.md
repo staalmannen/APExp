@@ -304,6 +304,10 @@ paid once and not on every import.
 `cursesx11-test` (curses and X11 in one program; a library sets `_eresizedhook`, never defines `eresized`); on the host `strtodhex-xcheck.c`,
 `mktime-xcheck.sh`, `fpconst-xcheck.sh`, `punoffset-asm.sh`.
 
+**`cxx-layout-test.cpp`** (C++, amd64 and 386: does `cpfe` fold the `sizeof` and `offsetof` that kencc
+lays out? amd64's struct with a `double` was 4 short. EDG's C has a 386 arm, `#ifdef EDG32`:
+`external/edg/NOTE`, end; a correction by hand goes into both).
+
 **libap** — `fdleak-test` (does a call leave a descriptor open), `inet6-test`, `locale-test`, `sigset-test`, `posix-spawn-test`,
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,

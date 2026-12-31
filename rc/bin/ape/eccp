@@ -383,7 +383,14 @@ if(~ $rttiflag '') ehopts = ($ehopts --no_rtti)
 # 8 rather than 24.  `__STDARG' still absent would mean the flag is
 # not reaching cpfe; `va_copy' still absent with `__STDARG' present
 # would mean the header was read and something else hides it.
-cpfeopts = ($EDGSTD $ehopts --target win64 \
+# win64 is LLP64, as kencc is where a pointer has 64 bits; our win32 is
+# kencc's 386: a double is aligned to 4, wchar_t has 4 bytes, size_t is an
+# unsigned long.  Both are arms of external/edg/src/target.c, and
+# cxx-layout-test.cpp compares them with what kencc does.
+edgtarg = win64
+if(~ $objtype 386) edgtarg = win32
+
+cpfeopts = ($EDGSTD $ehopts --target $edgtarg \
 	    '--clear_flag=use_predefined_macro_file' \
 	    --no_stdarg_builtin \
 	    --instantiate local \

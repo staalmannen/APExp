@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:17 2026 */
+#else
+/* Wed Dec 30 18:34:39 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "lib_src/rtti.c"
 struct __EDG_type_info; struct __class_type_info; struct __si_class_type_info;
@@ -34,7 +43,11 @@ enum _ZN10__cxxabiv121__vmi_class_type_info13__flags_masksE {
 _ZN10__cxxabiv121__vmi_class_type_info25__non_diamond_repeat_maskE = 0x1,
 _ZN10__cxxabiv121__vmi_class_type_info21__diamond_shaped_maskE = 0x2};
 #line 76
+#ifndef EDG32
 struct _ZN10__cxxabiv121__vmi_class_type_infoE; struct __EDG_type_info { const long long *__vptr; const char *__name;}; struct __class_type_info { struct __EDG_type_info base;}; struct __si_class_type_info { struct __class_type_info base; const struct __class_type_info *base_type;};
+#else
+struct _ZN10__cxxabiv121__vmi_class_type_infoE; struct __EDG_type_info { const int *__vptr; const char *__name;}; struct __class_type_info { struct __EDG_type_info base;}; struct __si_class_type_info { struct __class_type_info base; const struct __class_type_info *base_type;};
+#endif
 #line 69 "lib_src/basics.h"
 typedef int a_boolean;
 #line 93 "lib_src/rtti.h"
@@ -46,7 +59,11 @@ typedef struct _ZN10__cxxabiv122__base_class_type_infoE *a_base_class_spec_ptr;
 
 typedef char *an_access_flag_string;
 #line 46 "lib_src/vtbl.h"
+#ifndef EDG32
 typedef long long a_vtbl_entry;
+#else
+typedef int a_vtbl_entry;
+#endif
 
 
 
@@ -104,11 +121,19 @@ void *downcast_result;};
 
 typedef struct a_base_class_traversal_block a_base_class_traversal_block;
 #line 22 "include_c++/exception.stdh"
+#ifndef EDG32
 struct _ZSt9exception { const long long *__vptr;};
+#else
+struct _ZSt9exception { const int *__vptr;};
+#endif
 #line 35
 typedef _Bool _ZSt6__bool;
 #line 32 "include_c++/typeinfo.stdh"
+#ifndef EDG32
 struct _ZSt9type_info { const long long *__vptr;
+#else
+struct _ZSt9type_info { const int *__vptr;
+#endif
 #line 50
 const char *__type_name;};
 
@@ -128,7 +153,11 @@ const struct _ZN10__cxxabiv117__class_type_infoE *__base_type;};
 
 struct _ZN10__cxxabiv122__base_class_type_infoE {
 const struct _ZN10__cxxabiv117__class_type_infoE *__base_type;
+#ifndef EDG32
 long __offset_flags;char __dummy[4];};
+#else
+long __offset_flags;};
+#endif
 #line 76
 struct _ZN10__cxxabiv121__vmi_class_type_infoE { struct _ZN10__cxxabiv117__class_type_infoE __b_N10__cxxabiv117__class_type_infoE;
 
@@ -159,9 +188,17 @@ static void _ZN27_INTERNAL_6_rtti_c_066a44b017tbc_post_downcastEPvPKSt9type_info
 #line 832
 static void *_ZN27_INTERNAL_6_rtti_c_066a44b012try_downcastEPvPKSt9type_infoS0_S3_S3_(void *complete_object_ptr, a_type_info_impl_ptr object_tiip, void *source_ptr, a_type_info_impl_ptr source_tiip, a_type_info_impl_ptr dest_tiip);
 #line 872
+#ifndef EDG32
 extern void *__dynamic_cast(void *class_ptr, a_type_info_impl_ptr source_tiip, a_type_info_impl_ptr dest_tiip, long long hint);
+#else
+extern void *__dynamic_cast(void *class_ptr, a_type_info_impl_ptr source_tiip, a_type_info_impl_ptr dest_tiip, long hint);
+#endif
 #line 1026
+#ifndef EDG32
 extern void __cxa_bad_cast(void); extern void *__throw_setup_dtor(const void *, unsigned long long, unsigned, void (*)(void *)); extern void __throw(void);
+#else
+extern void __cxa_bad_cast(void); extern void *__throw_setup_dtor(const void *, unsigned long, unsigned, void (*)(void *)); extern void __throw(void);
+#endif
 #line 1046
 extern void __cxa_bad_typeid(void);
 #line 35 "include_c++/typeinfo.stdh"
@@ -657,7 +694,11 @@ void *__dynamic_cast( void *__4128_39_class_ptr,
 #line 881
 a_type_info_impl_ptr __4137_57_source_tiip, 
 a_type_info_impl_ptr __4138_57_dest_tiip, 
+#ifndef EDG32
 long long __4139_57_hint)
+#else
+long __94229_57_hint)
+#endif
 #line 926
 { auto void *__T890739816; auto a_type_info_impl_ptr __T890740464; auto void *__T890741200; auto a_type_info_impl_ptr __T890741936; auto a_type_info_impl_ptr __T890742672;
 auto void *__4183_11_complete_object_ptr;
@@ -736,7 +777,11 @@ void __cxa_bad_cast(void)
 
 { auto struct _ZSt8bad_cast *__T890749200;
 
+#ifndef EDG32
 (__T890749200 = ((struct _ZSt8bad_cast *)(__throw_setup_dtor(((const void *)(&_ZTISt8bad_cast)), 8ULL, 0U, ((void (*)(void *))_ZNSt8bad_castD1Ev))))) , ((_ZNSt8bad_castC1Ev(__T890749200)) , (__throw()));
+#else
+(__T890749200 = ((struct _ZSt8bad_cast *)(__throw_setup_dtor(((const void *)(&_ZTISt8bad_cast)), 4UL, 0U, ((void (*)(void *))_ZNSt8bad_castD1Ev))))) , ((_ZNSt8bad_castC1Ev(__T890749200)) , (__throw()));
+#endif
 
 
 
@@ -749,7 +794,11 @@ void __cxa_bad_typeid(void)
 
 { auto struct _ZSt10bad_typeid *__T890752192;
 
+#ifndef EDG32
 (__T890752192 = ((struct _ZSt10bad_typeid *)(__throw_setup_dtor(((const void *)(&_ZTISt10bad_typeid)), 8ULL, 0U, ((void (*)(void *))_ZNSt10bad_typeidD1Ev))))) , ((_ZNSt10bad_typeidC1Ev(__T890752192)) , (__throw()));
+#else
+(__T890752192 = ((struct _ZSt10bad_typeid *)(__throw_setup_dtor(((const void *)(&_ZTISt10bad_typeid)), 4UL, 0U, ((void (*)(void *))_ZNSt10bad_typeidD1Ev))))) , ((_ZNSt10bad_typeidC1Ev(__T890752192)) , (__throw()));
+#endif
 
 
 

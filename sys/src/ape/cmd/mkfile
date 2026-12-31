@@ -84,9 +84,9 @@ _NATIVE_APPS=`{if(~ $objtype $cputype) echo clisp}
 # libraries, which need not be there for another architecture
 _PLAN9_APPS=`{if(test -f /$objtype/lib/libbio.a) echo mkmk}
 
-# EDG's C++ compiler has 64-bit pointers folded into it, and
-# makes C for such a target.
-_CXX_APPS=`{if(~ $objtype amd64 arm64 power64) echo edg}
+# EDG's C++ compiler has the sizes of a target folded into it: 64-bit
+# pointers, or 386 (external/edg/NOTE, EDG32).
+_CXX_APPS=`{if(~ $objtype 386 amd64 arm64 power64) echo edg}
 
 # Go 1.4 is the last one written in C, and has no compiler for the rest.
 _GO_APPS=`{if(~ $objtype 386 amd64 arm) echo go}

@@ -1,8 +1,17 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:09 2026 */
+#else
+/* Wed Dec 30 18:34:08 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "src/target.c"
 #line 56 "ape-sys/_iofile.h"
@@ -4871,7 +4880,11 @@ typedef unsigned char uint8_t;
 
 typedef unsigned uint32_t;
 #line 10 "ape-arch/stddef_arch.h"
+#ifndef EDG32
 typedef unsigned long long size_t;
+#else
+typedef unsigned long size_t;
+#endif
 #line 21 "ape-sys/stdio.h"
 typedef struct _IO_FILE FILE;
 #line 937 "src/basics.h"
@@ -5174,7 +5187,11 @@ unsigned int is_interior_ptr: 1;
 #line 10220
 unsigned int is_pin_ptr: 1;
 #line 10227
+#ifndef EDG32
 _ZN3edg22a_pointer_modifier_setE modifiers;char __dummy[6];};
+#else
+_ZN3edg22a_pointer_modifier_setE modifiers;char __dummy[2];};
+#endif
 #line 10233
 struct _ZN3edg6a_typeUt_Ut1_E {
 
@@ -5392,7 +5409,11 @@ unsigned int dtor_decl_suppressed: 1;
 #line 10684
 unsigned int inc_class_used_in_array_type: 1;
 #line 10694
+#ifndef EDG32
 _ZN3edg16a_targ_alignmentE max_member_alignment;char __dummy[6];};
+#else
+_ZN3edg16a_targ_alignmentE max_member_alignment;char __dummy[2];};
+#endif
 #line 10733
 struct _ZN3edg6a_typeUt_Ut4_E {
 
@@ -5473,7 +5494,11 @@ _ZN3edg10a_type_ptrE type;
 
 
 
+#ifndef EDG32
 _ZN3edg22a_pointer_modifier_setE modifiers;char __dummy[7];};
+#else
+_ZN3edg22a_pointer_modifier_setE modifiers;char __dummy[3];};
+#endif
 #line 10898
 struct _ZN3edg6a_typeUt_Ut6_E {
 
@@ -5523,14 +5548,22 @@ _ZN3edg14a_constant_ptrE size_constant;
 #line 10963
 unsigned int is_boolean_vector: 1;
 #line 10970
+#ifndef EDG32
 unsigned char kind;char __dummy[6];};
+#else
+unsigned char kind;char __dummy[2];};
+#endif
 
 
 struct _ZN3edg6a_typeUt_Ut8_E {
 
 _ZN3edg10a_type_ptrE element_type;
 
+#ifndef EDG32
 uint8_t tuple_elements;char __dummy[7];};
+#else
+uint8_t tuple_elements;char __dummy[3];};
+#endif
 
 
 
@@ -5541,7 +5574,11 @@ _ZN3edg10a_type_ptrE element_type;
 int8_t length_multiplier;
 
 
+#ifndef EDG32
 uint8_t tuple_elements;char __dummy[6];};
+#else
+uint8_t tuple_elements;char __dummy[2];};
+#endif
 #line 10041
 union _ZN3edg6a_typeUt_E {
 #line 10168
@@ -5835,9 +5872,17 @@ extern void _ZN3edg16assertion_failedEPKciS1_S1_S1_(_ZN3edg12a_const_charE *file
 #line 353 "src/error.h"
 extern void _ZN3edg14internal_errorEPKc(_ZN3edg12a_const_charE *error_message);
 #line 36 "src/util.h"
+#ifndef EDG32
 extern char *_ZN3edg13alloc_generalEy(_ZN3edg8sizeof_tE size);
+#else
+extern char *_ZN3edg13alloc_generalEm(_ZN3edg8sizeof_tE size);
+#endif
 #line 327 "src/const_ints.h"
+#ifndef EDG32
 extern void _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(unsigned char ikind, _ZN3edg13a_targ_size_tE *p_size, _ZN3edg16a_targ_alignmentE *p_alignment);
+#else
+extern void _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(unsigned char ikind, _ZN3edg13a_targ_size_tE *p_size, _ZN3edg16a_targ_alignmentE *p_alignment);
+#endif
 #line 357
 extern unsigned char _ZN3edg21int_kind_for_bit_sizeEjb(unsigned number_of_bits, _ZN3edg9a_booleanE is_signed);
 #line 38 "src/types.h"
@@ -6595,7 +6640,11 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
@@ -6612,7 +6661,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -6620,10 +6673,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)0);
@@ -6662,7 +6723,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 39U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"_setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 64ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 64UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 16384;
 _ZN3edg17targ_ldbl_min_expE = (-16381);
 
@@ -6681,8 +6746,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -6712,39 +6782,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 12ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 4ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 12ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 4UL;
+_ZN3edg23targ_sizeof_long_doubleE = 12UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 8ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 4ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 4ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 4UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 8ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 8UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 4ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 4UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg15ik_unsigned_intE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 4294967295ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg6ik_intE;
 
@@ -7061,14 +7188,18 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg19targ_delta_int_kindE = _ZN3edg8ik_shortE;
 
-_ZN3edg27targ_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
+_ZN3edg27targ_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg38targ_dual_alignments_for_builtin_typesE = ((_ZN3edg9a_booleanE)1);
 
@@ -7078,7 +7209,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -7086,10 +7221,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)1);
@@ -7131,7 +7274,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 20U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 53ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 53UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 1024;
 _ZN3edg17targ_ldbl_min_expE = (-1021);
 
@@ -7141,7 +7288,7 @@ _ZN3edg28targ_libgcc_shift_count_modeE = _ZN3edg6tmk_SIE;
 
 
 _ZN3edg18targ_little_endianE = ((_ZN3edg9a_booleanE)1);
-_ZN3edg32targ_long_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
+_ZN3edg32targ_long_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg25targ_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
@@ -7150,8 +7297,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -7181,39 +7333,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 12ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 4ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 8ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 4UL;
+_ZN3edg23targ_sizeof_long_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 16ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 16UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 8ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 4ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 8UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 16ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 16UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 8ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 8UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg21ik_unsigned_long_longE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 18446744073709551615ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg12ik_long_longE;
 
@@ -7304,7 +7513,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DELTA_INT_KIND_win64")), ((const char *)("((an_integer_kind)ik_short)")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DOUBLE_FIELD_ALIGNMENT_win64")), ((const char *)("4")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DOUBLE_FIELD_ALIGNMENT_win64")), ((const char *)("8")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DUAL_ALIGNMENTS_FOR_BUILTIN_TYPES_win64")), ((const char *)("1")));
 
@@ -7374,7 +7583,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LITTLE_ENDIAN_win64")), ((const char *)("1")));
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_DOUBLE_FIELD_ALIGNMENT_win64")), ((const char *)("4")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_DOUBLE_FIELD_ALIGNMENT_win64")), ((const char *)("8")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_FIELD_ALIGNMENT_win64")), ((const char *)("4")));
 
@@ -7487,7 +7696,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 static void _ZN29_INTERNAL_8_target_c_946d5afe3edg23set_target_config_win32Ev(void)
 #line 78
 {
-_ZN3edg19targ_alignof_doubleE = ((_ZN3edg16a_targ_alignmentE)8U);
+_ZN3edg19targ_alignof_doubleE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 _ZN3edg24targ_alignof_far_pointerE = ((_ZN3edg16a_targ_alignmentE)4U);
 
@@ -7499,9 +7708,9 @@ _ZN3edg16targ_alignof_intE = ((_ZN3edg16a_targ_alignmentE)4U);
 _ZN3edg19targ_alignof_int128E = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg17targ_alignof_longE = ((_ZN3edg16a_targ_alignmentE)4U);
-_ZN3edg24targ_alignof_long_doubleE = ((_ZN3edg16a_targ_alignmentE)8U);
+_ZN3edg24targ_alignof_long_doubleE = ((_ZN3edg16a_targ_alignmentE)4U);
 
-_ZN3edg22targ_alignof_long_longE = ((_ZN3edg16a_targ_alignmentE)8U);
+_ZN3edg22targ_alignof_long_longE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 
 _ZN3edg25targ_alignof_near_pointerE = ((_ZN3edg16a_targ_alignmentE)2U);
@@ -7519,7 +7728,7 @@ _ZN3edg34targ_alignof_virtual_function_infoE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 _ZN3edg27targ_all_pointers_same_sizeE = ((_ZN3edg9a_booleanE)1);
 
-_ZN3edg38targ_bit_field_affects_union_alignmentE = ((_ZN3edg9a_booleanE)0);
+_ZN3edg38targ_bit_field_affects_union_alignmentE = ((_ZN3edg9a_booleanE)1);
 
 _ZN3edg29targ_bit_field_container_sizeE = (-1);
 
@@ -7530,14 +7739,14 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
-_ZN3edg17targ_dbl_mant_digE = 53ULL;
+_ZN3edg17targ_dbl_mant_digE = 53UL;
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg19targ_delta_int_kindE = _ZN3edg8ik_shortE;
 
-_ZN3edg27targ_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
+_ZN3edg27targ_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 _ZN3edg38targ_dual_alignments_for_builtin_typesE = ((_ZN3edg9a_booleanE)0);
 
@@ -7547,7 +7756,7 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
-_ZN3edg17targ_flt_mant_digE = 24ULL;
+_ZN3edg17targ_flt_mant_digE = 24UL;
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -7555,10 +7764,10 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
-_ZN3edg20targ_flt128_mant_digE = 113ULL;
+_ZN3edg20targ_flt128_mant_digE = 113UL;
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
-_ZN3edg19targ_flt80_mant_digE = 64ULL;
+_ZN3edg19targ_flt80_mant_digE = 64UL;
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)1);
@@ -7593,11 +7802,11 @@ _ZN3edg31targ_jmp_buf_element_float_kindE = _ZN3edg14fk_long_doubleE;
 
 _ZN3edg29targ_jmp_buf_element_int_kindE = _ZN3edg6ik_intE;
 
-_ZN3edg25targ_jmp_buf_num_elementsE = 16U;
+_ZN3edg25targ_jmp_buf_num_elementsE = 20U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"setjmp");
 
-_ZN3edg18targ_ldbl_mant_digE = 53ULL;
+_ZN3edg18targ_ldbl_mant_digE = 53UL;
 _ZN3edg17targ_ldbl_max_expE = 1024;
 _ZN3edg17targ_ldbl_min_expE = (-1021);
 
@@ -7607,22 +7816,22 @@ _ZN3edg28targ_libgcc_shift_count_modeE = _ZN3edg6tmk_SIE;
 
 
 _ZN3edg18targ_little_endianE = ((_ZN3edg9a_booleanE)1);
-_ZN3edg32targ_long_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
+_ZN3edg32targ_long_double_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 _ZN3edg25targ_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
-_ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
+_ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
 
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
-_ZN3edg26targ_max_base_class_offsetE = 0ULL;
-_ZN3edg26targ_max_class_object_sizeE = 0ULL;
-_ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)1);
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+_ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
 
-_ZN3edg43targ_nonnegative_enum_bit_field_is_unsignedE = ((_ZN3edg9a_booleanE)0);
+_ZN3edg43targ_nonnegative_enum_bit_field_is_unsignedE = ((_ZN3edg9a_booleanE)1);
 
 _ZN3edg37targ_optimize_empty_base_class_layoutE = ((_ZN3edg9a_booleanE)1);
 
@@ -7633,7 +7842,7 @@ _ZN3edg36targ_plain_int_bit_field_is_unsignedE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg17targ_pointer_modeE = _ZN3edg6tmk_SIE;
 
-_ZN3edg23targ_ptrdiff_t_int_kindE = _ZN3edg6ik_intE;
+_ZN3edg23targ_ptrdiff_t_int_kindE = _ZN3edg7ik_longE;
 
 
 _ZN3edg27targ_region_number_int_kindE = _ZN3edg17ik_unsigned_shortE;
@@ -7647,41 +7856,41 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
-_ZN3edg18targ_sizeof_doubleE = 8ULL;
+_ZN3edg18targ_sizeof_doubleE = 8UL;
 
-_ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
 
-_ZN3edg17targ_sizeof_floatE = 4ULL;
-_ZN3edg20targ_sizeof_float128E = 16ULL;
-_ZN3edg19targ_sizeof_float80E = 12ULL;
-_ZN3edg15targ_sizeof_intE = 4ULL;
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
 
-_ZN3edg18targ_sizeof_int128E = 16ULL;
+_ZN3edg18targ_sizeof_int128E = 16UL;
 #line 321
-_ZN3edg16targ_sizeof_longE = 4ULL;
-_ZN3edg23targ_sizeof_long_doubleE = 8ULL;
+_ZN3edg16targ_sizeof_longE = 4UL;
+_ZN3edg23targ_sizeof_long_doubleE = 8UL;
 
-_ZN3edg21targ_sizeof_long_longE = 8ULL;
-
-
-_ZN3edg26targ_sizeof_largest_atomicE = 8ULL;
+_ZN3edg21targ_sizeof_long_longE = 8UL;
 
 
-_ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+_ZN3edg26targ_sizeof_largest_atomicE = 8UL;
 
-_ZN3edg19targ_sizeof_pointerE = 4ULL;
-_ZN3edg30targ_sizeof_ptr_to_data_memberE = 4ULL;
 
-_ZN3edg34targ_sizeof_ptr_to_member_functionE = 8ULL;
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+
+_ZN3edg19targ_sizeof_pointerE = 4UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 4UL;
+
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 8UL;
 #line 341
-_ZN3edg17targ_sizeof_shortE = 2ULL;
+_ZN3edg17targ_sizeof_shortE = 2UL;
 #line 368
-_ZN3edg33targ_sizeof_virtual_function_infoE = 4ULL;
+_ZN3edg33targ_sizeof_virtual_function_infoE = 4UL;
 
-_ZN3edg20targ_size_t_int_kindE = _ZN3edg15ik_unsigned_intE;
-_ZN3edg15targ_size_t_maxE = 4294967295ULL;
+_ZN3edg20targ_size_t_int_kindE = _ZN3edg16ik_unsigned_longE;
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
 
-_ZN3edg21targ_ssize_t_int_kindE = _ZN3edg6ik_intE;
+_ZN3edg21targ_ssize_t_int_kindE = _ZN3edg7ik_longE;
 
 _ZN3edg19targ_supports_arm32E = ((_ZN3edg9a_booleanE)0);
 _ZN3edg19targ_supports_arm64E = ((_ZN3edg9a_booleanE)0);
@@ -7690,7 +7899,7 @@ _ZN3edg21targ_supports_riscv64E = ((_ZN3edg9a_booleanE)0);
 _ZN3edg20targ_supports_x86_64E = ((_ZN3edg9a_booleanE)0);
 _ZN3edg47targ_too_large_shift_count_is_taken_modulo_sizeE = ((_ZN3edg9a_booleanE)0);
 
-_ZN3edg47targ_unnamed_bit_field_affects_struct_alignmentE = 1;
+_ZN3edg47targ_unnamed_bit_field_affects_struct_alignmentE = 0;
 
 
 _ZN3edg21targ_unwind_word_modeE = _ZN3edg6tmk_SIE;
@@ -7706,21 +7915,21 @@ _ZN3edg24targ_var_handle_int_kindE = _ZN3edg17ik_unsigned_shortE;
 _ZN3edg36targ_virtual_function_index_int_kindE = _ZN3edg8ik_shortE;
 
 
-_ZN3edg21targ_wchar_t_int_kindE = _ZN3edg17ik_unsigned_shortE;
+_ZN3edg21targ_wchar_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg20targ_wint_t_int_kindE = _ZN3edg17ik_unsigned_shortE;
 
 _ZN3edg14targ_word_modeE = _ZN3edg6tmk_SIE;
 
 _ZN3edg50targ_zero_width_bit_field_affects_struct_alignmentE = 1;
 
-_ZN3edg35targ_zero_width_bit_field_alignmentE = (-1); 
+_ZN3edg35targ_zero_width_bit_field_alignmentE = 4; 
 
 }
 #line 62 "src/target_map.h"
 static void _ZN29_INTERNAL_8_target_c_946d5afe3edg24dump_target_config_win32Ev(void)
 #line 78
 {
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_DOUBLE_win32")), ((const char *)("8")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_DOUBLE_win32")), ((const char *)("4")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_FAR_POINTER_win32")), ((const char *)("4")));
 
@@ -7732,9 +7941,9 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_INT128_win32")), ((const char *)("16")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_LONG_win32")), ((const char *)("4")));
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_LONG_DOUBLE_win32")), ((const char *)("8")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_LONG_DOUBLE_win32")), ((const char *)("4")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_LONG_LONG_win32")), ((const char *)("8")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_LONG_LONG_win32")), ((const char *)("4")));
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALIGNOF_NEAR_POINTER_win32")), ((const char *)("2")));
@@ -7752,7 +7961,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ALL_POINTERS_SAME_SIZE_win32")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_win32")), ((const char *)("0")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_BIT_FIELD_AFFECTS_UNION_ALIGNMENT_win32")), ((const char *)("1")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_BIT_FIELD_CONTAINER_SIZE_win32")), ((const char *)("(-1)")));
 
@@ -7770,7 +7979,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DELTA_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_short)")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DOUBLE_FIELD_ALIGNMENT_win32")), ((const char *)("8")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DOUBLE_FIELD_ALIGNMENT_win32")), ((const char *)("4")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_DUAL_ALIGNMENTS_FOR_BUILTIN_TYPES_win32")), ((const char *)("0")));
 
@@ -7826,7 +8035,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_JMP_BUF_ELEMENT_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_int)")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_JMP_BUF_NUM_ELEMENTS_win32")), ((const char *)("16")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_JMP_BUF_NUM_ELEMENTS_win32")), ((const char *)("20")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SETJMP_FUNC_win32")), ((const char *)("\"setjmp\"")));
 
@@ -7840,33 +8049,33 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LITTLE_ENDIAN_win32")), ((const char *)("1")));
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_DOUBLE_FIELD_ALIGNMENT_win32")), ((const char *)("8")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_DOUBLE_FIELD_ALIGNMENT_win32")), ((const char *)("4")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_FIELD_ALIGNMENT_win32")), ((const char *)("4")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_LONG_FIELD_ALIGNMENT_win32")), ((const char *)("8")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_LONG_LONG_FIELD_ALIGNMENT_win32")), ((const char *)("4")));
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_MAXIMUM_INTRINSIC_ALIGNMENT_win32")), ((const char *)("8")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_MAX_BASE_CLASS_OFFSET_win32")), ((const char *)("0")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_MAX_CLASS_OBJECT_SIZE_win32")), ((const char *)("0")));
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_MICROSOFT_BIT_FIELD_ALLOCATION_win32")), ((const char *)("1")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_MICROSOFT_BIT_FIELD_ALLOCATION_win32")), ((const char *)("0")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_MINIMUM_STRUCT_ALIGNMENT_win32")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_NONNEGATIVE_ENUM_BIT_FIELD_IS_UNSIGNED_win32")), ((const char *)("0")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_NONNEGATIVE_ENUM_BIT_FIELD_IS_UNSIGNED_win32")), ((const char *)("1")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_OPTIMIZE_EMPTY_BASE_CLASS_LAYOUT_win32")), ((const char *)("1")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_PAD_BIT_FIELDS_LARGER_THAN_BASE_TYPE_win32")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_PLAIN_INT_BIT_FIELD_IS_UNSIGNED_win32")), ((const char *)("( !1)")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_PLAIN_INT_BIT_FIELD_IS_UNSIGNED_win32")), ((const char *)("0")));
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_POINTER_MODE_win32")), ((const char *)("((a_type_mode_kind)tmk_SI)")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_PTRDIFF_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_int)")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_PTRDIFF_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_long)")));
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_REGION_NUMBER_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_unsigned_short)")));
@@ -7911,10 +8120,10 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 #line 368
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SIZEOF_VIRTUAL_FUNCTION_INFO_win32")), ((const char *)("4")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SIZE_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_unsigned_int)")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SIZE_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_unsigned_long)")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SIZE_T_MAX_win32")), ((const char *)("((a_targ_size_t)0xffffffff)")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SSIZE_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_int)")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SSIZE_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_long)")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SUPPORTS_ARM32_win32")), ((const char *)("0")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SUPPORTS_ARM64_win32")), ((const char *)("0")));
@@ -7923,7 +8132,7 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_SUPPORTS_X86_64_win32")), ((const char *)("0")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_TOO_LARGE_SHIFT_COUNT_IS_TAKEN_MODULO_SIZE_win32")), ((const char *)("0")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_UNNAMED_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_win32")), ((const char *)("1")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_UNNAMED_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_win32")), ((const char *)("0")));
 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_UNWIND_WORD_MODE_win32")), ((const char *)("((a_type_mode_kind)tmk_SI)")));
@@ -7939,14 +8148,14 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TA
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_VIRTUAL_FUNCTION_INDEX_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_short)")));
 
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_WCHAR_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_unsigned_short)")));
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_WCHAR_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_unsigned_int)")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_WINT_T_INT_KIND_win32")), ((const char *)("((an_integer_kind)ik_unsigned_short)")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_WORD_MODE_win32")), ((const char *)("((a_type_mode_kind)tmk_SI)")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT_win32")), ((const char *)("1")));
 
-fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win32")), ((const char *)("(-1)"))); 
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s %s\n"), ((const char *)("TARG_ZERO_WIDTH_BIT_FIELD_ALIGNMENT_win32")), ((const char *)("4"))); 
 
 }
 #line 62 "src/target_map.h"
@@ -7996,7 +8205,11 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
@@ -8013,7 +8226,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -8021,10 +8238,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)1);
@@ -8063,7 +8288,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 25U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"_setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 64ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 64UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 16384;
 _ZN3edg17targ_ldbl_min_expE = (-16381);
 
@@ -8082,8 +8311,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -8113,39 +8347,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 12ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 8ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 16ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 8UL;
+_ZN3edg23targ_sizeof_long_doubleE = 16UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 16ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 16UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 8ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 8ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 8UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 16ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 16UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 8ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 8UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg16ik_unsigned_longE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 18446744073709551615ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg7ik_longE;
 
@@ -8462,7 +8753,11 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
@@ -8479,7 +8774,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -8487,10 +8786,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)1);
@@ -8529,7 +8836,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 25U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"_setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 53ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 53UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 1024;
 _ZN3edg17targ_ldbl_min_expE = (-1021);
 
@@ -8548,8 +8859,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -8579,39 +8895,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 12ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 4ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 8ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 4UL;
+_ZN3edg23targ_sizeof_long_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 8ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 4ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 4ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 4UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 8ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 8UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 4ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 4UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg15ik_unsigned_intE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 4294967295ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg6ik_intE;
 
@@ -8928,7 +9301,11 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
@@ -8945,7 +9322,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -8953,10 +9334,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)1);
@@ -8995,7 +9384,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 43U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"_setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 113ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 113UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 16384;
 _ZN3edg17targ_ldbl_min_expE = (-16381);
 
@@ -9014,8 +9407,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -9045,39 +9443,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 12ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 8ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 16ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 8UL;
+_ZN3edg23targ_sizeof_long_doubleE = 16UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 16ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 16UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 8ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 8ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 8UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 16ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 16UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 8ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 8UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg16ik_unsigned_longE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 18446744073709551615ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg7ik_longE;
 
@@ -9394,7 +9849,11 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
@@ -9411,7 +9870,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -9419,10 +9882,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)1);
@@ -9461,7 +9932,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 36U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"_setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 113ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 113UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 16384;
 _ZN3edg17targ_ldbl_min_expE = (-16381);
 
@@ -9480,8 +9955,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -9511,39 +9991,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 12ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 12UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 4ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 16ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 4UL;
+_ZN3edg23targ_sizeof_long_doubleE = 16UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 8ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 4ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 4ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 4UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 8ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 8UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 4ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 4UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg15ik_unsigned_intE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 4294967295ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 4294967295UL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg6ik_intE;
 
@@ -9860,7 +10397,11 @@ _ZN3edg22targ_char32_t_int_kindE = _ZN3edg15ik_unsigned_intE;
 _ZN3edg13targ_char_bitE = 8U;
 _ZN3edg46targ_char_constant_first_char_most_significantE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_dbl_mant_digE = 53ULL;
+#else
+_ZN3edg17targ_dbl_mant_digE = 53UL;
+#endif
 _ZN3edg16targ_dbl_max_expE = 1024;
 _ZN3edg16targ_dbl_min_expE = (-1021);
 _ZN3edg26targ_default_new_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
@@ -9877,7 +10418,11 @@ _ZN3edg39targ_enum_types_can_be_smaller_than_intE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE = ((_ZN3edg9a_booleanE)1);
 
+#ifndef EDG32
 _ZN3edg17targ_flt_mant_digE = 24ULL;
+#else
+_ZN3edg17targ_flt_mant_digE = 24UL;
+#endif
 _ZN3edg16targ_flt_max_expE = 128;
 _ZN3edg16targ_flt_min_expE = (-125);
 _ZN3edg26targ_float_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)4U);
@@ -9885,10 +10430,18 @@ _ZN3edg29targ_float128_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
 _ZN3edg28targ_float80_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg20targ_flt128_mant_digE = 113ULL;
+#else
+_ZN3edg20targ_flt128_mant_digE = 113UL;
+#endif
 _ZN3edg19targ_flt128_max_expE = 16384;
 _ZN3edg19targ_flt128_min_expE = (-16381);
+#ifndef EDG32
 _ZN3edg19targ_flt80_mant_digE = 64ULL;
+#else
+_ZN3edg19targ_flt80_mant_digE = 64UL;
+#endif
 _ZN3edg18targ_flt80_max_expE = 16384;
 _ZN3edg18targ_flt80_min_expE = (-16381);
 _ZN3edg43targ_force_one_bit_bit_field_to_be_unsignedE = ((_ZN3edg9a_booleanE)0);
@@ -9927,7 +10480,11 @@ _ZN3edg25targ_jmp_buf_num_elementsE = 25U;
 
 _ZN3edg16targ_setjmp_funcE = ((const char *)"_setjmp");
 
+#ifndef EDG32
 _ZN3edg18targ_ldbl_mant_digE = 64ULL;
+#else
+_ZN3edg18targ_ldbl_mant_digE = 64UL;
+#endif
 _ZN3edg17targ_ldbl_max_expE = 16384;
 _ZN3edg17targ_ldbl_min_expE = (-16381);
 
@@ -9946,8 +10503,13 @@ _ZN3edg30targ_long_long_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)8U);
 
 _ZN3edg32targ_maximum_intrinsic_alignmentE = ((_ZN3edg16a_targ_alignmentE)16U);
 
+#ifndef EDG32
 _ZN3edg26targ_max_base_class_offsetE = 0ULL;
 _ZN3edg26targ_max_class_object_sizeE = 0ULL;
+#else
+_ZN3edg26targ_max_base_class_offsetE = 0UL;
+_ZN3edg26targ_max_class_object_sizeE = 0UL;
+#endif
 _ZN3edg35targ_microsoft_bit_field_allocationE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg29targ_minimum_struct_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -9977,39 +10539,96 @@ _ZN3edg23targ_reuse_tail_paddingE = ((_ZN3edg9a_booleanE)1);
 _ZN3edg30targ_right_shift_is_arithmeticE = ((_ZN3edg9a_booleanE)1);
 #line 305
 _ZN3edg26targ_short_field_alignmentE = ((_ZN3edg16a_targ_alignmentE)2U);
+#ifndef EDG32
 _ZN3edg18targ_sizeof_doubleE = 8ULL;
+#else
+_ZN3edg18targ_sizeof_doubleE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg23targ_sizeof_far_pointerE = 4ULL;
+#else
+_ZN3edg23targ_sizeof_far_pointerE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg17targ_sizeof_floatE = 4ULL;
 _ZN3edg20targ_sizeof_float128E = 16ULL;
 _ZN3edg19targ_sizeof_float80E = 16ULL;
 _ZN3edg15targ_sizeof_intE = 4ULL;
+#else
+_ZN3edg17targ_sizeof_floatE = 4UL;
+_ZN3edg20targ_sizeof_float128E = 16UL;
+_ZN3edg19targ_sizeof_float80E = 16UL;
+_ZN3edg15targ_sizeof_intE = 4UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg18targ_sizeof_int128E = 16ULL;
+#else
+_ZN3edg18targ_sizeof_int128E = 16UL;
+#endif
 #line 321
+#ifndef EDG32
 _ZN3edg16targ_sizeof_longE = 8ULL;
 _ZN3edg23targ_sizeof_long_doubleE = 16ULL;
+#else
+_ZN3edg16targ_sizeof_longE = 8UL;
+_ZN3edg23targ_sizeof_long_doubleE = 16UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg21targ_sizeof_long_longE = 8ULL;
+#else
+_ZN3edg21targ_sizeof_long_longE = 8UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg26targ_sizeof_largest_atomicE = 16ULL;
+#else
+_ZN3edg26targ_sizeof_largest_atomicE = 16UL;
+#endif
 
 
+#ifndef EDG32
 _ZN3edg24targ_sizeof_near_pointerE = 2ULL;
+#else
+_ZN3edg24targ_sizeof_near_pointerE = 2UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg19targ_sizeof_pointerE = 8ULL;
 _ZN3edg30targ_sizeof_ptr_to_data_memberE = 8ULL;
+#else
+_ZN3edg19targ_sizeof_pointerE = 8UL;
+_ZN3edg30targ_sizeof_ptr_to_data_memberE = 8UL;
+#endif
 
+#ifndef EDG32
 _ZN3edg34targ_sizeof_ptr_to_member_functionE = 16ULL;
+#else
+_ZN3edg34targ_sizeof_ptr_to_member_functionE = 16UL;
+#endif
 #line 341
+#ifndef EDG32
 _ZN3edg17targ_sizeof_shortE = 2ULL;
+#else
+_ZN3edg17targ_sizeof_shortE = 2UL;
+#endif
 #line 368
+#ifndef EDG32
 _ZN3edg33targ_sizeof_virtual_function_infoE = 8ULL;
+#else
+_ZN3edg33targ_sizeof_virtual_function_infoE = 8UL;
+#endif
 
 _ZN3edg20targ_size_t_int_kindE = _ZN3edg16ik_unsigned_longE;
+#ifndef EDG32
 _ZN3edg15targ_size_t_maxE = 4294967295ULL;
+#else
+_ZN3edg15targ_size_t_maxE = 0xffffffffUL;
+#endif
 
 _ZN3edg21targ_ssize_t_int_kindE = _ZN3edg7ik_longE;
 
@@ -10017,7 +10636,11 @@ _ZN3edg19targ_supports_arm32E = ((_ZN3edg9a_booleanE)0);
 _ZN3edg19targ_supports_arm64E = ((_ZN3edg9a_booleanE)0);
 _ZN3edg21targ_supports_riscv32E = ((_ZN3edg9a_booleanE)0);
 _ZN3edg21targ_supports_riscv64E = ((_ZN3edg9a_booleanE)0);
+#ifndef EDG32
 _ZN3edg20targ_supports_x86_64E = ((_ZN3edg9a_booleanE)1);
+#else
+_ZN3edg20targ_supports_x86_64E = ((_ZN3edg9a_booleanE)0);
+#endif
 _ZN3edg47targ_too_large_shift_count_is_taken_modulo_sizeE = ((_ZN3edg9a_booleanE)0);
 
 _ZN3edg47targ_unnamed_bit_field_affects_struct_alignmentE = 0;
@@ -10250,7 +10873,11 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)(
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_SUPPORTS_ARM64")), __149858_13_suffix, ((const char *)("(0!=0)")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_SUPPORTS_RISCV32")), __149858_13_suffix, ((const char *)("(0!=0)")));
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_SUPPORTS_RISCV64")), __149858_13_suffix, ((const char *)("(0!=0)")));
+#ifndef EDG32
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_SUPPORTS_X86_64")), __149858_13_suffix, ((const char *)("(0==0)")));
+#else
+fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_SUPPORTS_X86_64")), __149858_13_suffix, ((const char *)("(0!=0)")));
+#endif
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_TOO_LARGE_SHIFT_COUNT_IS_TAKEN_MODULO_SIZE")), __149858_13_suffix, ((const char *)("(0!=0)")));
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define %s_%s %s\n"), ((const char *)("TARG_UNNAMED_BIT_FIELD_AFFECTS_STRUCT_ALIGNMENT")), __149858_13_suffix, ((const char *)("(0!=0)")));
@@ -10321,14 +10948,22 @@ if (__150274_39_target_index == (-1)) {
 __150274_39_target_index = 0;
 __150286_13_unnamed = ((_ZN3edg9a_booleanE)1);
 }
+#ifndef EDG32
 ((__150274_39_target_index >= 0) && (__150274_39_target_index < 8)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 310, __T126776408, ((_ZN3edg12a_const_charE *)0), ((
 #line 309
 _ZN3edg12a_const_charE *)0)));
+#else
+((__150274_39_target_index >= 0) && (__150274_39_target_index < 8)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 310, __T126776408, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 
 __150287_27_target = ((_ZN29_INTERNAL_8_target_c_946d5afe3edg21target_configurationsE) + __150274_39_target_index);
+#ifndef EDG32
 ((__150287_27_target->set_target_config) != ((void (*)(void))0)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 312, __T126776408, ((_ZN3edg12a_const_charE *)0), ((
 #line 312
 _ZN3edg12a_const_charE *)0)));
+#else
+((__150287_27_target->set_target_config) != ((void (*)(void))0)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 312, __T126776408, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 (__150287_27_target->set_target_config)();
 if ((__150286_13_unnamed) || ((__150287_27_target->name) == ((_ZN3edg12a_const_charE *)0))) {
 
@@ -10338,7 +10973,11 @@ _ZN3edg23auxiliary_info_dir_nameE = "lib";
 
 
 (void)0;
+#ifndef EDG32
 _ZN3edg23auxiliary_info_dir_nameE = (_ZN3edg13alloc_generalEy(((3ULL + (strlen((__150287_27_target->name)))) + 2ULL)));
+#else
+_ZN3edg23auxiliary_info_dir_nameE = (_ZN3edg13alloc_generalEm(((3UL + (strlen((__150287_27_target->name)))) + 2UL)));
+#endif
 
 
 strcpy(_ZN3edg23auxiliary_info_dir_nameE, ((const char *)"lib"));
@@ -10372,9 +11011,13 @@ fprintf(_ZN3edg7f_errorE, ((const char *)"\n/* Target configuration: %s */\n"), 
 
 fprintf(_ZN3edg7f_errorE, ((const char *)"#define TARGET_CONFIGURATION_%d %s\n"), __150328_26_i, (((_ZN29_INTERNAL_8_target_c_946d5afe3edg21target_configurationsE)[__150328_26_i]).name));
 
+#ifndef EDG32
 ((((_ZN29_INTERNAL_8_target_c_946d5afe3edg21target_configurationsE)[__150328_26_i]).dump_target_config) != ((void (*)(void))0)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"
 #line 360
 ), 361, __T126782896, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#else
+((((_ZN29_INTERNAL_8_target_c_946d5afe3edg21target_configurationsE)[__150328_26_i]).dump_target_config) != ((void (*)(void))0)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 361, __T126782896, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 
 (((_ZN29_INTERNAL_8_target_c_946d5afe3edg21target_configurationsE)[__150328_26_i]).dump_target_config)();
 } 
@@ -10414,27 +11057,39 @@ _ZN3edg27targ_unsigned_int8_int_kindE = _ZN3edg16ik_unsigned_charE;
 _ZN3edg19targ_int16_int_kindE = (_ZN3edg21int_kind_for_bit_sizeEjb(16U, ((_ZN3edg9a_booleanE)1)));
 if (((int)_ZN3edg19targ_int16_int_kindE) != 15) {
 _ZN3edg28targ_unsigned_int16_int_kindE = (_ZN3edg21int_kind_for_bit_sizeEjb(16U, ((_ZN3edg9a_booleanE)0)));
+#ifndef EDG32
 if (!(((int)_ZN3edg28targ_unsigned_int16_int_kindE) != 15)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 416, __T126785536, ((const char *)"target_init: can\'t set int kind for unsigned __int16"
 #line 414
 ), ((_ZN3edg12a_const_charE *)0)); }
+#else
+if (!(((int)_ZN3edg28targ_unsigned_int16_int_kindE) != 15)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 416, __T126785536, ((const char *)"target_init: can\'t set int kind for unsigned __int16"), ((_ZN3edg12a_const_charE *)0)); }
+#endif
 
 
 }
 _ZN3edg19targ_int32_int_kindE = (_ZN3edg21int_kind_for_bit_sizeEjb(32U, ((_ZN3edg9a_booleanE)1)));
 if (((int)_ZN3edg19targ_int32_int_kindE) != 15) {
 _ZN3edg28targ_unsigned_int32_int_kindE = (_ZN3edg21int_kind_for_bit_sizeEjb(32U, ((_ZN3edg9a_booleanE)0)));
+#ifndef EDG32
 if (!(((int)_ZN3edg28targ_unsigned_int32_int_kindE) != 15)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 423, __T126785536, ((const char *)"target_init: can\'t set int kind for unsigned __int32"
 #line 421
 ), ((_ZN3edg12a_const_charE *)0)); }
+#else
+if (!(((int)_ZN3edg28targ_unsigned_int32_int_kindE) != 15)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 423, __T126785536, ((const char *)"target_init: can\'t set int kind for unsigned __int32"), ((_ZN3edg12a_const_charE *)0)); }
+#endif
 
 
 }
 _ZN3edg19targ_int64_int_kindE = (_ZN3edg21int_kind_for_bit_sizeEjb(64U, ((_ZN3edg9a_booleanE)1)));
 if (((int)_ZN3edg19targ_int64_int_kindE) != 15) {
 _ZN3edg28targ_unsigned_int64_int_kindE = (_ZN3edg21int_kind_for_bit_sizeEjb(64U, ((_ZN3edg9a_booleanE)0)));
+#ifndef EDG32
 if (!(((int)_ZN3edg28targ_unsigned_int64_int_kindE) != 15)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 430, __T126785536, ((const char *)"target_init: can\'t set int kind for unsigned __int64"
 #line 428
 ), ((_ZN3edg12a_const_charE *)0)); }
+#else
+if (!(((int)_ZN3edg28targ_unsigned_int64_int_kindE) != 15)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 430, __T126785536, ((const char *)"target_init: can\'t set int kind for unsigned __int64"), ((_ZN3edg12a_const_charE *)0)); }
+#endif
 
 
 } 
@@ -10487,51 +11142,109 @@ auto _ZN3edg13a_targ_size_tE __150477_20_size; auto _ZN3edg13a_targ_size_tE __15
 auto _ZN3edg16a_targ_alignmentE __150478_20_alignment;
 auto _ZN3edg9a_booleanE __150479_20_err;
 #line 503
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(_ZN3edg7ik_charE, (&__150477_20_size), (&__150478_20_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(_ZN3edg7ik_charE, (&__150477_20_size), (&__150478_20_alignment));
+#endif
 
+#ifndef EDG32
 if (__150477_20_size > 4ULL) {
+#else
+if (__150477_20_size > 4UL) {
+#endif
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: target char is too large"));
 }
 
+#ifndef EDG32
 if (_ZN3edg19targ_sizeof_wchar_tE > 4ULL) {
+#else
+if (_ZN3edg19targ_sizeof_wchar_tE > 4UL) {
+#endif
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: target wchar_t is too large"));
 }
 
 
+#ifndef EDG32
 if (_ZN3edg20targ_sizeof_char16_tE > 4ULL) {
+#else
+if (_ZN3edg20targ_sizeof_char16_tE > 4UL) {
+#endif
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: target char16_t is too large"));
+#ifndef EDG32
 } else  { if ((_ZN3edg20targ_sizeof_char16_tE * ((unsigned long long)_ZN3edg13targ_char_bitE)) < 16ULL) {
+#else
+} else  { if ((_ZN3edg20targ_sizeof_char16_tE * ((unsigned long)_ZN3edg13targ_char_bitE)) < 16UL) {
+#endif
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: target char16_t is too small"));
 } }
+#ifndef EDG32
 if (!(!((_ZN3edg18int_kind_is_signedE)[((int)_ZN3edg22targ_char16_t_int_kindE)]))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 520, __T126793400, ((const char *)"check_target_config: target char16_t must be unsigned"
 #line 519
 ), ((_ZN3edg12a_const_charE *)0)); }
+#else
+if (!(!((_ZN3edg18int_kind_is_signedE)[((int)_ZN3edg22targ_char16_t_int_kindE)]))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 520, __T126793400, ((const char *)"check_target_config: target char16_t must be unsigned"), ((_ZN3edg12a_const_charE *)0)); }
+#endif
 
+#ifndef EDG32
 if (_ZN3edg20targ_sizeof_char32_tE > 4ULL) {
+#else
+if (_ZN3edg20targ_sizeof_char32_tE > 4UL) {
+#endif
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: target char32_t is too large"));
+#ifndef EDG32
 } else  { if ((_ZN3edg20targ_sizeof_char32_tE * ((unsigned long long)_ZN3edg13targ_char_bitE)) < 32ULL) {
+#else
+} else  { if ((_ZN3edg20targ_sizeof_char32_tE * ((unsigned long)_ZN3edg13targ_char_bitE)) < 32UL) {
+#endif
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: target char32_t is too small"));
 } }
+#ifndef EDG32
 if (!(!((_ZN3edg18int_kind_is_signedE)[((int)_ZN3edg22targ_char32_t_int_kindE)]))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 527, __T126793400, ((const char *)"check_target_config: target char32_t must be unsigned"
 #line 526
 ), ((_ZN3edg12a_const_charE *)0)); }
+#else
+if (!(!((_ZN3edg18int_kind_is_signedE)[((int)_ZN3edg22targ_char32_t_int_kindE)]))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 527, __T126793400, ((const char *)"check_target_config: target char32_t must be unsigned"), ((_ZN3edg12a_const_charE *)0)); }
+#endif
 
 
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(((unsigned char)_ZN3edg20targ_size_t_int_kindE), (&__150477_20_size), (&__150478_20_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(((unsigned char)_ZN3edg20targ_size_t_int_kindE), (&__150477_20_size), (&__150478_20_alignment));
+#endif
 
+#ifndef EDG32
 __150477_20_size *= ((unsigned long long)_ZN3edg13targ_char_bitE);
 if (__150477_20_size > 64ULL) {
 __150477_20_size = 64ULL;
+#else
+__150477_20_size *= ((unsigned long)_ZN3edg13targ_char_bitE);
+if (__150477_20_size > 32UL) {
+__150477_20_size = 32UL;
+#endif
 }
 
+#ifndef EDG32
 __150477_26_size_max_value = (((1ULL << (__150477_20_size - 1ULL)) - 1ULL) << 1);
+#else
+__150477_26_size_max_value = (((1UL << (__150477_20_size - 1UL)) - 1UL) << 1);
+#endif
 
+#ifndef EDG32
 __150477_26_size_max_value |= 1ULL;
+#else
+__150477_26_size_max_value |= 1UL;
+#endif
 if (__150477_26_size_max_value < _ZN3edg15targ_size_t_maxE) {
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: targ_size_t_max is too large"));
 }
+#ifndef EDG32
 if (_ZN3edg27targ_sizeof_largest_integerE > 16ULL) {
+#else
+if (_ZN3edg27targ_sizeof_largest_integerE > 16UL) {
+#endif
 
 
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: targ_sizeof_largest_integer is too large"));
@@ -10555,7 +11268,11 @@ __150479_20_err = ((_ZN3edg9a_booleanE)0);
 if (__150479_20_err) {
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: invalid BITS_IN_INT_VALUE_PART"));
 }
+#ifndef EDG32
 __150479_20_err = ((_Bool)(128ULL != ((unsigned long long)(16U * _ZN3edg13targ_char_bitE))));
+#else
+__150479_20_err = ((_Bool)(128UL != ((unsigned long)(16U * _ZN3edg13targ_char_bitE))));
+#endif
 
 if (__150479_20_err) {
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: invalid INT_VALUE_PARTS_PER_INTEGER_VALUE"));
@@ -10582,9 +11299,17 @@ if ((((int)_ZN3edg27targ_maximum_pack_alignmentE) < ((int)_ZN3edg27targ_minimum_
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: invalid targ_maximum_pack_alignment"));
 }
 #line 627
+#ifndef EDG32
 if (!(((_ZN3edg17targ_sizeof_shortE == 2ULL) && (_ZN3edg15targ_sizeof_intE == 4ULL)) && (_ZN3edg21targ_sizeof_long_longE == 8ULL))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 630
+#else
+if (!(((_ZN3edg17targ_sizeof_shortE == 2UL) && (_ZN3edg15targ_sizeof_intE == 4UL)) && (_ZN3edg21targ_sizeof_long_longE == 8UL))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 630, __T126793400, ((const char *)"check_target_config: invalid integer sizes for"), ((const char *)" GNU IA-32 vector functions"
+#endif
 #line 627
+#ifndef EDG32
 , __T126793400, ((const char *)"check_target_config: invalid integer sizes for"), ((const char *)" GNU IA-32 vector functions")); }
+#else
+)); }
+#endif
 #line 633
 {
 
@@ -10593,9 +11318,17 @@ if (!(((_ZN3edg17targ_sizeof_shortE == 2ULL) && (_ZN3edg15targ_sizeof_intE == 4U
 auto _ZN3edg13a_targ_size_tE __150624_22_vtbl_entry_size; auto _ZN3edg13a_targ_size_tE __150624_39_delta_int_size;
 auto _ZN3edg16a_targ_alignmentE __150625_22_dummy_alignment;
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(_ZN3edg31targ_ia64_vtable_entry_int_kindE, (&__150624_22_vtbl_entry_size), (&__150625_22_dummy_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(_ZN3edg31targ_ia64_vtable_entry_int_kindE, (&__150624_22_vtbl_entry_size), (&__150625_22_dummy_alignment));
+#endif
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(_ZN3edg19targ_delta_int_kindE, (&__150624_39_delta_int_size), (&__150625_22_dummy_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(_ZN3edg19targ_delta_int_kindE, (&__150624_39_delta_int_size), (&__150625_22_dummy_alignment));
+#endif
 
 if ((_ZN3edg19targ_sizeof_pointerE != __150624_22_vtbl_entry_size) && (_ZN3edg27targ_all_pointers_same_sizeE)) {
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: targ_ia64_vtable_entry_int_kind wrong size"));
@@ -10620,9 +11353,13 @@ _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: targ_microsoft_
 
 
 
+#ifndef EDG32
 (_ZN3edg37targ_optimize_empty_base_class_layoutE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 667, __T126793400, ((_ZN3edg12a_const_charE *)0), ((
 #line 667
 _ZN3edg12a_const_charE *)0)));
+#else
+(_ZN3edg37targ_optimize_empty_base_class_layoutE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 667, __T126793400, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 #line 675
 if (!(_ZN3edg46targ_field_alloc_sequence_equals_decl_sequenceE)) {
 _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: targ_field_alloc_sequence_equals_decl_sequence must be TRUE"));
@@ -10638,7 +11375,11 @@ _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: unexpected host
 
 
 
+#ifndef EDG32
 if ((1) && (_ZN3edg18targ_ldbl_mant_digE == 64ULL))
+#else
+if ((1) && (_ZN3edg18targ_ldbl_mant_digE == 64UL))
+#endif
 {
 
 
@@ -10647,9 +11388,17 @@ _ZN3edg14internal_errorEPKc(((const char *)"check_target_config: must use SoftFl
 }
 
 
+#ifndef EDG32
 if (!((!(_ZN3edg35targ_microsoft_ptr_to_member_sizingE)) || (_ZN3edg27targ_all_pointers_same_sizeE))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 709, __T126793400, ((const char *
+#else
+if (!((!(_ZN3edg35targ_microsoft_ptr_to_member_sizingE)) || (_ZN3edg27targ_all_pointers_same_sizeE))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 709, __T126793400, ((const char *)"Microsoft pointer-to-member layout assumes all"), ((const char *)" pointers have the same size"
+#endif
 #line 706
+#ifndef EDG32
 )"Microsoft pointer-to-member layout assumes all"), ((const char *)" pointers have the same size")); } 
+#else
+)); } 
+#endif
 
 
 
@@ -10666,11 +11415,23 @@ static void _ZN29_INTERNAL_8_target_c_946d5afe3edg20init_character_sizesEv(void)
 {
 auto _ZN3edg16a_targ_alignmentE __150708_21_alignment;
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(((unsigned char)_ZN3edg21targ_wchar_t_int_kindE), (&_ZN3edg19targ_sizeof_wchar_tE), (&__150708_21_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(((unsigned char)_ZN3edg21targ_wchar_t_int_kindE), (&_ZN3edg19targ_sizeof_wchar_tE), (&__150708_21_alignment));
+#endif
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(((unsigned char)_ZN3edg22targ_char16_t_int_kindE), (&_ZN3edg20targ_sizeof_char16_tE), (&__150708_21_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(((unsigned char)_ZN3edg22targ_char16_t_int_kindE), (&_ZN3edg20targ_sizeof_char16_tE), (&__150708_21_alignment));
+#endif
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(((unsigned char)_ZN3edg22targ_char32_t_int_kindE), (&_ZN3edg20targ_sizeof_char32_tE), (&__150708_21_alignment)); 
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(((unsigned char)_ZN3edg22targ_char32_t_int_kindE), (&_ZN3edg20targ_sizeof_char32_tE), (&__150708_21_alignment)); 
+#endif
 
 }
 #line 805
@@ -10684,9 +11445,13 @@ static void _ZN29_INTERNAL_8_target_c_946d5afe3edg27init_field_alignment_tablesE
 auto int __150799_7_k;
 
 
+#ifndef EDG32
 (_ZN3edg38targ_dual_alignments_for_builtin_typesE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 815, __T127527312, ((_ZN3edg12a_const_charE *)0), ((
 #line 815
 _ZN3edg12a_const_charE *)0)));
+#else
+(_ZN3edg38targ_dual_alignments_for_builtin_typesE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 815, __T127527312, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 ((_ZN29_INTERNAL_8_target_c_946d5afe3edg20int_field_alignmentsE)[0]) = ((_ZN3edg16a_targ_alignmentE)1U);
 ((_ZN29_INTERNAL_8_target_c_946d5afe3edg20int_field_alignmentsE)[1]) = ((_ZN3edg16a_targ_alignmentE)1U);
 ((_ZN29_INTERNAL_8_target_c_946d5afe3edg20int_field_alignmentsE)[2]) = ((_ZN3edg16a_targ_alignmentE)1U);
@@ -10710,7 +11475,11 @@ _ZN3edg12a_const_charE *)0)));
 
 for (__150799_7_k = 0; __150799_7_k < 15; ++__150799_7_k) {
 if (((int)((_ZN29_INTERNAL_8_target_c_946d5afe3edg20int_field_alignmentsE)[__150799_7_k])) == 0) {
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 839, __T127527312, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 839, __T127527312, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 }
 }
 
@@ -10732,7 +11501,11 @@ _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 839, __T
 
 for (__150799_7_k = 0; __150799_7_k < 14; ++__150799_7_k) {
 if (((int)((_ZN29_INTERNAL_8_target_c_946d5afe3edg22float_field_alignmentsE)[__150799_7_k])) == 0) {
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/target.c"), 861, __T127527312, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"target.c"), 861, __T127527312, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 }
 } 
 
@@ -10940,7 +11713,11 @@ _ZN3edg31use_empty_struct_in_generated_cE = ((_ZN3edg9a_booleanE)0);
 _ZN3edg21exc_spec_in_func_typeE = ((_ZN3edg9a_booleanE)0);
 _ZN3edg27targ_minimum_pack_alignmentE = ((_ZN3edg16a_targ_alignmentE)1U);
 _ZN3edg27targ_maximum_pack_alignmentE = ((_ZN3edg16a_targ_alignmentE)32768U);
+#ifndef EDG32
 _ZN3edg21bitint_maxwidth_valueE = 65535ULL; 
+#else
+_ZN3edg21bitint_maxwidth_valueE = 65535UL; 
+#endif
 }
 
 
@@ -10950,9 +11727,17 @@ void _ZN3edg20target_one_time_initEv(void)
 
 
 _ZN29_INTERNAL_8_target_c_946d5afe3edg20init_character_sizesEv();
+#ifndef EDG32
 ((_ZN3edg14character_sizeE)[0]) = 1ULL;
+#else
+((_ZN3edg14character_sizeE)[0]) = 1UL;
+#endif
 ((_ZN3edg14character_sizeE)[1]) = _ZN3edg19targ_sizeof_wchar_tE;
+#ifndef EDG32
 ((_ZN3edg14character_sizeE)[2]) = 1ULL;
+#else
+((_ZN3edg14character_sizeE)[2]) = 1UL;
+#endif
 ((_ZN3edg14character_sizeE)[3]) = _ZN3edg20targ_sizeof_char16_tE;
 ((_ZN3edg14character_sizeE)[4]) = _ZN3edg20targ_sizeof_char32_tE;
 if (_ZN3edg38targ_dual_alignments_for_builtin_typesE) {
@@ -10987,11 +11772,19 @@ _ZN3edg22string_literals_sharedE = ((_Bool)((((int)_ZN3edg9C_dialectE) != 1) && 
 _ZN3edg16targ_intmax_kindE = _ZN3edg12ik_long_longE;
 _ZN3edg17targ_uintmax_kindE = _ZN3edg21ik_unsigned_long_longE;
 #line 1091
+#ifndef EDG32
 if (_ZN3edg26targ_max_class_object_sizeE == 0ULL) {
+#else
+if (_ZN3edg26targ_max_class_object_sizeE == 0UL) {
+#endif
 _ZN3edg26targ_max_class_object_sizeE = _ZN3edg15targ_size_t_maxE;
 }
 
+#ifndef EDG32
 if (_ZN3edg26targ_max_base_class_offsetE == 0ULL) {
+#else
+if (_ZN3edg26targ_max_base_class_offsetE == 0UL) {
+#endif
 _ZN3edg26targ_max_base_class_offsetE = _ZN3edg15targ_size_t_maxE;
 
 } else  {
@@ -11004,12 +11797,22 @@ auto _ZN3edg21a_host_large_unsignedE __151091_27_bits;
 
 
 
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(_ZN3edg19targ_delta_int_kindE, (&__151088_20_size), (&__151090_23_alignment));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(_ZN3edg19targ_delta_int_kindE, (&__151088_20_size), (&__151090_23_alignment));
+#endif
 
 
+#ifndef EDG32
 __151091_27_bits = (__151088_20_size * ((unsigned long long)_ZN3edg13targ_char_bitE));
 if ((_ZN3edg18int_kind_is_signedE)[_ZN3edg19targ_delta_int_kindE]) { __151091_27_bits -= 1ULL; }
 __151089_27_temp = (~(0xffffffffffffffffULL << __151091_27_bits));
+#else
+__151091_27_bits = (__151088_20_size * ((unsigned long)_ZN3edg13targ_char_bitE));
+if ((_ZN3edg18int_kind_is_signedE)[_ZN3edg19targ_delta_int_kindE]) { __151091_27_bits -= 1UL; }
+__151089_27_temp = (~(0xffffffffUL << __151091_27_bits));
+#endif
 if (__151089_27_temp > ((_ZN3edg21a_host_large_unsignedE)_ZN3edg15targ_size_t_maxE)) {
 
 __151089_27_temp = ((_ZN3edg21a_host_large_unsignedE)_ZN3edg15targ_size_t_maxE);
@@ -11027,8 +11830,13 @@ _ZN3edg30init_microsoft_sized_int_typesEv();
 
 { auto _ZN3edg13a_targ_size_tE __151116_23_size;
 auto _ZN3edg16a_targ_alignmentE __151117_23_alignment;
+#ifndef EDG32
 _ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPyPt(_ZN3edg20targ_size_t_int_kindE, (&__151116_23_size), (&__151117_23_alignment));
 _ZN3edg15is_64bit_targetE = ((_Bool)((__151116_23_size * ((unsigned long long)_ZN3edg13targ_char_bitE)) == 64ULL));
+#else
+_ZN3edg30get_integer_size_and_alignmentENS_15an_integer_kindEPmPt(_ZN3edg20targ_size_t_int_kindE, (&__151116_23_size), (&__151117_23_alignment));
+_ZN3edg15is_64bit_targetE = ((_Bool)((__151116_23_size * ((unsigned long)_ZN3edg13targ_char_bitE)) == 64UL));
+#endif
 }
 
 _ZN3edg39always_fold_calls_to_builtin_constant_pE = ((_ZN3edg9a_booleanE)0); 

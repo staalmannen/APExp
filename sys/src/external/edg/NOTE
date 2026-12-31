@@ -1777,3 +1777,43 @@ ORDER FROM HERE, and the first step is not the tree:
   4. `mk distclean` then `mk install`.
   5. cpfe: the `0x68` fault is what all of this is for.
 
+THE 386 ARMS (0.8): `#ifdef EDG32'
+
+The C here had 64-bit pointers folded into it, so there was no C++ on 386.
+The same sources of EDG (f0e30b65f), translated for a 32-bit target, differ
+in one line of twenty-two; the lines that differ stand here side by side:
+
+	#ifndef EDG32
+	... 64-bit pointers (amd64, arm64, power64)
+	#else
+	... 386
+	#endif
+
+`sys/src/ape/{lib,cmd}/edg/mkfile' pass -DEDG32 for 386. A `#ifdef EDG32'
+is never inside another one, and no other `#if' is in these files.
+
+**Makes them again**: `gen/edg32.sh', whose first lines say how; it builds
+EDG with g++ on Linux and needs a few minutes. Its parts:
+
+  gen/win32.cmakedef  EDG's target `win32' with the layout of kencc's 386:
+	a double and a long long are aligned to 4, size_t is an unsigned
+	long, wchar_t has 4 bytes, a jmp_buf is int[20], bit-fields as gcc.
+	`eccp' passes `--target win32' for 386 and `win64' otherwise.
+  gen/edgfix.py	    what was corrected by hand in the 64-bit text
+  gen/edgmerge.py	    puts the two texts together. cpfe numbers its names
+	(__1234_5_x, __T5678) and two runs number them differently, so it
+	gives the 386 lines the 64-bit names, one to one, and stops if the
+	64-bit text or the 386 one would come out as anything else.
+
+**A correction by hand goes into BOTH arms**, or before the first `#ifdef'
+of its place; and into edgfix.py, or the next generation loses it.
+
+`target.c' describes all targets in both arms: the amd64 compiler makes C
+for 386 in a cross build.
+
+`sys/lib/tests/cxx-layout-test.cpp' asks whether cpfe and kencc agree about
+sizes and offsets, which nothing asked before. The first run found amd64
+wrong: EDG's win64 aligns a double inside a struct to 4 (its field alignment
+is separate from the type's), kencc to 8, so sizeof(struct { char c; double
+d; }) was 12 in C++ and 16 in the C that cpfe itself wrote. `new' and memcpy
+of such a struct were 4 bytes short.

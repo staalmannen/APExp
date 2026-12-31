@@ -1,12 +1,25 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:11 2026 */
+#else
+/* Wed Dec 30 18:34:00 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "src/unicode_name_fsm.c"
 #line 10 "ape-arch/stddef_arch.h"
+#ifndef EDG32
 typedef unsigned long long size_t;
+#else
+typedef unsigned long size_t;
+#endif
 #line 541 "src/basics.h"
 typedef size_t _ZN3edg8sizeof_tE;
 #line 209 "src/unicode_name_fsm.c"
@@ -78562,4 +78575,8 @@ unsigned char)250U),((unsigned char)188U),((unsigned char)145U),((unsigned char)
 #line 209
 unsigned char)32U),((unsigned char)80U),((unsigned char)73U),((unsigned char)69U),((unsigned char)67U),((unsigned char)197U),((unsigned char)1U),((unsigned char)249U),((unsigned char)233U)};
 #line 68953
+#ifndef EDG32
 const _ZN3edg8sizeof_tE _ZN3edg24size_of_unicode_name_fsmE = 549883ULL;
+#else
+const _ZN3edg8sizeof_tE _ZN3edg24size_of_unicode_name_fsmE = 549883UL;
+#endif

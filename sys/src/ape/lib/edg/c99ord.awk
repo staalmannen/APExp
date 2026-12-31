@@ -119,7 +119,14 @@
 # names one of gcc's extended float types.  Plan 9 awk; no python on
 # the VM.  A construct ends where brace depth returns to 0 on a line
 # ending in `;' or `}'.
-BEGIN { depth = 0; buf = ""; kept = 0; dropped = 0 }
+#
+# The arms of EDG32 (external/edg/NOTE) are chosen here, since a construct that
+# is dropped would take its `#endif' along: `e32' is not empty for 32 bits.
+BEGIN { depth = 0; buf = ""; kept = 0; dropped = 0; skip = 0; arm = 0 }
+/^#ifn?def EDG32$/ { arm = 1; skip = ($1 == "#ifdef") == (e32 == ""); next }
+arm && /^#else$/ { skip = !skip; next }
+arm && /^#endif$/ { arm = 0; skip = 0; next }
+skip { next }
 {
 	buf = buf $0 "\n"
 	n = gsub(/\{/, "{"); depth += n

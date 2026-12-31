@@ -1,14 +1,27 @@
 /* Translated by the Edison Design Group C++/C front end (version 7.0) */
+#ifndef EDG32
 /* Thu Oct  8 07:53:08 2026 */
+#else
+/* Wed Dec 30 18:34:09 2026 */
+#endif
 extern int __EDGCPFE__7_0;
+#ifndef EDG32
 void *memcpy(void *,const void *,unsigned long long);
 void *memset(void *,int,unsigned long long);
+#else
+void *memcpy(void *,const void *,unsigned long);
+void *memset(void *,int,unsigned long);
+#endif
 
 #line 1 "src/pch.c"
 #line 56 "ape-sys/_iofile.h"
 struct _IO_FILE;
 #line 4953 "src/util.h"
+#ifndef EDG32
 struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_;
+#else
+struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_;
+#endif
 #line 3966
 enum _ZN3edg6detail16a_text_alignmentE {
 _ZN3edg6detail7ta_leftE,
@@ -5152,7 +5165,11 @@ typedef int int32_t;
 
 typedef unsigned uint32_t;
 #line 10 "ape-arch/stddef_arch.h"
+#ifndef EDG32
 typedef unsigned long long size_t;
+#else
+typedef unsigned long size_t;
+#endif
 #line 65 "ape-sys/sys/types.h"
 typedef long long time_t;
 #line 21 "ape-sys/stdio.h"
@@ -5176,7 +5193,11 @@ typedef _ZN3edg10Remove_refIRcEE _ZN3edg13Value_for_ptrIPcEE;
 #line 513
 typedef _ZN3edg13Value_for_ptrIPcEE _ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object;
 #line 4953
+#ifndef EDG32
 struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ { struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T359972728;};
+#else
+struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ { struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T359972728;};
+#endif
 #line 937 "src/basics.h"
 typedef struct _ZN3edg17a_source_positionE _ZN3edg17a_source_positionE;
 #line 875
@@ -5340,7 +5361,11 @@ unsigned int top_level_file: 1;
 #line 235
 unsigned int top_level_file_from_pch: 1;
 #line 241
+#ifndef EDG32
 unsigned int is_assembly_file: 1;char __dummy[6];};
+#else
+unsigned int is_assembly_file: 1;char __dummy[2];};
+#endif
 #line 259
 typedef struct _ZN3edg25a_seq_number_lookup_entryE *_ZN3edg29a_seq_number_lookup_entry_ptrE;
 #line 290
@@ -5379,7 +5404,11 @@ unsigned int as_friend: 1;
 
 unsigned int referenced_by_preusing: 1;
 
+#ifndef EDG32
 unsigned int referenced_by_system_using: 1;char __dummy[7];};
+#else
+unsigned int referenced_by_system_using: 1;char __dummy[3];};
+#endif
 #line 389
 typedef int _ZN3edg13a_scope_depthE;
 #line 2006
@@ -5617,7 +5646,11 @@ _ZN3edg16an_attribute_ptrE attributes;
 
 _ZN3edg12a_module_ptrE module_info;
 
+#ifndef EDG32
 unsigned int impl_unit_importing_self: 1;char __dummy[7];};
+#else
+unsigned int impl_unit_importing_self: 1;char __dummy[3];};
+#endif
 #line 18796
 struct _ZN3edg12an_il_headerE {
 
@@ -5919,7 +5952,11 @@ _ZN3edg29a_module_lookup_table_map_ptrE module_lookup_table_map;
 
 
 
+#ifndef EDG32
 unsigned int add_symbols_to_inactive_list: 1;char __dummy[7];};
+#else
+unsigned int add_symbols_to_inactive_list: 1;char __dummy[3];};
+#endif
 
 
 
@@ -6500,7 +6537,11 @@ _ZN3edg17a_source_positionE position;
 
 _ZN3edg15a_pch_event_ptrE last_if_event;
 #line 106
+#ifndef EDG32
 _ZN3edg14a_byte_booleanE match_found;char __dummy[7];};
+#else
+_ZN3edg14a_byte_booleanE match_found;char __dummy[3];};
+#endif
 
 
 typedef struct _ZN3edg11a_pch_eventE _ZN3edg11a_pch_eventE;
@@ -6514,7 +6555,11 @@ _ZN3edg8sizeof_tE var_size;
 
 
 
+#ifndef EDG32
 _ZN3edg14a_byte_booleanE indirect;char __dummy[7];};
+#else
+_ZN3edg14a_byte_booleanE indirect;char __dummy[3];};
+#endif
 #line 135
 typedef struct _ZN3edg20a_pch_saved_variableE _ZN3edg20a_pch_saved_variableE;
 #line 395 "src/pch.c"
@@ -6616,7 +6661,11 @@ extern void *memset(void *, int, size_t);
 
 extern size_t strlen(const char *);
 #line 105 "include_c++/new.stdh"
+#ifndef EDG32
 extern void *_ZnwyPv(size_t, void *); extern void *memset(void *, int, unsigned long long);
+#else
+extern void *_ZnwmPv(size_t, void *); extern void *memset(void *, int, unsigned long);
+#endif
 #line 1345 "src/util.h"
 extern  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE */ void _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE(struct _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE *const, const 
 #line 1345
@@ -6624,11 +6673,19 @@ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocato
 #line 1345
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE *const, const _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocatorE *);
 #line 1439
+#ifndef EDG32
 extern  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEy */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEy(struct 
+#else
+extern  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEm */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEm(struct 
+#endif
 #line 1439
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE *const, size_t n);
 #line 1459
+#ifndef EDG32
 extern  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEyy */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEyy(
+#else
+extern  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEmm */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEmm(
+#endif
 #line 1459
 struct _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE *const, _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE a, size_t new_capacity, size_t n_to_move);
 #line 1804
@@ -6638,7 +6695,11 @@ _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocator
 #line 1804
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEED2Ev(struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const);
 #line 2198
+#ifndef EDG32
 extern  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEy */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEy(struct 
+#else
+extern  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEm */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEm(struct 
+#endif
 #line 2198
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const, size_t new_cap);
 #line 2218
@@ -6646,11 +6707,19 @@ extern  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj1
 #line 2218
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const);
 #line 1667
+#ifndef EDG32
 extern  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(struct 
+#else
+extern  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(struct 
+#endif
 #line 1667
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const, size_t i, _ZN3edg12a_const_charE *start, size_t len);
 #line 4977
+#ifndef EDG32
 extern  /* COMDAT group: _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcy */ void _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcy(const struct 
+#else
+extern  /* COMDAT group: _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcm */ void _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcm(const struct 
+#endif
 #line 4977
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const, char *buffer, size_t buffer_len);
 #line 4920
@@ -6678,15 +6747,31 @@ _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_al
 #line 4901
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE12an_allocatorE *, const char *, const char *, const char *, _ZN3edg12a_const_charE *, const char *, _ZN3edg12a_const_charE *, const char *);
 #line 4798
+#ifndef EDG32
 extern  /* COMDAT group: _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEyDpT_ */ size_t _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEyDpT_(const char *__7_args, const char *__6_args, const char *__5_args, _ZN3edg12a_const_charE *__4_args, const char *
+#else
+extern  /* COMDAT group: _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEmDpT_ */ size_t _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEmDpT_(const char *__7_args, const char *__6_args, const char *__5_args, _ZN3edg12a_const_charE *__4_args, const char *
+#endif
 #line 4798
 __3_args, _ZN3edg12a_const_charE *__2_args, const char *__1_args);
 #line 4827
+#ifndef EDG32
 extern  /* COMDAT group: _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlyE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_ */ void 
+#else
+extern  /* COMDAT group: _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlmE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_ */ void 
+#endif
 #line 4827
+#ifndef EDG32
 _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlyE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_(struct 
+#else
+_ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlmE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_(struct 
+#endif
 #line 4827
+#ifndef EDG32
 _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ reserve_func, const char *__7_args, const char *__6_args, const char *__5_args, _ZN3edg12a_const_charE *__4_args, const char *__3_args, 
+#else
+_ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ reserve_func, const char *__7_args, const char *__6_args, const char *__5_args, _ZN3edg12a_const_charE *__4_args, const char *__3_args, 
+#endif
 #line 4827
 _ZN3edg12a_const_charE *__2_args, const char *__1_args);
 #line 3305 "src/host_envir.h"
@@ -6711,14 +6796,22 @@ extern void _ZN3edg11delete_fileEPKc(_ZN3edg12a_const_charE *file_name);
 #line 3771
 extern char *_ZN3edg22get_file_name_from_dirEbPKcS1_S1_(_ZN3edg9a_booleanE first, _ZN3edg12a_const_charE *dir_name, _ZN3edg12a_const_charE *suffix, _ZN3edg12a_const_charE *curr_dir_name);
 #line 3783
+#ifndef EDG32
 extern _ZN3edg8sizeof_tE _ZN3edg17do_page_alignmentEy(_ZN3edg8sizeof_tE size);
+#else
+extern _ZN3edg8sizeof_tE _ZN3edg17do_page_alignmentEm(_ZN3edg8sizeof_tE size);
+#endif
 #line 3825
 extern struct _ZN3edg19a_mapped_input_fileE _ZN3edg22open_mapped_input_fileEPKcP8_IO_FILE(_ZN3edg12a_const_charE *file_name, FILE *open_file);
 
 extern void _ZN3edg23close_mapped_input_fileENS_19a_mapped_input_fileE(struct _ZN3edg19a_mapped_input_fileE file);
 
 
+#ifndef EDG32
 extern _ZN3edg10a_void_ptrE _ZN3edg24map_input_file_to_regionENS_19a_mapped_input_fileEbyyPvPKc(struct _ZN3edg19a_mapped_input_fileE file, _ZN3edg9a_booleanE read_only, _ZN3edg8sizeof_tE offset, _ZN3edg8sizeof_tE size, _ZN3edg10a_void_ptrE address, _ZN3edg12a_const_charE *file_name);
+#else
+extern _ZN3edg10a_void_ptrE _ZN3edg24map_input_file_to_regionENS_19a_mapped_input_fileEbmmPvPKc(struct _ZN3edg19a_mapped_input_fileE file, _ZN3edg9a_booleanE read_only, _ZN3edg8sizeof_tE offset, _ZN3edg8sizeof_tE size, _ZN3edg10a_void_ptrE address, _ZN3edg12a_const_charE *file_name);
+#endif
 #line 3840
 extern _ZN3edg8sizeof_tE _ZN3edg22seek_to_page_alignmentEP8_IO_FILE(FILE *file);
 #line 3935
@@ -6749,9 +6842,17 @@ extern FILE *_ZN3edg35open_input_file_with_error_handlingEPKcbjNS_13an_error_cod
 #line 949
 extern void _ZN3edg11pch_messageENS_13an_error_codeEPKc(enum _ZN3edg13an_error_codeE error_code, _ZN3edg12a_const_charE *fill_in_str);
 #line 36 "src/util.h"
+#ifndef EDG32
 extern char *_ZN3edg13alloc_generalEy(_ZN3edg8sizeof_tE size);
+#else
+extern char *_ZN3edg13alloc_generalEm(_ZN3edg8sizeof_tE size);
+#endif
 
+#ifndef EDG32
 extern void _ZN3edg12free_generalEPvy(_ZN3edg10a_void_ptrE ptr, _ZN3edg8sizeof_tE size);
+#else
+extern void _ZN3edg12free_generalEPvm(_ZN3edg10a_void_ptrE ptr, _ZN3edg8sizeof_tE size);
+#endif
 #line 2619 "src/il.h"
 extern void _ZN3edg31perform_scheduled_routine_movesEv(void);
 #line 4292
@@ -6759,9 +6860,17 @@ extern void _ZN3edg29rebuild_structures_on_il_readEv(void);
 #line 4309
 extern void _ZN3edg8il_resetEv(void);
 #line 100 "src/mem_manage.h"
+#ifndef EDG32
 extern char *_ZN3edg22alloc_resizable_bufferEy(_ZN3edg8sizeof_tE size);
+#else
+extern char *_ZN3edg22alloc_resizable_bufferEm(_ZN3edg8sizeof_tE size);
+#endif
 
+#ifndef EDG32
 extern char *_ZN3edg14realloc_bufferEPcyy(char *old_ptr, _ZN3edg8sizeof_tE old_size, _ZN3edg8sizeof_tE new_size);
+#else
+extern char *_ZN3edg14realloc_bufferEPcmm(char *old_ptr, _ZN3edg8sizeof_tE old_size, _ZN3edg8sizeof_tE new_size);
+#endif
 #line 272
 extern void _ZN3edg29ensure_mem_region_table_spaceEi(_ZN3edg22a_memory_region_numberE region_number);
 
@@ -6771,11 +6880,19 @@ extern void _ZN3edg33check_for_done_with_memory_regionEi(_ZN3edg22a_memory_regio
 #line 515
 extern void _ZN3edg16mem_manage_resetEv(void);
 #line 532
+#ifndef EDG32
 extern void _ZN3edg23record_mapped_mem_blockEPvy(_ZN3edg10a_void_ptrE addr, _ZN3edg8sizeof_tE size);
+#else
+extern void _ZN3edg23record_mapped_mem_blockEPvm(_ZN3edg10a_void_ptrE addr, _ZN3edg8sizeof_tE size);
+#endif
 #line 540
 extern void _ZN3edg22free_mapped_mem_blocksEv(void);
 #line 666
+#ifndef EDG32
 extern _ZN3edg17a_text_buffer_ptrE _ZN3edg17alloc_text_bufferEy(_ZN3edg8sizeof_tE allocation_increment);
+#else
+extern _ZN3edg17a_text_buffer_ptrE _ZN3edg17alloc_text_bufferEm(_ZN3edg8sizeof_tE allocation_increment);
+#endif
 #line 4368 "src/lexical.h"
 extern unsigned short _ZN3edg9get_tokenEv(void);
 #line 4908
@@ -6812,9 +6929,17 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21write_file_section_idENS0_18a_p
 #line 307
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21check_file_section_idENS0_18a_pch_file_sectionE(enum _ZN3edg18a_pch_file_sectionE section);
 #line 361
+#ifndef EDG32
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEy(_ZN3edg8sizeof_tE size_needed);
+#else
+static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEm(_ZN3edg8sizeof_tE size_needed);
+#endif
 #line 409
+#ifndef EDG32
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEy(_ZN3edg22a_file_name_buffer_ptrE fnbp, _ZN3edg8sizeof_tE size_needed);
+#else
+static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEm(_ZN3edg22a_file_name_buffer_ptrE fnbp, _ZN3edg8sizeof_tE size_needed);
+#endif
 #line 436
 static _ZN3edg12a_const_charE *_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg19build_pch_file_nameEPKc(_ZN3edg12a_const_charE *file_name);
 #line 460
@@ -6918,15 +7043,35 @@ extern int *_errnoloc; static const char __T352421048[41]; static const char __T
 #line 5
 __T353238208[22]; static const char __T353248112[24]; static const char __T354149640[23]; static const char __T354151680[28]; static const char __T354161392[20]; static const char __T354170384[17]; static const char __T354173032[17]; static const char __T354178968[29]; static const char __T359602008
 #line 5
+#ifndef EDG32
 [16]; extern  /* COMDAT group: _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcyEs */ char _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcyEs[102]; static 
+#else
+[16]; extern  /* COMDAT group: _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcmEs */ char _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcmEs[7]; static const 
+#endif
 #line 5
+#ifndef EDG32
 const char __T359964264[12]; extern  /* COMDAT group: _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEyEs */ char _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEyEs[102]; static const char __T359974384[11]; extern  /* COMDAT group:  */
+#else
+char __T9533519872[12]; extern  /* COMDAT group: _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEmEs */ char _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEmEs[7]; static const char __T9533530216[11]; extern  /* COMDAT group:  */
+#endif
 #line 5
+#ifndef EDG32
 /* _ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlyE_clEyEs */ char 
+#else
+/* _ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlmE_clEmEs */ char 
+#endif
 #line 5
+#ifndef EDG32
 _ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlyE_clEyEs[102]; static const char __T359998128[7]; extern  /* COMDAT group:  */
+#else
+_ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlmE_clEmEs[7]; static const char __T9533780528[7]; extern  /* COMDAT group:  */
+#endif
 #line 5
+#ifndef EDG32
 /* _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_yEs */ char _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_yEs[102];
+#else
+/* _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_mEs */ char _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_mEs[7];
+#endif
 #line 1009 "src/basics.h"
 extern _ZN3edg17a_source_positionE _ZN3edg20null_source_positionE;
 #line 1084
@@ -7154,17 +7299,37 @@ static const char __T353248112[24] = "write_mem_alloc_history"; static const cha
 #line 405
 ; static const char __T354173032[17] = "pch_fixup_part_2"; static const char __T354178968[29] = "register_pch_saved_variables"; static const char __T359602008[16] = "write_to_buffer";  /* COMDAT group:  */
 #line 405
+#ifndef EDG32
 /* _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcyEs */ char _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcyEs[102] = "src/util.h"
+#else
+/* _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcmEs */ char _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcmEs[7] = "util.h"; static const char __T9533519872[12
+#endif
 #line 405
+#ifndef EDG32
 ; static const char __T359964264[12] = "local_alloc";  /* COMDAT group: _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEyEs */ char _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEyEs[102] = "src/util.h"
+#else
+] = "local_alloc";  /* COMDAT group: _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEmEs */ char _ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEmEs[7] = "util.h"; static const char __T9533530216[11] = "operator()";  /* COMDAT group:  */
+#endif
 #line 405
+#ifndef EDG32
 ; static const char __T359974384[11] = "operator()";  /* COMDAT group: _ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlyE_clEyEs */ char 
+#else
+/* _ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlmE_clEmEs */ char 
+#endif
 #line 405
+#ifndef EDG32
 _ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlyE_clEyEs[102] = "src/util.h"; static const char __T359998128[7]
+#else
+_ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlmE_clEmEs[7] = "util.h"; static const char __T9533780528[7] = "insert";  /* COMDAT group:  */
+#endif
 #line 405
+#ifndef EDG32
  = "insert";  /* COMDAT group: _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_yEs */ char _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_yEs[102] = "src/util.h"
 #line 405
 ;
+#else
+/* _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_mEs */ char _ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_mEs[7] = "util.h";
+#endif
 #line 353
 static char *_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE = ((char *)0);
 #line 1345 "src/util.h"
@@ -7179,7 +7344,11 @@ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocato
 #line 1347
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocatorE *__T359830984) {  _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE(this, __T359830984);  }
 #line 1439
+#ifndef EDG32
  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEy */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEy( struct 
+#else
+ /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEm */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEm( struct 
+#endif
 #line 1439
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE *const this, 
 size_t __35161_75_n)
@@ -7189,18 +7358,39 @@ size_t __35161_75_n)
 _ZN3edg10AllocationIcEE __T359849200; auto _ZN3edg8sizeof_tE __T359849496; auto struct _ZN3edg10AllocationIcEE __T359849792; auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __T359850088; auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE7an_elemE *
 #line 1446
 __T359850384; auto _ZN3edg8sizeof_tE __T359850680;
+#ifndef EDG32
 if ((!(this->local_used)) && (__35161_75_n <= 128ULL)) { {
 __T359839936 = (((((((!(this->local_used)) && (__35161_75_n <= 128ULL)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEyEs), 1404, __T359964264, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0
+#else
+if ((!(this->local_used)) && (__35161_75_n <= 128UL)) { {
+__T359839936 = (((((((!(this->local_used)) && (__35161_75_n <= 128UL)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE11local_allocEmEs), 1404, __T9533519872, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0
+#endif
 #line 1448
+#ifndef EDG32
 )))) , (__T359840656 = (((this->__T352639184).local)))) , (__T359840952 = 128ULL)) , ((this->local_used) = ((_ZN3edg9a_booleanE)1))) , ((((__T359840360.start) = __T359840656) , ((__T359840360.n_bytes_allocated) = (__T359840952 * 1ULL))) , __T359840360)); return __T359839936; }
+#else
+)))) , (__T359840656 = (((this->__T352639184).local)))) , (__T359840952 = 128UL)) , ((this->local_used) = ((_ZN3edg9a_booleanE)1))) , ((((__T359840360.start) = __T359840656) , ((__T359840360.n_bytes_allocated) = (__T359840952 * 1UL))) , __T359840360)); return __T359839936; }
+#endif
 } else  { {
+#ifndef EDG32
 __T359848776 = ((((__T359850088 = ((__T359849496 = (__35161_75_n * 1ULL)) , ((((__T359849200.start) = ((_ZN3edg17General_allocatorIcE7an_elemE *)(_ZN3edg13alloc_generalEy(__T359849496)))) , ((__T359849200.n_bytes_allocated) = __T359849496)) , __T359849200))) , (__T359850384 = (__T359850088.start))) 
+#else
+__T359848776 = ((((__T359850088 = ((__T359849496 = (__35161_75_n * 1UL)) , ((((__T359849200.start) = ((_ZN3edg17General_allocatorIcE7an_elemE *)(_ZN3edg13alloc_generalEm(__T359849496)))) , ((__T359849200.n_bytes_allocated) = __T359849496)) , __T359849200))) , (__T359850384 = (__T359850088.start))) , 
+#endif
 #line 1450
+#ifndef EDG32
 , (__T359850680 = (__T359850088.n_bytes_allocated))) , ((((__T359849792.start) = __T359850384) , ((__T359849792.n_bytes_allocated) = __T359850680)) , __T359849792)); return __T359848776; }
+#else
+(__T359850680 = (__T359850088.n_bytes_allocated))) , ((((__T359849792.start) = __T359850384) , ((__T359849792.n_bytes_allocated) = __T359850680)) , __T359849792)); return __T359848776; }
+#endif
 }
 }
 #line 1459
+#ifndef EDG32
  /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEyy */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEyy( struct 
+#else
+ /* COMDAT group: _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEmm */ _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEmm( struct 
+#endif
 #line 1459
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE *const this, 
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __35181_67_a, 
@@ -7212,15 +7402,27 @@ auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE7an_elemE *__351
 auto size_t __35193_11_new_num_allocated;
 auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE7an_elemE *__35194_12_old_start; __35194_12_old_start = (__35181_67_a.start);
 
+#ifndef EDG32
 if (((!(this->local_used)) || (__35194_12_old_start == (((this->__T352639184).local)))) && (__35182_67_new_capacity <= 128ULL))
+#else
+if (((!(this->local_used)) || (__35194_12_old_start == (((this->__T352639184).local)))) && (__35182_67_new_capacity <= 128UL))
+#endif
 {
 
 
 (this->local_used) = ((_ZN3edg9a_booleanE)1);
 __35192_12_new_start = (((this->__T352639184).local));
+#ifndef EDG32
 __35193_11_new_num_allocated = (__35182_67_new_capacity * 1ULL);
+#else
+__35193_11_new_num_allocated = (__35182_67_new_capacity * 1UL);
+#endif
 } else  { auto struct _ZN3edg10AllocationIcEE __T360173352; auto _ZN3edg8sizeof_tE __T360173648;
+#ifndef EDG32
 auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __35204_19_alloced; __35204_19_alloced = ((__T360173648 = (__35182_67_new_capacity * 1ULL)) , ((((__T360173352.start) = ((_ZN3edg17General_allocatorIcE7an_elemE *)(_ZN3edg13alloc_generalEy(__T360173648)))) , ((
+#else
+auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __35204_19_alloced; __35204_19_alloced = ((__T360173648 = (__35182_67_new_capacity * 1UL)) , ((((__T360173352.start) = ((_ZN3edg17General_allocatorIcE7an_elemE *)(_ZN3edg13alloc_generalEm(__T360173648)))) , ((
+#endif
 #line 1483
 __T360173352.n_bytes_allocated) = __T360173648)) , __T360173352));
 
@@ -7230,8 +7432,13 @@ __35193_11_new_num_allocated = (__35204_19_alloced.n_bytes_allocated);
 
 
 if (__35194_12_old_start != __35192_12_new_start) {
+#ifndef EDG32
 { __T360176096 = (__35183_67_n_to_move * 1ULL); if (__T360176096 > 9223372036854775807ULL) { _ZN3edg26insufficient_address_spaceEv(); } memmove(((void *)(__35192_12_new_start + 0)), ((const void *)(__35194_12_old_start + 0)), __T360176096); }
 { __T360180456 = __35181_67_a; { if ((__T360180456.start) == (((this->__T352639184).local))) { (this->local_used) = ((_ZN3edg9a_booleanE)0); } else  { { __T360180752 = __T360180456; { _ZN3edg12free_generalEPvy(((_ZN3edg10a_void_ptrE)(__T360180752.start)), (__T360180752.n_bytes_allocated)); } } } } }
+#else
+{ __T360176096 = (__35183_67_n_to_move * 1UL); if (__T360176096 > 2147483647UL) { _ZN3edg26insufficient_address_spaceEv(); } memmove(((void *)(__35192_12_new_start + 0)), ((const void *)(__35194_12_old_start + 0)), __T360176096); }
+{ __T360180456 = __35181_67_a; { if ((__T360180456.start) == (((this->__T352639184).local))) { (this->local_used) = ((_ZN3edg9a_booleanE)0); } else  { { __T360180752 = __T360180456; { _ZN3edg12free_generalEPvm(((_ZN3edg10a_void_ptrE)(__T360180752.start)), (__T360180752.n_bytes_allocated)); } } } } }
+#endif
 } {
 (__T360184856.start) = __35192_12_new_start; (__T360184856.n_bytes_allocated) = __35193_11_new_num_allocated; return __T360184856; }
 }
@@ -7244,26 +7451,50 @@ _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocator
 
 { auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __T359644480; auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __T359645784; auto _ZN3edg17General_allocatorIcE13an_allocationE __T359646080;
 { }
+#ifndef EDG32
 { __T359645784 = (((__T359644480.start) = (this->elems)) , (((__T359644480.n_bytes_allocated) = ((this->n_allocated) * 1ULL)) , __T359644480)); { if ((__T359645784.start) == (((((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).
+#else
+{ __T359645784 = (((__T359644480.start) = (this->elems)) , (((__T359644480.n_bytes_allocated) = ((this->n_allocated) * 1UL)) , __T359644480)); { if ((__T359645784.start) == (((((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).
+#endif
 #line 1810
 __b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).__T352639184).local))) { (((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).local_used) = ((_ZN3edg9a_booleanE)0); } else  { { 
 #line 1810
+#ifndef EDG32
 __T359646080 = __T359645784; { _ZN3edg12free_generalEPvy(((_ZN3edg10a_void_ptrE)(__T359646080.start)), (__T359646080.n_bytes_allocated)); } } } } }
+#else
+__T359646080 = __T359645784; { _ZN3edg12free_generalEPvm(((_ZN3edg10a_void_ptrE)(__T359646080.start)), (__T359646080.n_bytes_allocated)); } } } } }
+#endif
 
 (this->elems) = ((_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)0); 
 }  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEED2Ev */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEED2Ev( struct 
 #line 1813
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this) { auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __T359709176; auto 
 #line 1813
+#ifndef EDG32
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __T359709472; auto _ZN3edg17General_allocatorIcE13an_allocationE __T359709768;  (void)((((void)0) , ((__T359709472 = (((__T359709176.start) = (this->elems)) , (((__T359709176.n_bytes_allocated) = ((this->n_allocated) * 1ULL)
+#else
+_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13an_allocationE __T9533363664; auto _ZN3edg17General_allocatorIcE13an_allocationE __T359709768;  (void)((((void)0) , ((__T9533363664 = (((__T359709176.start) = (this->elems)) , (((__T359709176.n_bytes_allocated) = ((this->n_allocated) * 1UL)) 
+#endif
 #line 1813
+#ifndef EDG32
 ) , __T359709176))) , (((__T359709472.start) == (((((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).__T352639184).local))) ? ((void)((((this->
+#else
+, __T359709176))) , (((__T9533363664.start) == (((((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).__T352639184).local))) ? ((void)((((this->
+#endif
 #line 1813
+#ifndef EDG32
 __b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).local_used) = ((_ZN3edg9a_booleanE)0))) : ((__T359709768 = __T359709472) , (_ZN3edg12free_generalEPvy(((_ZN3edg10a_void_ptrE)(__T359709768.start)), (
+#else
+__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).local_used) = ((_ZN3edg9a_booleanE)0))) : ((__T359709768 = __T9533363664) , (_ZN3edg12free_generalEPvm(((_ZN3edg10a_void_ptrE)(__T359709768.start)), (
+#endif
 #line 1813
 __T359709768.n_bytes_allocated))))))) , ((this->elems) = ((_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)0)));  }
 #line 2198
+#ifndef EDG32
  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEy */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEy( struct 
+#else
+ /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEm */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEm( struct 
+#endif
 #line 2198
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this,  size_t __35919_53_new_cap)
 
@@ -7274,16 +7505,28 @@ _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocator
 auto size_t __35925_11_old_cap; __35925_11_old_cap = (this->n_allocated);
 
 if (__35919_53_new_cap > __35925_11_old_cap) { auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __T360101704;
+#ifndef EDG32
 auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __35928_20_a; __35928_20_a = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEyy((&((this->
+#else
+auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __35928_20_a; __35928_20_a = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEmm((&((this->
+#endif
 #line 2207
+#ifndef EDG32
 __b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((__T360101704.start) = (this->elems)) , (((__T360101704.n_bytes_allocated) = (__35925_11_old_cap * 1ULL)) , __T360101704)), __35919_53_new_cap, (this->
+#else
+__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((__T360101704.start) = (this->elems)) , (((__T360101704.n_bytes_allocated) = (__35925_11_old_cap * 1UL)) , __T360101704)), __35919_53_new_cap, (this->
+#endif
 #line 2207
 n_elems)));
 
 
 
 (this->elems) = (__35928_20_a.start);
+#ifndef EDG32
 (this->n_allocated) = ((__35928_20_a.n_bytes_allocated) / 1ULL);
+#else
+(this->n_allocated) = ((__35928_20_a.n_bytes_allocated) / 1UL);
+#endif
 } 
 }
 
@@ -7302,18 +7545,35 @@ auto size_t __35946_18_new_cap;
 auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __35947_18_a;
 #line 2224
 __35945_18_old_cap = (this->n_allocated);
+#ifndef EDG32
 __35946_18_new_cap = ((__35945_18_old_cap < 2ULL) ? 2ULL : ((__35945_18_old_cap + (__35945_18_old_cap / 2ULL)) + 1ULL));
 __35947_18_a = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEyy((&((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((__T360204952.start) = (this
+#else
+__35946_18_new_cap = ((__35945_18_old_cap < 2UL) ? 2UL : ((__35945_18_old_cap + (__35945_18_old_cap / 2UL)) + 1UL));
+__35947_18_a = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE13replace_allocENS_10AllocationIcEEmm((&((this->__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((__T360204952.start) = (this
+#endif
 #line 2226
+#ifndef EDG32
 ->elems)) , (((__T360204952.n_bytes_allocated) = (__35945_18_old_cap * 1ULL)) , __T360204952)), __35946_18_new_cap, (this->n_elems)));
+#else
+->elems)) , (((__T360204952.n_bytes_allocated) = (__35945_18_old_cap * 1UL)) , __T360204952)), __35946_18_new_cap, (this->n_elems)));
+#endif
 
 
 
 (this->elems) = (__35947_18_a.start);
+#ifndef EDG32
 (this->n_allocated) = ((__35947_18_a.n_bytes_allocated) / 1ULL); 
+#else
+(this->n_allocated) = ((__35947_18_a.n_bytes_allocated) / 1UL); 
+#endif
 }
 #line 1667
+#ifndef EDG32
  /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y( struct 
+#else
+ /* COMDAT group: _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m */ void _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m( struct 
+#endif
 #line 1667
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this, 
 #line 2019
@@ -7334,32 +7594,56 @@ auto size_t __35757_11_num_to_move;
 #line 2045
 auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *__35766_12_insert_dest;
 #line 2028
+#ifndef EDG32
 (__35740_62_i <= (this->n_elems)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_yEs), 2028, __T359998128, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#else
+(__35740_62_i <= (this->n_elems)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_mEs), 2028, __T9533780528, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 __35750_10_orig_count = (this->n_elems);
 
 
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEy(this, (__35750_10_orig_count + __35742_62_len));
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7reserveEm(this, (__35750_10_orig_count + __35742_62_len));
+#endif
 
 __35755_12_arr_elems = (this->elems);
 
 __35757_11_num_to_move = (__35750_10_orig_count - __35740_62_i);
+#ifndef EDG32
 if (__35757_11_num_to_move != 0ULL) { auto size_t __T360067744;
+#else
+if (__35757_11_num_to_move != 0UL) { auto size_t __T9533909472;
+#endif
 auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *__35759_14_move_src;
 auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *__35760_14_move_dest;
 #line 2038
 __35759_14_move_src = (__35755_12_arr_elems + __35740_62_i);
 __35760_14_move_dest = (__35759_14_move_src + __35742_62_len);
 
+#ifndef EDG32
 { __T360067744 = (__35757_11_num_to_move * 1ULL); if (__T360067744 > 9223372036854775807ULL) { _ZN3edg26insufficient_address_spaceEv(); } memmove(((void *)(__35760_14_move_dest + 0)), ((const void *)(__35759_14_move_src + 0)), __T360067744); }
+#else
+{ __T9533909472 = (__35757_11_num_to_move * 1UL); if (__T9533909472 > 2147483647UL) { _ZN3edg26insufficient_address_spaceEv(); } memmove(((void *)(__35760_14_move_dest + 0)), ((const void *)(__35759_14_move_src + 0)), __T9533909472); }
+#endif
 }
 
 
 __35766_12_insert_dest = (__35755_12_arr_elems + __35740_62_i);
+#ifndef EDG32
 { __T360072104 = (__35742_62_len * 1ULL); if (__T360072104 > 9223372036854775807ULL) { _ZN3edg26insufficient_address_spaceEv(); } memcpy(((void *)(__35766_12_insert_dest + 0)), ((const void *)((*(((_ZN3edg12a_const_charE *const *)&__35741_62_start))) + 0)), __T360072104); }
+#else
+{ __T360072104 = (__35742_62_len * 1UL); if (__T360072104 > 2147483647UL) { _ZN3edg26insufficient_address_spaceEv(); } memcpy(((void *)(__35766_12_insert_dest + 0)), ((const void *)((*(((_ZN3edg12a_const_charE *const *)&__35741_62_start))) + 0)), __T360072104); }
+#endif
 (this->n_elems) += __35742_62_len; 
 }
 #line 4977
+#ifndef EDG32
  /* COMDAT group: _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcy */ void _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcy( const struct 
+#else
+ /* COMDAT group: _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcm */ void _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcm( const struct 
+#endif
 #line 4977
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this,  char *__38698_70_buffer, 
 size_t __38699_69_buffer_len)
@@ -7368,10 +7652,19 @@ size_t __38699_69_buffer_len)
 
 
 {
+#ifndef EDG32
 (((int)(*(((const _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)&(((this->backing_array).elems)[(((this->backing_array).n_elems) - 1ULL)]))))) == 0) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)
+#else
+(((int)(*(((const _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)&(((this->backing_array).elems)[(((this->backing_array).n_elems) - 1UL)]))))) == 0) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)
+#endif
 #line 4984
+#ifndef EDG32
 _ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcyEs), 4984, __T359602008, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
 (((size_t)((this->backing_array).n_elems)) <= __38699_69_buffer_len) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcyEs), 4985, __T359602008, ((
+#else
+_ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcmEs), 4984, __T359602008, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+(((size_t)((this->backing_array).n_elems)) <= __38699_69_buffer_len) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcmEs), 4985, __T359602008, ((
+#endif
 #line 4985
 _ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
 
@@ -7381,28 +7674,52 @@ memcpy(((void *)__38698_70_buffer), ((const void *)((const _ZN3edg9Dyn_arrayIcNS
  /* COMDAT group: _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6lengthEv */ size_t _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6lengthEv( const struct 
 #line 4920
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this)
+#ifndef EDG32
 { return ((this->backing_array).n_elems) - 1ULL; }
+#else
+{ return ((this->backing_array).n_elems) - 1UL; }
+#endif
 #line 4904
  /* COMDAT group: _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEEDpT_ */ void _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEEDpT_( struct 
 #line 4904
+#ifndef EDG32
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this,  const char *__7_38625_54_args,  const char *__6_38625_54_args,  const char *__5_38625_54_args,  _ZN3edg12a_const_charE *__4_38625_54_args,  const char *__3_38625_54_args,  
+#else
+_ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this,  const char *__97_39060_54_args,  const char *__96_39060_54_args,  const char *__95_39060_54_args,  _ZN3edg12a_const_charE *__94_39060_54_args,  const char *__93_39060_54_args,  
+#endif
 #line 4904
+#ifndef EDG32
 _ZN3edg12a_const_charE *__2_38625_54_args,  const char *__1_38625_54_args)
+#else
+_ZN3edg12a_const_charE *__92_39060_54_args,  const char *__91_39060_54_args)
+#endif
 
 { auto _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE12an_allocatorE __T359692472; auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocatorE __T359693912;
 #line 4905
+#ifndef EDG32
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_(this, ((memset(((void *)(&__T359692472)), 0, 130ULL)) , ((_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE((&(__T359692472.
+#else
+_ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_(this, ((memset(((void *)(&__T359692472)), 0, 130UL)) , ((_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE((&(__T359692472.
+#endif
 #line 4905
 __b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((const _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocatorE *)&__T359693912)))) , (((const _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE12an_allocatorE
 #line 4905
+#ifndef EDG32
  *)&__T359692472)))), __7_38625_54_args, __6_38625_54_args, __5_38625_54_args, __4_38625_54_args, __3_38625_54_args, __2_38625_54_args, __1_38625_54_args); 
+#else
+ *)&__T359692472)))), __97_39060_54_args, __96_39060_54_args, __95_39060_54_args, __94_39060_54_args, __93_39060_54_args, __92_39060_54_args, __91_39060_54_args); 
+#endif
 }  /* COMDAT group: _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC2IJPKcS8_S8_S8_S8_S8_S8_EEEDpT_ */ void _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC2IJPKcS8_S8_S8_S8_S8_S8_EEEDpT_( struct 
 #line 4906
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this,  const char *__T359761960,  const char *__T359762344,  const char *__T359762728,  _ZN3edg12a_const_charE *__T359763112,  const char *__T359763496,  _ZN3edg12a_const_charE *__T359763880,  
 #line 4906
 const char *__T359764264) { auto _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE12an_allocatorE __T360315704; auto _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocatorE __T360316000;  
 #line 4906
+#ifndef EDG32
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_(this, ((memset(((void *)(&__T360315704)), 0, 130ULL)) , ((_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE((&(__T360315704.
+#else
+_ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_(this, ((memset(((void *)(&__T360315704)), 0, 130UL)) , ((_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE((&(__T360315704.
+#endif
 #line 4906
 __b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((const _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE20a_fallback_allocatorE *)&__T360316000)))) , (((const _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE12an_allocatorE
 #line 4906
@@ -7413,22 +7730,46 @@ __b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (((const _ZN3e
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_( struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this, 
 #line 4943
 const _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE12an_allocatorE *__38664_75_a, 
+#ifndef EDG32
 const char *__7_38665_74_args,  const char *__6_38665_74_args,  const char *__5_38665_74_args,  _ZN3edg12a_const_charE *__4_38665_74_args,  const char *__3_38665_74_args,  _ZN3edg12a_const_charE *__2_38665_74_args,  const char *__1_38665_74_args)
+#else
+const char *__97_39100_74_args,  const char *__96_39100_74_args,  const char *__95_39100_74_args,  _ZN3edg12a_const_charE *__94_39100_74_args,  const char *__93_39100_74_args,  _ZN3edg12a_const_charE *__92_39100_74_args,  const char *__91_39100_74_args)
+#endif
 #line 4950
 { auto size_t __T363573456; auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __T363573800;
 
 
+#ifndef EDG32
 auto struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ __38674_8_reserve_func;
+#else
+auto struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ __38674_8_reserve_func;
+#endif
 #line 4949
+#ifndef EDG32
 { __T363573456 = (_ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEyDpT_(__7_38665_74_args, __6_38665_74_args, __5_38665_74_args, __4_38665_74_args, __3_38665_74_args, __2_38665_74_args, __1_38665_74_args)); { { 
+#else
+{ __T363573456 = (_ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEmDpT_(__97_39100_74_args, __96_39100_74_args, __95_39100_74_args, __94_39100_74_args, __93_39100_74_args, __92_39100_74_args, __91_39100_74_args)); { { 
+#endif
 #line 4949
 _ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE((&(((this->backing_array).__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (&((__38664_75_a->
 #line 4949
+#ifndef EDG32
 __b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).fallback_allocator))); } ((this->backing_array).elems) = ((_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)0); ((this->backing_array).n_allocated) = 0ULL; ((this->backing_array).
+#else
+__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).fallback_allocator))); } ((this->backing_array).elems) = ((_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)0); ((this->backing_array).n_allocated) = 0UL; ((this->backing_array).
+#endif
 #line 4949
+#ifndef EDG32
 n_elems) = 0ULL; __T363573800 = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEy((&(((this->backing_array).__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), __T363573456)); ((this->
+#else
+n_elems) = 0UL; __T363573800 = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEm((&(((this->backing_array).__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), __T363573456)); ((this->
+#endif
 #line 4949
+#ifndef EDG32
 backing_array).elems) = (__T363573800.start); ((this->backing_array).n_allocated) = ((__T363573800.n_bytes_allocated) / 1ULL); } }
+#else
+backing_array).elems) = (__T363573800.start); ((this->backing_array).n_allocated) = ((__T363573800.n_bytes_allocated) / 1UL); } }
+#endif
 
 
 
@@ -7436,9 +7777,17 @@ backing_array).elems) = (__T363573800.start); ((this->backing_array).n_allocated
 
 
 
+#ifndef EDG32
 _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlyE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_(__38674_8_reserve_func, __7_38665_74_args, __6_38665_74_args, 
+#else
+_ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlmE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_(__38674_8_reserve_func, __97_39100_74_args, __96_39100_74_args, 
+#endif
 #line 4957
+#ifndef EDG32
 __5_38665_74_args, __4_38665_74_args, __3_38665_74_args, __2_38665_74_args, __1_38665_74_args); 
+#else
+__95_39100_74_args, __94_39100_74_args, __93_39100_74_args, __92_39100_74_args, __91_39100_74_args); 
+#endif
 }  /* COMDAT group: _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC2IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ */ void 
 #line 4958
 _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC2IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_( struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *const this,  const 
@@ -7447,37 +7796,77 @@ _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_al
 #line 4958
 __T363635304,  const char *__T363635688) { auto size_t __T363636336; auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE13an_allocationE __T363636632; auto struct 
 #line 4958
+#ifndef EDG32
 _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ __T363636928;  (((__T363636336 = (_ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEyDpT_(__T363633384, __T363633768, __T363634152, 
+#else
+_ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ __T363636928;  (((__T363636336 = (_ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEmDpT_(__T363633384, __T363633768, __T363634152, 
+#endif
 #line 4958
 __T363634536, __T363634920, __T363635304, __T363635688))) , (((((((_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEC1ERKNS1_IcEE((&(((this->backing_array).__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).
 #line 4958
 __b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), (&((__T363633000->__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE).fallback_allocator)))) , (((this->backing_array).elems) = ((
 #line 4958
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)0))) , (((this->backing_array).n_allocated) = 0ULL)) , (((this->backing_array).n_elems) = 0ULL)) , (__T363636632 = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEy((&(((this->
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *)0))) , (((this->backing_array).n_allocated) = 0UL)) , (((this->backing_array).n_elems) = 0UL)) , (__T363636632 = (_ZN3edg18Buffered_allocatorILj128ENS_17General_allocatorEcE5allocEm((&(((this->
+#endif
 #line 4958
 backing_array).__b_N3edg27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaIcEE).__b_N3edg18Buffered_allocatorILj128ENS_17General_allocatorEcEE)), __T363636336)))) , (((this->backing_array).elems) = (__T363636632.start))) , (((this->backing_array).n_allocated) = ((__T363636632.
 #line 4958
+#ifndef EDG32
 n_bytes_allocated) / 1ULL)))) , ((__T363636928.__T359972728) = this)) , (_ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlyE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_(
+#else
+n_bytes_allocated) / 1UL)))) , ((__T363636928.__T359972728) = this)) , (_ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlmE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_(
+#endif
 #line 4958
 __T363636928, __T363633384, __T363633768, __T363634152, __T363634536, __T363634920, __T363635304, __T363635688));  }
 #line 4798
+#ifndef EDG32
  /* COMDAT group: _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEyDpT_ */ size_t _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEyDpT_( const char *__7_38519_64_args,  const char *__6_38519_64_args,  const char *__5_38519_64_args,  _ZN3edg12a_const_charE 
+#else
+ /* COMDAT group: _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEmDpT_ */ size_t _ZN3edg6detail28estimate_byte_count_for_initIJPKcS3_S3_S3_S3_S3_S3_EEEmDpT_( const char *__97_38954_64_args,  const char *__96_38954_64_args,  const char *__95_38954_64_args,  _ZN3edg12a_const_charE 
+#endif
 #line 4798
+#ifndef EDG32
 *__4_38519_64_args,  const char *__3_38519_64_args,  _ZN3edg12a_const_charE *__2_38519_64_args,  const char *__1_38519_64_args)
+#else
+*__94_38954_64_args,  const char *__93_38954_64_args,  _ZN3edg12a_const_charE *__92_38954_64_args,  const char *__91_38954_64_args)
+#endif
 #line 4804
 {
 
+#ifndef EDG32
 auto size_t __38527_10_element_sizes[8] = {0ULL,0ULL,0ULL,0ULL,0ULL,0ULL,0ULL,0ULL};
+#else
+auto size_t __38527_10_element_sizes[8] = {0UL,0UL,0UL,0UL,0UL,0UL,0UL,0UL};
+#endif
 #line 4812
 auto size_t __38533_10_total_size;
 #line 4806
+#ifndef EDG32
 (*(__38527_10_element_sizes)) = (strlen(__7_38519_64_args)); ((__38527_10_element_sizes)[1ULL]) = (strlen(__6_38519_64_args)); ((__38527_10_element_sizes)[2ULL]) = (strlen(__5_38519_64_args)); ((__38527_10_element_sizes)[3ULL]) = (strlen(__4_38519_64_args)); ((__38527_10_element_sizes)[4ULL]) = (
+#else
+(*(__38527_10_element_sizes)) = (strlen(__97_38954_64_args)); ((__38527_10_element_sizes)[1UL]) = (strlen(__96_38954_64_args)); ((__38527_10_element_sizes)[2UL]) = (strlen(__95_38954_64_args)); ((__38527_10_element_sizes)[3UL]) = (strlen(__94_38954_64_args)); ((__38527_10_element_sizes)[4UL]) = (strlen(
+#endif
 #line 4806
+#ifndef EDG32
 strlen(__3_38519_64_args)); ((__38527_10_element_sizes)[5ULL]) = (strlen(__2_38519_64_args)); ((__38527_10_element_sizes)[6ULL]) = (strlen(__1_38519_64_args));
+#else
+__93_38954_64_args)); ((__38527_10_element_sizes)[5UL]) = (strlen(__92_38954_64_args)); ((__38527_10_element_sizes)[6UL]) = (strlen(__91_38954_64_args));
+#endif
 #line 4812
+#ifndef EDG32
 __38533_10_total_size = 1ULL; {
+#else
+__38533_10_total_size = 1UL; {
+#endif
 #line 4818
+#ifndef EDG32
 auto size_t __38539_15_i; __38539_15_i = 0ULL; for (; __38539_15_i != 7ULL; ++__38539_15_i) {
+#else
+auto size_t __38539_15_i; __38539_15_i = 0UL; for (; __38539_15_i != 7UL; ++__38539_15_i) {
+#endif
 
 __38533_10_total_size += ((__38527_10_element_sizes)[__38539_15_i]);
 } }
@@ -7486,45 +7875,95 @@ return __38533_10_total_size;
 
 
 
+#ifndef EDG32
  /* COMDAT group: _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlyE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_ */ void 
+#else
+ /* COMDAT group: _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlmE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_ */ void 
+#endif
 #line 4827
+#ifndef EDG32
 _ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlyE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_( struct 
+#else
+_ZN3edg6detail26append_with_custom_reserveIZNS_16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcSA_SA_SA_SA_SA_SA_EEERKNS6_IcEEDpT_EUlmE_JSA_SA_SA_SA_SA_SA_SA_EEEvT_DpT0_( struct 
+#endif
 #line 4827
+#ifndef EDG32
 _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ __38548_67_reserve_func, 
 const char *__7_38549_67_args,  const char *__6_38549_67_args,  const char *__5_38549_67_args,  _ZN3edg12a_const_charE *__4_38549_67_args,  const char *__3_38549_67_args,  _ZN3edg12a_const_charE *__2_38549_67_args,  const char *__1_38549_67_args)
+#else
+_ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ __938983_67_reserve_func, 
+const char *__97_38984_67_args,  const char *__96_38984_67_args,  const char *__95_38984_67_args,  _ZN3edg12a_const_charE *__94_38984_67_args,  const char *__93_38984_67_args,  _ZN3edg12a_const_charE *__92_38984_67_args,  const char *__91_38984_67_args)
+#endif
 #line 4841
 { auto const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T359960336; auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE __T360306784; auto struct 
 #line 4841
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T360307472; auto _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *__T360307768; auto 
 #line 4841
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *__T360308064; auto unsigned long long __T360308360; auto _ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object *__T360308656; auto size_t __T360308952;
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE *__T9533864552; auto unsigned long __T9533864848; auto _ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object *__T9533865144; auto size_t __T360308952;
+#endif
 
+#ifndef EDG32
 auto size_t __38564_10_element_sizes[8] = {0ULL,0ULL,0ULL,0ULL,0ULL,0ULL,0ULL,0ULL};
+#else
+auto size_t __38564_10_element_sizes[8] = {0UL,0UL,0UL,0UL,0UL,0UL,0UL,0UL};
+#endif
 #line 4849
 auto size_t __38570_10_total_size;
 #line 4860
 auto struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__38581_11_backing_array;
 auto size_t __38582_10_counter;
 #line 4843
+#ifndef EDG32
 (*(__38564_10_element_sizes)) = (strlen(__7_38549_67_args)); ((__38564_10_element_sizes)[1ULL]) = (strlen(__6_38549_67_args)); ((__38564_10_element_sizes)[2ULL]) = (strlen(__5_38549_67_args)); ((__38564_10_element_sizes)[3ULL]) = (strlen(__4_38549_67_args)); ((__38564_10_element_sizes)[4ULL]) = (
+#else
+(*(__38564_10_element_sizes)) = (strlen(__97_38984_67_args)); ((__38564_10_element_sizes)[1UL]) = (strlen(__96_38984_67_args)); ((__38564_10_element_sizes)[2UL]) = (strlen(__95_38984_67_args)); ((__38564_10_element_sizes)[3UL]) = (strlen(__94_38984_67_args)); ((__38564_10_element_sizes)[4UL]) = (strlen(
+#endif
 #line 4843
+#ifndef EDG32
 strlen(__3_38549_67_args)); ((__38564_10_element_sizes)[5ULL]) = (strlen(__2_38549_67_args)); ((__38564_10_element_sizes)[6ULL]) = (strlen(__1_38549_67_args));
+#else
+__93_38984_67_args)); ((__38564_10_element_sizes)[5UL]) = (strlen(__92_38984_67_args)); ((__38564_10_element_sizes)[6UL]) = (strlen(__91_38984_67_args));
+#endif
 #line 4849
+#ifndef EDG32
 __38570_10_total_size = 1ULL; {
+#else
+__38570_10_total_size = 1UL; {
+#endif
 #line 4855
+#ifndef EDG32
 auto size_t __38576_15_i; __38576_15_i = 0ULL; for (; __38576_15_i != 7ULL; ++__38576_15_i) {
+#else
+auto size_t __38576_15_i; __38576_15_i = 0UL; for (; __38576_15_i != 7UL; ++__38576_15_i) {
+#endif
 
 __38570_10_total_size += ((__38564_10_element_sizes)[__38576_15_i]);
 } }
 
 __38581_11_backing_array = (((((__T359960336 = (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)&((((*(const struct 
 #line 4860
+#ifndef EDG32
 _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ *)&__38548_67_reserve_func)).__T359972728)->backing_array)))) , (__T359960336->n_allocated)) >= __38570_10_total_size) ? ((void)0) : (
+#else
+_ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ *)&__938983_67_reserve_func)).__T359972728)->backing_array)))) , (__T359960336->n_allocated)) >= __38570_10_total_size) ? ((void)0) : (
+#endif
 #line 4860
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlyE_clEyEs), 4954, __T359974384, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)))) , (&
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)_ZZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_ENKUlmE_clEmEs), 4954, __T9533530216, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)))) , (&
+#endif
 #line 4860
+#ifndef EDG32
 ((((*(const struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlyE_ *)&__38548_67_reserve_func)).__T359972728)->backing_array)));
 __38582_10_counter = 0ULL;
+#else
+((((*(const struct _ZZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEC1IJPKcS8_S8_S8_S8_S8_S8_EEERKNS4_IcEEDpT_EUlmE_ *)&__938983_67_reserve_func)).__T359972728)->backing_array)));
+__38582_10_counter = 0UL;
+#endif
 #line 4875
 { auto struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T360090904; auto size_t __T360091200; auto struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T360291616; auto size_t __T360291912; auto 
 #line 4875
@@ -7534,33 +7973,85 @@ _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocator
 #line 4875
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *__T360304256; auto size_t __T360304552; auto unsigned __38596_3__[8] = {0U,0U,0U,0U,0U,0U,0U,0x0U}; (*(__38596_3__)) = ((((__T360090904 = __38581_11_backing_array) , (__T360091200 = ((
 #line 4875
+#ifndef EDG32
 __38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360090904, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360090904)
+#else
+__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360090904, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360090904)
+#endif
 #line 4875
+#ifndef EDG32
 ->n_elems), __7_38549_67_args, __T360091200))) , 0x0U); ((__38596_3__)[1ULL]) = ((((__T360291616 = __38581_11_backing_array) , (__T360291912 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (
+#else
+->n_elems), __97_38984_67_args, __T360091200))) , 0x0U); ((__38596_3__)[1UL]) = ((((__T360291616 = __38581_11_backing_array) , (__T360291912 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (
+#endif
 #line 4875
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360291616, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360291616)->n_elems), __6_38549_67_args, __T360291912))) , 0x0U); 
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360291616, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360291616)->n_elems), __96_38984_67_args, __T360291912))) , 0x0U); 
+#endif
 #line 4875
+#ifndef EDG32
 ((__38596_3__)[2ULL]) = ((((__T360294144 = __38581_11_backing_array) , (__T360294440 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360294144, (((const struct 
+#else
+((__38596_3__)[2UL]) = ((((__T360294144 = __38581_11_backing_array) , (__T360294440 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360294144, (((const struct 
+#endif
 #line 4875
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360294144)->n_elems), __5_38549_67_args, __T360294440))) , 0x0U); ((__38596_3__)[3ULL]) = ((((__T360296672 = __38581_11_backing_array) , (__T360296968 = ((__38564_10_element_sizes)[(__38582_10_counter++)]
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360294144)->n_elems), __95_38984_67_args, __T360294440))) , 0x0U); ((__38596_3__)[3UL]) = ((((__T360296672 = __38581_11_backing_array) , (__T360296968 = ((__38564_10_element_sizes)[(__38582_10_counter++)])
+#endif
 #line 4875
+#ifndef EDG32
 ))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360296672, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360296672)->n_elems), __4_38549_67_args, __T360296968))) , 0x0U
+#else
+)) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360296672, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360296672)->n_elems), __94_38984_67_args, __T360296968))) , 0x0U
+#endif
 #line 4875
+#ifndef EDG32
 ); ((__38596_3__)[4ULL]) = ((((__T360299200 = __38581_11_backing_array) , (__T360299496 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360299200, (((const struct 
+#else
+); ((__38596_3__)[4UL]) = ((((__T360299200 = __38581_11_backing_array) , (__T360299496 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360299200, (((const struct 
+#endif
 #line 4875
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360299200)->n_elems), __3_38549_67_args, __T360299496))) , 0x0U); ((__38596_3__)[5ULL]) = ((((__T360301728 = __38581_11_backing_array) , (__T360302024 = ((__38564_10_element_sizes)[(__38582_10_counter++)]
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360299200)->n_elems), __93_38984_67_args, __T360299496))) , 0x0U); ((__38596_3__)[5UL]) = ((((__T360301728 = __38581_11_backing_array) , (__T360302024 = ((__38564_10_element_sizes)[(__38582_10_counter++)])
+#endif
 #line 4875
+#ifndef EDG32
 ))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360301728, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360301728)->n_elems), __2_38549_67_args, __T360302024))) , 0x0U
+#else
+)) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360301728, (((const struct _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360301728)->n_elems), __92_38984_67_args, __T360302024))) , 0x0U
+#endif
 #line 4875
+#ifndef EDG32
 ); ((__38596_3__)[6ULL]) = ((((__T360304256 = __38581_11_backing_array) , (__T360304552 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvyT_y(__T360304256, (((const struct 
+#else
+); ((__38596_3__)[6UL]) = ((((__T360304256 = __38581_11_backing_array) , (__T360304552 = ((__38564_10_element_sizes)[(__38582_10_counter++)]))) , (_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6insertIPKcEEvmT_m(__T360304256, (((const struct 
+#endif
 #line 4875
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360304256)->n_elems), __1_38549_67_args, __T360304552))) , 0x0U); }
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)__T360304256)->n_elems), __91_38984_67_args, __T360304552))) , 0x0U); }
+#endif
 #line 4881
 { __T360307472 = __38581_11_backing_array; __T360307768 = ((__T360306784 = ((_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE7an_elemE)0)) , (&__T360306784)); { __T360308952 = (__T360307472->n_elems); if (__T360308952 == (__T360307472->n_allocated)) { 
 #line 4881
+#ifndef EDG32
 _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE4growEv(__T360307472); } { __T360308064 = ((__T360307472->elems) + __T360308952); { (_ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object *)((__T360308360 = 1ULL) , ((__T360308656 = ((
+#else
+_ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE4growEv(__T360307472); } { __T9533864552 = ((__T360307472->elems) + __T360308952); { (_ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object *)((__T9533864848 = 1UL) , ((__T9533865144 = ((
+#endif
 #line 4881
+#ifndef EDG32
 _ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object *)(_ZnwyPv(__T360308360, ((void *)__T360308064))))) , (((*__T360308656) = (*((_ZN3edg13Value_for_ptrIPcEE *)((_ZN3edg13Value_for_ptrIPcEE *)__T360307768)))) , __T360308656))); } } (__T360307472->n_elems) = (__T360308952 + 1ULL); } } 
+#else
+_ZZN3edg9constructIPcJcEEEvT_DpOT0_E9an_object *)(_ZnwmPv(__T9533864848, ((void *)__T9533864552))))) , (((*__T9533865144) = (*((_ZN3edg13Value_for_ptrIPcEE *)((_ZN3edg13Value_for_ptrIPcEE *)__T360307768)))) , __T9533865144))); } } (__T360307472->n_elems) = (__T360308952 + 1UL); } } 
+#endif
 }
 #line 151 "src/pch.c"
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(void)
@@ -7610,11 +8101,23 @@ _ZN3edg47template_and_inline_function_processing_for_pchEv();
 
 _ZN3edg31perform_scheduled_routine_movesEv();
 
+#ifndef EDG32
 { if (((int)_ZN3edg9C_dialectE) == 2) { (_ZN3edg26curr_deferred_access_scopeE != (-1)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 265, __T352421048, ((
+#else
+{ if (((int)_ZN3edg9C_dialectE) == 2) { (_ZN3edg26curr_deferred_access_scopeE != (-1)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 265, __T352421048, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0))); ((_ZN3edg11scope_stackE[
+#endif
 #line 265
+#ifndef EDG32
 _ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0))); ((_ZN3edg11scope_stackE[_ZN3edg26curr_deferred_access_scopeE]).defer_access_checks) = 0U; if (((_ZN3edg11scope_stackE[_ZN3edg26curr_deferred_access_scopeE]).deferred_access_checks) != ((_ZN3edg25an_access_error_descr_ptrE)0)) { 
+#else
+_ZN3edg26curr_deferred_access_scopeE]).defer_access_checks) = 0U; if (((_ZN3edg11scope_stackE[_ZN3edg26curr_deferred_access_scopeE]).deferred_access_checks) != ((_ZN3edg25an_access_error_descr_ptrE)0)) { _ZN3edg39perform_deferred_access_checks_at_depthEi(_ZN3edg26curr_deferred_access_scopeE); } } } 
+#endif
 #line 265
+#ifndef EDG32
 _ZN3edg39perform_deferred_access_checks_at_depthEi(_ZN3edg26curr_deferred_access_scopeE); } } } ; 
+#else
+; 
+#endif
 }
 #line 298
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21write_file_section_idENS0_18a_pch_file_sectionE( enum _ZN3edg18a_pch_file_sectionE __148334_54_section)
@@ -7622,7 +8125,11 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21write_file_section_idENS0_18a_p
 
 
 {
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148334_54_section))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE); 
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148334_54_section))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE); 
+#endif
 }
 
 
@@ -7635,16 +8142,28 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21check_file_section_idENS0_18a_p
 auto enum _ZN3edg18a_pch_file_sectionE __148349_22_section_in_file;
 
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&__148349_22_section_in_file)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&__148349_22_section_in_file)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 #line 326
+#ifndef EDG32
 if (!(((int)__148349_22_section_in_file) == ((int)__148343_54_section))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 328, __T352428368, ((const char *)"check_file_section_id:"), ((
 #line 326
 const char *)"incorrect file section encountered")); } 
+#else
+if (!(((int)__148349_22_section_in_file) == ((int)__148343_54_section))) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 328, __T352428368, ((const char *)"check_file_section_id:"), ((const char *)"incorrect file section encountered")); } 
+#endif
 
 
 }
 #line 361
+#ifndef EDG32
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEy( _ZN3edg8sizeof_tE __148397_40_size_needed)
+#else
+static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEm( _ZN3edg8sizeof_tE __148397_40_size_needed)
+#endif
 
 
 
@@ -7652,14 +8171,26 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEy( _ZN3edg8si
 {
 auto _ZN3edg8sizeof_tE __148403_12_new_size;
 
+#ifndef EDG32
 __148403_12_new_size = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE + 1024ULL);
+#else
+__148403_12_new_size = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE + 1024UL);
+#endif
 
 if (__148403_12_new_size < __148397_40_size_needed) { __148403_12_new_size = __148397_40_size_needed; }
+#ifndef EDG32
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE = (_ZN3edg14realloc_bufferEPcyy(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE, __148403_12_new_size));
+#else
+_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE = (_ZN3edg14realloc_bufferEPcmm(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE, __148403_12_new_size));
+#endif
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE = __148403_12_new_size; 
 }
 #line 409
+#ifndef EDG32
 static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEy( _ZN3edg22a_file_name_buffer_ptrE __148445_60_fnbp, 
+#else
+static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEm( _ZN3edg22a_file_name_buffer_ptrE __148445_60_fnbp, 
+#endif
 _ZN3edg8sizeof_tE __148446_50_size_needed)
 
 
@@ -7668,9 +8199,17 @@ _ZN3edg8sizeof_tE __148446_50_size_needed)
 {
 auto _ZN3edg8sizeof_tE __148452_12_new_size;
 
+#ifndef EDG32
 __148452_12_new_size = ((__148445_60_fnbp->size) + 1024ULL);
+#else
+__148452_12_new_size = ((__148445_60_fnbp->size) + 1024UL);
+#endif
 if (__148452_12_new_size < __148446_50_size_needed) { __148452_12_new_size = __148446_50_size_needed; }
+#ifndef EDG32
 (__148445_60_fnbp->name) = (_ZN3edg14realloc_bufferEPcyy((__148445_60_fnbp->name), (__148445_60_fnbp->size), __148452_12_new_size));
+#else
+(__148445_60_fnbp->name) = (_ZN3edg14realloc_bufferEPcmm((__148445_60_fnbp->name), (__148445_60_fnbp->size), __148452_12_new_size));
+#endif
 (__148445_60_fnbp->size) = __148452_12_new_size; 
 }
 #line 436
@@ -7684,7 +8223,11 @@ __148479_17_result = __148472_56_file_name;
 } else  {
 if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21file_name_text_bufferE == ((_ZN3edg17a_text_buffer_ptrE)0)) {
 
+#ifndef EDG32
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21file_name_text_bufferE = (_ZN3edg17alloc_text_bufferEy(256ULL));
+#else
+_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21file_name_text_bufferE = (_ZN3edg17alloc_text_bufferEm(256UL));
+#endif
 }
 _ZN3edg25combine_dir_and_file_nameEPKcS1_PNS_13a_text_bufferE(_ZN3edg12pch_dir_nameE, __148472_56_file_name, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21file_name_text_bufferE);
 
@@ -7706,18 +8249,38 @@ auto _ZN3edg12Small_stringILj128ENS_17General_allocatorEEE __148503_17_temp_pch_
 ), ((const char *)" ("), _ZN3edg10build_dateE, ((const char *)" "), _ZN3edg10build_timeE, ((const char *)")\n"));
 
 
+#ifndef EDG32
 if (!(((size_t)(_ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6lengthEv((((const struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)&__148503_17_temp_pch_str))))) < 128ULL)) { 
+#else
+if (!(((size_t)(_ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6lengthEv((((const struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)&__148503_17_temp_pch_str))))) < 128UL)) { 
+#endif
 #line 470
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 473, __T352847752, ((const char *)"initialize_pch_id_string:"), ((const char *)"PCH ID string too long")); }
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 473, __T352847752, ((const char *)"initialize_pch_id_string:"), ((const char *)"PCH ID string too long")); }
+#endif
 
 
 
+#ifndef EDG32
 _ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcy((((const struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)&__148503_17_temp_pch_str)), 
+#else
+_ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE15write_to_bufferEPcm((((const struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)&__148503_17_temp_pch_str)), 
+#endif
 #line 474
+#ifndef EDG32
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg13pch_id_stringE, 128ULL);
+#else
+_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg13pch_id_stringE, 128UL);
+#endif
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE = ((_ZNK3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEE6lengthEv((((const struct _ZN3edg16Allocated_stringINS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEEE *)&
 #line 475
+#ifndef EDG32
 __148503_17_temp_pch_str)))) + 1ULL); { { _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEED1Ev((&(__148503_17_temp_pch_str.backing_array))); }  }
+#else
+__148503_17_temp_pch_str)))) + 1UL); { { _ZN3edg9Dyn_arrayIcNS_27Delegate_buffered_allocatorILj128ENS_17General_allocatorEE4MetaEED1Ev((&(__148503_17_temp_pch_str.backing_array))); }  }
+#endif
 }
 
 
@@ -7729,7 +8292,11 @@ static _ZN3edg15a_pch_event_ptrE _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15alloc_pch_
 auto _ZN3edg15a_pch_event_ptrE __148520_19_pep;
 
 
+#ifndef EDG32
 __148520_19_pep = ((_ZN3edg15a_pch_event_ptrE)(_ZN3edg13alloc_generalEy(56ULL)));
+#else
+__148520_19_pep = ((_ZN3edg15a_pch_event_ptrE)(_ZN3edg13alloc_generalEm(36UL)));
+#endif
 
 
 
@@ -7744,7 +8311,11 @@ case 2:
 ((__148520_19_pep->variant).ppd_kind) = _ZN3edg13ppd_not_validE;
 goto __T352549208;
 default:
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 502, __T352850552, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 502, __T352850552, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 } __T352549208:;
 (__148520_19_pep->value) = ((char *)0);
 (__148520_19_pep->position) = _ZN3edg20null_source_positionE;
@@ -7772,7 +8343,11 @@ if (((int)__148547_37_kind) == 2) {
 }
 if (__148549_21_value != ((_ZN3edg12a_const_charE *)0)) {
 
+#ifndef EDG32
 (__148557_19_pep->value) = ((char *)(_ZN3edg13alloc_generalEy(((_ZN3edg8sizeof_tE)((strlen(__148549_21_value)) + 1ULL)))));
+#else
+(__148557_19_pep->value) = ((char *)(_ZN3edg13alloc_generalEm(((_ZN3edg8sizeof_tE)((strlen(__148549_21_value)) + 1UL)))));
+#endif
 
 strcpy((__148557_19_pep->value), __148549_21_value);
 }
@@ -7800,9 +8375,13 @@ _ZN3edg12a_const_charE *__148592_20_opt_arg)
 auto _ZN3edg15a_pch_event_ptrE __148598_19_pep;
 
 ;
+#ifndef EDG32
 if (!(((int)__148589_50_kind) == 1)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 567, __T353219792, ((const char *)"add_command_line_pch_event:"), ((const char *)"invalid PCH event kind"
 #line 565
 )); }
+#else
+if (!(((int)__148589_50_kind) == 1)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 567, __T353219792, ((const char *)"add_command_line_pch_event:"), ((const char *)"invalid PCH event kind")); }
+#endif
 
 
 __148598_19_pep = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15alloc_pch_eventENS0_16a_pch_event_kindE(__148589_50_kind));
@@ -7811,7 +8390,11 @@ __148598_19_pep = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15alloc_pch_eventENS0_16a_
 if (__148592_20_opt_arg != ((_ZN3edg12a_const_charE *)0)) {
 
 
+#ifndef EDG32
 (__148598_19_pep->value) = ((char *)(_ZN3edg13alloc_generalEy(((_ZN3edg8sizeof_tE)((strlen(__148592_20_opt_arg)) + 1ULL)))));
+#else
+(__148598_19_pep->value) = ((char *)(_ZN3edg13alloc_generalEm(((_ZN3edg8sizeof_tE)((strlen(__148592_20_opt_arg)) + 1UL)))));
+#endif
 
 strcpy((__148598_19_pep->value), __148592_20_opt_arg);
 }
@@ -8038,14 +8621,25 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16pch_write_stringEPKc( _ZN3edg12
 {
 auto _ZN3edg8sizeof_tE __148903_12_length;
 if (__148896_44_str != ((_ZN3edg12a_const_charE *)0)) {
+#ifndef EDG32
 __148903_12_length = ((strlen(__148896_44_str)) + 1ULL);
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148903_12_length))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)__148896_44_str)), ((size_t)__148903_12_length), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#else
+__148903_12_length = ((strlen(__148896_44_str)) + 1UL);
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148903_12_length))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)__148896_44_str)), ((size_t)__148903_12_length), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#endif
 } else  {
 
 
+#ifndef EDG32
 __148903_12_length = 0ULL;
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148903_12_length))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+__148903_12_length = 0UL;
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148903_12_length))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 } 
 }
 
@@ -8055,14 +8649,24 @@ static char *_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_read_stringEv(void)
 {
 auto _ZN3edg8sizeof_tE __148925_12_length;
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&__148925_12_length)), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
 { if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE < __148925_12_length) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEy(((_ZN3edg8sizeof_tE)__148925_12_length)); } } ;
 if (__148925_12_length == 0ULL) {
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&__148925_12_length)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+{ if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE < __148925_12_length) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEm(((_ZN3edg8sizeof_tE)__148925_12_length)); } } ;
+if (__148925_12_length == 0UL) {
+#endif
 
 (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE[0]) = ((char)0);
 } else  {
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE), ((size_t)__148925_12_length), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE), ((size_t)__148925_12_length), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 }
 return _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE;
 }
@@ -8077,25 +8681,51 @@ auto _ZN3edg15a_pch_event_ptrE __148945_19_pep;
 auto enum _ZN3edg16a_pch_event_kindE __148946_20_dummy_pchek;
 
 for (__148945_19_pep = __148940_46_list; __148945_19_pep != ((_ZN3edg15a_pch_event_ptrE)0); __148945_19_pep = (__148945_19_pep->next)) {
+#ifndef EDG32
 (((int)(__148945_19_pep->kind)) != 0) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 913, __T353232432, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(__148945_19_pep->kind)))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+(((int)(__148945_19_pep->kind)) != 0) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 913, __T353232432, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(__148945_19_pep->kind)))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 switch ((int)(__148945_19_pep->kind)) {
 case 1:
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(((__148945_19_pep->variant).cl_option).kind)))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(((__148945_19_pep->variant).cl_option).opt_value)))), 1ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(((__148945_19_pep->variant).cl_option).kind)))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(((__148945_19_pep->variant).cl_option).opt_value)))), 1UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 goto __T353825472;
 case 2:
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&((__148945_19_pep->variant).ppd_kind)))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&((__148945_19_pep->variant).ppd_kind)))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 goto __T353825472;
 default:
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 924, __T353232432, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 924, __T353232432, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 } __T353825472:;
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16pch_write_stringEPKc(((_ZN3edg12a_const_charE *)(__148945_19_pep->value)));
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(__148945_19_pep->position)))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&(__148945_19_pep->position)))), 8UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 }
 
 __148946_20_dummy_pchek = _ZN3edg10pchek_noneE;
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148946_20_dummy_pchek))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE); 
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__148946_20_dummy_pchek))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE); 
+#endif
 }
 
 
@@ -8104,24 +8734,45 @@ static _ZN3edg9a_booleanE _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg14read_pch_eventEPN
 {
 auto _ZN3edg9a_booleanE __148980_14_result = ((_ZN3edg9a_booleanE)0);
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&(__148971_49_pep->kind))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&(__148971_49_pep->kind))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 if (((int)(__148971_49_pep->kind)) == 0) {
 
 } else  {
 __148980_14_result = ((_ZN3edg9a_booleanE)1);
 switch ((int)(__148971_49_pep->kind)) {
 case 1:
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&(((__148971_49_pep->variant).cl_option).kind))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
 if ((fread(((_ZN3edg11a_stdio_argE)(&(((__148971_49_pep->variant).cl_option).opt_value))), 1ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&(((__148971_49_pep->variant).cl_option).kind))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+if ((fread(((_ZN3edg11a_stdio_argE)(&(((__148971_49_pep->variant).cl_option).opt_value))), 1UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 goto __T353856088;
 case 2:
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&((__148971_49_pep->variant).ppd_kind))), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&((__148971_49_pep->variant).ppd_kind))), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 goto __T353856088;
 default:
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 960, __T353235912, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 960, __T353235912, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 } __T353856088:;
 (__148971_49_pep->value) = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_read_stringEv());
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&(__148971_49_pep->position))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&(__148971_49_pep->position))), 8UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 }
 return __148980_14_result;
 }
@@ -8149,7 +8800,11 @@ __149011_13_result = ((_Bool)(((int)((__149005_56_pep1->variant).ppd_kind)) == (
 __149012_13_is_include = ((_Bool)(((int)((__149005_56_pep1->variant).ppd_kind)) == 8));
 goto __T353878984;
 default:
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 991, __T353238208, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 991, __T353238208, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 } __T353878984:;
 
 if (__149011_13_result) {
@@ -8194,7 +8849,11 @@ auto time_t __149079_12_mod_time;
 if ((__149070_61_sfp->is_include_file) && ((__149070_61_sfp->full_name) != ((_ZN3edg12a_const_charE *)0))) {
 _ZN3edg26get_file_modification_timeEPKcPx((__149070_61_sfp->full_name), (&__149079_12_mod_time));
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16pch_write_stringEPKc((__149070_61_sfp->full_name));
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149079_12_mod_time))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149079_12_mod_time))), 8UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 #line 1060
 }
 if ((__149070_61_sfp->first_child_file) != ((_ZN3edg17a_source_file_ptrE)0)) {
@@ -8219,7 +8878,11 @@ auto time_t __149115_12_mod_time;
 
 _ZN3edg26get_file_modification_timeEPKcPx((__149107_75_cmfp->full_name), (&__149115_12_mod_time));
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16pch_write_stringEPKc((__149107_75_cmfp->full_name));
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149115_12_mod_time))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149115_12_mod_time))), 8UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 #line 1090
 }
 ; 
@@ -8242,7 +8905,11 @@ auto time_t __149142_12_mod_time;
 _ZN3edg26get_file_modification_timeEPKcPx(((__149138_28_midp->module_info)->resolved_file), (&__149142_12_mod_time));
 
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16pch_write_stringEPKc(((__149138_28_midp->module_info)->resolved_file));
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149142_12_mod_time))), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149142_12_mod_time))), 8UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 #line 1118
 }
 ; 
@@ -8283,7 +8950,11 @@ auto _ZN3edg10a_void_ptrE __149193_18_address; __149193_18_address = (__149186_2
 
 if (__149186_28_psvp->indirect) { __149193_18_address = (*((_ZN3edg10a_void_ptrE *)__149193_18_address)); }
 #line 1171
+#ifndef EDG32
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)__149193_18_address)), ((size_t)(__149186_28_psvp->var_size)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#else
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)__149193_18_address)), ((size_t)(__149186_28_psvp->var_size)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#endif
 }
 }
 ; 
@@ -8309,7 +8980,11 @@ auto _ZN3edg10a_void_ptrE __149228_18_address; __149228_18_address = (__149221_2
 
 if (__149221_28_psvp->indirect) { __149228_18_address = (*((_ZN3edg10a_void_ptrE *)__149228_18_address)); }
 #line 1206
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)__149228_18_address), ((size_t)(__149221_28_psvp->var_size)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)__149228_18_address), ((size_t)(__149221_28_psvp->var_size)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 }
 } 
 }
@@ -8322,14 +8997,24 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23write_mem_alloc_historyEv(void)
 
 {
 ;
+#ifndef EDG32
 fwrite(((const void *)(&_ZN3edg25size_of_mem_alloc_historyE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
 fwrite(((const void *)(&_ZN3edg30mem_alloc_history_entries_usedE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)(&_ZN3edg25size_of_mem_alloc_historyE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+fwrite(((const void *)(&_ZN3edg30mem_alloc_history_entries_usedE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 
 
+#ifndef EDG32
 (_ZN3edg30mem_alloc_history_entries_usedE >= 0L) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1223, __T353248112, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE 
 #line 1223
 *)0)));
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)_ZN3edg17mem_alloc_historyE)), ((size_t)(16ULL * ((size_t)_ZN3edg30mem_alloc_history_entries_usedE))), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#else
+(_ZN3edg30mem_alloc_history_entries_usedE >= 0L) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1223, __T353248112, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)_ZN3edg17mem_alloc_historyE)), ((size_t)(8UL * ((size_t)_ZN3edg30mem_alloc_history_entries_usedE))), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#endif
 
 
 ;
@@ -8350,15 +9035,35 @@ _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21check_file_section_idENS0_18a_pch_file_sect
 
 
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&__149279_30_new_size)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ; ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&__149279_30_new_size)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ; ;
+#endif
 
+#ifndef EDG32
 if ((fread(((void *)(&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((void *)(&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 ;
+#ifndef EDG32
 __149281_30_bytes_in_new_alloc_history = (((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE) * 16ULL);
+#else
+__149281_30_bytes_in_new_alloc_history = (((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE) * 8UL);
+#endif
 
+#ifndef EDG32
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE = ((_ZN3edg23a_mem_alloc_history_ptrE)(_ZN3edg13alloc_generalEy(__149281_30_bytes_in_new_alloc_history)));
+#else
+_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE = ((_ZN3edg23a_mem_alloc_history_ptrE)(_ZN3edg13alloc_generalEm(__149281_30_bytes_in_new_alloc_history)));
+#endif
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE), ((size_t)__149281_30_bytes_in_new_alloc_history), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE), ((size_t)__149281_30_bytes_in_new_alloc_history), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#endif
 
 ;
 
@@ -8392,7 +9097,11 @@ auto int __149347_8_i;
 for (__149347_8_i = 0; ((long)__149347_8_i) < _ZN3edg32num_of_mem_alloc_history_entriesE; ++__149347_8_i) {
 auto _ZN3edg23a_mem_alloc_history_ptrE __149350_29_mahp; __149350_29_mahp = (_ZN3edg17mem_alloc_historyE + __149347_8_i);
 _ZN3edg22seek_to_page_alignmentEP8_IO_FILE(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#ifndef EDG32
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)(__149350_29_mahp->addr))), ((size_t)(__149350_29_mahp->size)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#else
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)(__149350_29_mahp->addr))), ((size_t)(__149350_29_mahp->size)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#endif
 } 
 }
 #line 1360
@@ -8410,16 +9119,32 @@ __149406_23_mapped_file = (_ZN3edg22open_mapped_input_fileEPKcP8_IO_FILE(_ZN3edg
 _ZN3edg22free_mapped_mem_blocksEv();
 
 __149405_23_offset = ((_ZN3edg8sizeof_tE)(ftell(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)));
+#ifndef EDG32
 for (__149404_23_i = 0ULL; __149404_23_i < ((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE); ++__149404_23_i) {
+#else
+for (__149404_23_i = 0UL; __149404_23_i < ((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE); ++__149404_23_i) {
+#endif
 auto _ZN3edg23a_mem_alloc_history_ptrE __149416_29_mahp; __149416_29_mahp = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE + __149404_23_i);
+#ifndef EDG32
 __149405_23_offset = (_ZN3edg17do_page_alignmentEy(__149405_23_offset));
+#else
+__149405_23_offset = (_ZN3edg17do_page_alignmentEm(__149405_23_offset));
+#endif
 
+#ifndef EDG32
 _ZN3edg24map_input_file_to_regionENS_19a_mapped_input_fileEbyyPvPKc(__149406_23_mapped_file, ((_ZN3edg9a_booleanE)0), __149405_23_offset, (__149416_29_mahp->size), (__149416_29_mahp->addr), _ZN3edg19pch_input_file_nameE);
+#else
+_ZN3edg24map_input_file_to_regionENS_19a_mapped_input_fileEbmmPvPKc(__149406_23_mapped_file, ((_ZN3edg9a_booleanE)0), __149405_23_offset, (__149416_29_mahp->size), (__149416_29_mahp->addr), _ZN3edg19pch_input_file_nameE);
+#endif
 
 
 __149405_23_offset += (__149416_29_mahp->size);
 
+#ifndef EDG32
 _ZN3edg23record_mapped_mem_blockEPvy((__149416_29_mahp->addr), (__149416_29_mahp->size));
+#else
+_ZN3edg23record_mapped_mem_blockEPvm((__149416_29_mahp->addr), (__149416_29_mahp->size));
+#endif
 #line 1395
 }
 _ZN3edg23close_mapped_input_fileENS_19a_mapped_input_fileE(__149406_23_mapped_file); 
@@ -8431,29 +9156,61 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20write_memory_regionsEv(void)
 
 
 {
+#ifndef EDG32
 auto size_t __149476_10_mem_regions_used = 0ULL;
 auto size_t __149477_10_function_defs_used = 0ULL;
+#else
+auto size_t __9149911_10_mem_regions_used = 0UL;
+auto size_t __9149912_10_function_defs_used = 0UL;
+#endif
 ;
 
+#ifndef EDG32
 fwrite(((const void *)(&_ZN3edg9il_headerE)), 184ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)(&_ZN3edg9il_headerE)), 116UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 if (_ZN3edg26highest_used_region_numberE != 0) {
+#ifndef EDG32
 __149476_10_mem_regions_used = (((size_t)_ZN3edg26highest_used_region_numberE) + 1ULL);
+#else
+__9149911_10_mem_regions_used = (((size_t)_ZN3edg26highest_used_region_numberE) + 1UL);
+#endif
 }
 
 
+#ifndef EDG32
 fwrite(((const void *)(&_ZN3edg26highest_used_region_numberE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)_ZN3edg16mem_region_tableE)), ((size_t)(8ULL * __149476_10_mem_regions_used)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#else
+fwrite(((const void *)(&_ZN3edg26highest_used_region_numberE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)_ZN3edg16mem_region_tableE)), ((size_t)(4UL * __9149911_10_mem_regions_used)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#endif
 
 ;
+#ifndef EDG32
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.region_scope_entry))), ((size_t)(8ULL * __149476_10_mem_regions_used)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#else
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.region_scope_entry))), ((size_t)(4UL * __9149911_10_mem_regions_used)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#endif
 
 ;
 if (_ZN3edg32highest_used_function_def_numberE != 0) {
+#ifndef EDG32
 __149477_10_function_defs_used = (((size_t)_ZN3edg32highest_used_function_def_numberE) + 1ULL);
+#else
+__9149912_10_function_defs_used = (((size_t)_ZN3edg32highest_used_function_def_numberE) + 1UL);
+#endif
 }
+#ifndef EDG32
 fwrite(((const void *)(&_ZN3edg32highest_used_function_def_numberE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
 if (__149477_10_function_defs_used > 1ULL) {
 if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.function_def_table))), ((size_t)(16ULL * __149477_10_function_defs_used)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#else
+fwrite(((const void *)(&_ZN3edg32highest_used_function_def_numberE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+if (__9149912_10_function_defs_used > 1UL) {
+if ((fwrite(((const void *)((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.function_def_table))), ((size_t)(8UL * __9149912_10_function_defs_used)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); }
+#endif
 
 ;
 }
@@ -8470,37 +9227,78 @@ static void _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg19read_memory_regionsEv(void)
 
 
 {
+#ifndef EDG32
 auto size_t __149535_10_mem_regions_used = 0ULL;
 auto size_t __149536_10_function_defs_used = 0ULL;
+#else
+auto size_t __9149970_10_mem_regions_used = 0UL;
+auto size_t __9149971_10_function_defs_used = 0UL;
+#endif
 
 ;
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg21check_file_section_idENS0_18a_pch_file_sectionE(_ZN3edg18pfs_memory_regionsE);
 
+#ifndef EDG32
 if ((fread(((void *)(&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg18il_header_from_pchE)), 184ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ; ;
+#else
+if ((fread(((void *)(&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg18il_header_from_pchE)), 116UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ; ;
+#endif
 
 
 
+#ifndef EDG32
 if ((fread(((void *)(&_ZN3edg26highest_used_region_numberE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((void *)(&_ZN3edg26highest_used_region_numberE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 
 
 _ZN3edg29ensure_mem_region_table_spaceEi(_ZN3edg26highest_used_region_numberE);
 if (_ZN3edg26highest_used_region_numberE != 0) {
+#ifndef EDG32
 __149535_10_mem_regions_used = (((size_t)_ZN3edg26highest_used_region_numberE) + 1ULL);
+#else
+__9149970_10_mem_regions_used = (((size_t)_ZN3edg26highest_used_region_numberE) + 1UL);
+#endif
 }
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)_ZN3edg16mem_region_tableE), ((size_t)(8ULL * __149535_10_mem_regions_used)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)_ZN3edg16mem_region_tableE), ((size_t)(4UL * __9149970_10_mem_regions_used)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#endif
 
 ;
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.region_scope_entry)), ((size_t)(8ULL * __149535_10_mem_regions_used)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.region_scope_entry)), ((size_t)(4UL * __9149970_10_mem_regions_used)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#endif
 
 ;
+#ifndef EDG32
 if ((fread(((void *)(&_ZN3edg32highest_used_function_def_numberE)), 4ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((void *)(&_ZN3edg32highest_used_function_def_numberE)), 4UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 if (_ZN3edg32highest_used_function_def_numberE != 0) {
+#ifndef EDG32
 __149536_10_function_defs_used = (((size_t)_ZN3edg32highest_used_function_def_numberE) + 1ULL);
+#else
+__9149971_10_function_defs_used = (((size_t)_ZN3edg32highest_used_function_def_numberE) + 1UL);
+#endif
 }
+#ifndef EDG32
 if (__149536_10_function_defs_used > 1ULL) {
+#else
+if (__9149971_10_function_defs_used > 1UL) {
+#endif
 
 _ZN3edg31ensure_function_def_table_spaceEi(_ZN3edg32highest_used_function_def_numberE);
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.function_def_table)), ((size_t)(16ULL * __149536_10_function_defs_used)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(_ZN3edg9il_headerE.function_def_table)), ((size_t)(8UL * __9149971_10_function_defs_used)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); }
+#endif
 
 ;
 }
@@ -8522,12 +9320,20 @@ auto long __149603_9_flag_position;
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20open_pch_output_fileEv();
 _ZN3edg11pch_messageENS_13an_error_codeEPKc(_ZN3edg15ec_creating_pchE, ((_ZN3edg12a_const_charE *)(_ZN3edg16format_file_nameEPKc(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg13pch_file_nameE))));
 #line 1581
+#ifndef EDG32
 if ((fwrite(((const void *)(&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg13pch_id_stringE)), ((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#else
+if ((fwrite(((const void *)(&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg13pch_id_stringE)), ((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
+#endif
 
 
 
 __149603_9_flag_position = (ftell(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE));
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149602_13_is_complete))), 1ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149602_13_is_complete))), 1UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16pch_write_stringEPKc((_ZN3edg21get_working_directoryEv()));
 
@@ -8553,7 +9359,11 @@ _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20write_memory_regionsEv();
 
 if ((fseek(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE, ((long)__149603_9_flag_position), 0)) != 0) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_write_errorEv(); } ;
 __149602_13_is_complete = ((_ZN3edg9a_booleanE)1);
+#ifndef EDG32
 fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149602_13_is_complete))), 1ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#else
+fwrite(((const void *)((_ZN3edg11a_stdio_argE)(&__149602_13_is_complete))), 1UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
+#endif
 fclose(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE);
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12f_pch_outputE = ((FILE *)0);
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg31precompiled_header_file_createdE = ((_ZN3edg9a_booleanE)1); 
@@ -8563,27 +9373,47 @@ void _ZN3edg27generate_precompiled_headerEv(void)
 #line 1719
 { auto _ZN3edg9a_booleanE __T354251600;
 ;
+#ifndef EDG32
 (_ZN3edg28header_stop_position_pendingE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1721, __T354151680, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#else
+(_ZN3edg28header_stop_position_pendingE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1721, __T354151680, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 if (((__T354251600 = ((_ZN3edg9a_booleanE)1)) , ((_ZN3edg22cannot_create_pch_fileE) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : ((!(_ZN3edg34next_token_is_top_level_decl_startE)) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : ((_ZN3edg32num_macro_invocations_in_processE != 0) ? ((void
 #line 1722
 )(__T354251600 = ((_ZN3edg9a_booleanE)0))) : ((_ZN3edg17depth_scope_stackE != 0) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : (((_ZN3edg11macro_depthE != 0UL) || (_ZN3edg17pp_if_stack_depthE != (-1L))) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : (((_Bool)(((
 #line 1722
 _ZN3edg19diagnostic_countersE.total).errors) > 0UL)) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : (((_ZN3edg11scope_stackE[0]).name_linkage_is_explicit) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : ((((_ZN3edg21curr_il_region_numberE == 1) ? ((void)0) : (
 #line 1722
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1694, __T354149640, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)))) , ((_ZN3edg16depth_stmt_stackE == (-1)) ? ((void)0) : (
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1694, __T354149640, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)))) , ((_ZN3edg16depth_stmt_stackE == (-1)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1695, __T354149640, ((
+#endif
 #line 1722
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1695, __T354149640, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0))))) , ((_ZN3edg16decl_seq_counterE < 1U) ? ((void)(
+#else
+_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0))))) , ((_ZN3edg16decl_seq_counterE < 1U) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : ((((_ZN3edg9il_headerE.primary_source_file)->first_child_file) == ((_ZN3edg17a_source_file_ptrE)0)) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0
+#endif
 #line 1722
+#ifndef EDG32
 __T354251600 = ((_ZN3edg9a_booleanE)0))) : ((((_ZN3edg9il_headerE.primary_source_file)->first_child_file) == ((_ZN3edg17a_source_file_ptrE)0)) ? ((void)(__T354251600 = ((_ZN3edg9a_booleanE)0))) : ((void)0)))))))))))) , __T354251600) { auto _ZN3edg9a_booleanE __T354268504;
+#else
+))) : ((void)0)))))))))))) , __T354251600) { auto _ZN3edg9a_booleanE __T354268504;
+#endif
 
 
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg40prepare_to_write_precompiled_header_fileEv();
 
 
 
+#ifndef EDG32
 (_ZN3edg34next_token_is_top_level_decl_startE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1729, __T354151680, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0
 #line 1729
 )));
+#else
+(_ZN3edg34next_token_is_top_level_decl_startE) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1729, __T354151680, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 #line 1735
 if (((__T354268504 = ((_ZN3edg9a_booleanE)1)) , ((_ZN3edg22cannot_create_pch_fileE) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0))) : ((!(_ZN3edg34next_token_is_top_level_decl_startE)) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0))) : ((_ZN3edg32num_macro_invocations_in_processE != 0) ? ((void
 #line 1735
@@ -8591,11 +9421,23 @@ if (((__T354268504 = ((_ZN3edg9a_booleanE)1)) , ((_ZN3edg22cannot_create_pch_fil
 #line 1735
 _ZN3edg19diagnostic_countersE.total).errors) > 0UL)) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0))) : (((_ZN3edg11scope_stackE[0]).name_linkage_is_explicit) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0))) : ((((_ZN3edg21curr_il_region_numberE == 1) ? ((void)0) : (
 #line 1735
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1694, __T354149640, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)))) , ((_ZN3edg16depth_stmt_stackE == (-1)) ? ((void)0) : (
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1694, __T354149640, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)))) , ((_ZN3edg16depth_stmt_stackE == (-1)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1695, __T354149640, ((
+#endif
 #line 1735
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1695, __T354149640, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0))))) , ((_ZN3edg16decl_seq_counterE < 1U) ? ((void)(
+#else
+_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0))))) , ((_ZN3edg16decl_seq_counterE < 1U) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0))) : ((((_ZN3edg9il_headerE.primary_source_file)->first_child_file) == ((_ZN3edg17a_source_file_ptrE)0)) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0
+#endif
 #line 1735
+#ifndef EDG32
 __T354268504 = ((_ZN3edg9a_booleanE)0))) : ((((_ZN3edg9il_headerE.primary_source_file)->first_child_file) == ((_ZN3edg17a_source_file_ptrE)0)) ? ((void)(__T354268504 = ((_ZN3edg9a_booleanE)0))) : ((void)0)))))))))))) , __T354268504) {
+#else
+))) : ((void)0)))))))))))) , __T354268504) {
+#endif
 
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg29write_precompiled_header_fileEv();
 }
@@ -8656,8 +9498,13 @@ auto _ZN3edg9a_booleanE __149843_13_is_complete = ((_ZN3edg9a_booleanE)0);
 
 
 
+#ifndef EDG32
 { if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE < (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE + 1ULL)) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEy(((_ZN3edg8sizeof_tE)(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE + 1ULL))); } } ;
 if (!((fread(((_ZN3edg11a_stdio_argE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE), ((size_t)((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE)), 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) == 1ULL))
+#else
+{ if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE < (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE + 1UL)) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17expand_pch_bufferEm(((_ZN3edg8sizeof_tE)(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE + 1UL))); } } ;
+if (!((fread(((_ZN3edg11a_stdio_argE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE), ((size_t)((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg20pch_id_string_lengthE)), 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) == 1UL))
+#endif
 {
 
 } else  {
@@ -8671,7 +9518,11 @@ __149842_13_match = ((_ZN3edg9a_booleanE)1);
 if (!(__149842_13_match)) {
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15mismatch_reasonE = _ZN3edg19ec_invalid_pch_fileE;
 }
+#ifndef EDG32
 if (!((fread(((_ZN3edg11a_stdio_argE)(&__149843_13_is_complete)), 1ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) == 1ULL)) {
+#else
+if (!((fread(((_ZN3edg11a_stdio_argE)(&__149843_13_is_complete)), 1UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) == 1UL)) {
+#endif
 
 __149843_13_is_complete = ((_ZN3edg9a_booleanE)0);
 }
@@ -8732,7 +9583,11 @@ __149916_11_file_name = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15pch_read_stringEv(
 
 if (((int)(*__149916_11_file_name)) == 0) { goto __T354336216; }
 
+#ifndef EDG32
 if ((fread(((_ZN3edg11a_stdio_argE)(&__149917_12_time_from_file)), 8ULL, 1ULL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#else
+if ((fread(((_ZN3edg11a_stdio_argE)(&__149917_12_time_from_file)), 8UL, 1UL, _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg11f_pch_inputE)) != 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg12bad_pch_fileEv(); } ;
+#endif
 if ((!(_ZN3edg26get_file_modification_timeEPKcPx(((_ZN3edg12a_const_charE *)__149916_11_file_name), (&__149918_12_curr_time)))) || (__149917_12_time_from_file != __149918_12_curr_time))
 {
 
@@ -8822,13 +9677,21 @@ goto __T354370968;
 }
 switch ((int)(__149991_16_event.kind)) {
 case 1:
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1990, __T354161392, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1990, __T354161392, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 goto __T354375792;
 case 2:
 __150006_15_is_define = ((_Bool)(((int)((__149991_16_event.variant).ppd_kind)) == 9));
 goto __T354375792;
 default:
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 1996, __T354161392, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 1996, __T354161392, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 } __T354375792:;
 if (__150006_15_is_define) {
 
@@ -8977,9 +9840,17 @@ auto _ZN3edg8sizeof_tE __150214_18_file_name_length; __150214_18_file_name_lengt
 __150136_21_best_result_so_far = (__150153_21_last_matching_event->position);
 
 
+#ifndef EDG32
 { if ((_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.size) < (__150214_18_file_name_length + 1ULL)) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEy((&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE), ((_ZN3edg8sizeof_tE)(
+#else
+{ if ((_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.size) < (__150214_18_file_name_length + 1UL)) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEm((&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE), ((_ZN3edg8sizeof_tE)(
+#endif
 #line 2182
+#ifndef EDG32
 __150214_18_file_name_length + 1ULL))); } } ;
+#else
+__150214_18_file_name_length + 1UL))); } } ;
+#endif
 strcpy((_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.name), __150135_18_file_name);
 
 
@@ -8999,7 +9870,11 @@ _ZN3edg14pos_st_warningENS_13an_error_codeEPNS_17a_source_positionEPKc(_ZN26_INT
 } __T354431104:; } __T354430568:;
 if (__150138_14_result) {
 
+#ifndef EDG32
 _ZN3edg19pch_input_file_nameE = ((_ZN3edg12a_const_charE *)((char *)(_ZN3edg13alloc_generalEy((((_ZN3edg8sizeof_tE)(strlen(((const char *)(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.name))))) + 1ULL)))));
+#else
+_ZN3edg19pch_input_file_nameE = ((_ZN3edg12a_const_charE *)((char *)(_ZN3edg13alloc_generalEm((((_ZN3edg8sizeof_tE)(strlen(((const char *)(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.name))))) + 1UL)))));
+#endif
 
 strcpy(((char *)_ZN3edg19pch_input_file_nameE), ((const char *)(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.name)));
 }
@@ -9044,13 +9919,21 @@ _ZN3edg22take_next_scope_numberEv();
 }
 }
 
+#ifndef EDG32
 ((_ZN3edg33curr_translation_unit_stack_entryE->next) == ((_ZN3edg34a_translation_unit_stack_entry_ptrE)0)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 2265, __T354170384
 #line 2265
 , ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#else
+((_ZN3edg33curr_translation_unit_stack_entryE->next) == ((_ZN3edg34a_translation_unit_stack_entry_ptrE)0)) ? ((void)0) : (_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 2265, __T354170384, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0)));
+#endif
 
 _ZN3edg23fix_up_translation_unitEPNS_18a_translation_unitE(_ZN3edg21curr_translation_unitE);
 
+#ifndef EDG32
 memset(((void *)((char *)((_ZN3edg27curr_stop_token_stack_entryE->stop_tokens)))), 0, 453ULL);
+#else
+memset(((void *)((char *)((_ZN3edg27curr_stop_token_stack_entryE->stop_tokens)))), 0, 453UL);
+#endif
 
 
 
@@ -9110,7 +9993,11 @@ __150367_33_import_flags |= 16U;
 
 if (((int)(_ZN3edg20import_metadata_fileEPKcjPb((__150362_29_cmfp->full_name), __150367_33_import_flags, (&__150363_29_is_duplicate)))) != ((int)(__150362_29_cmfp->assembly_index)))
 {
+#ifndef EDG32
 _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 2343, __T354173032, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#else
+_ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 2343, __T354173032, ((_ZN3edg12a_const_charE *)0), ((_ZN3edg12a_const_charE *)0));
+#endif
 }
 __150362_29_cmfp = (__150362_29_cmfp->next);
 }
@@ -9137,8 +10024,13 @@ auto char *__150401_11_name_with_dir;
 
 _ZN3edg19pch_input_file_nameE = (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg19build_pch_file_nameEPKc(_ZN3edg19pch_input_file_nameE));
 
+#ifndef EDG32
 __150400_14_size = ((strlen(_ZN3edg19pch_input_file_nameE)) + 1ULL);
 __150401_11_name_with_dir = (strcpy(((char *)(_ZN3edg13alloc_generalEy(__150400_14_size))), _ZN3edg19pch_input_file_nameE));
+#else
+__150400_14_size = ((strlen(_ZN3edg19pch_input_file_nameE)) + 1UL);
+__150401_11_name_with_dir = (strcpy(((char *)(_ZN3edg13alloc_generalEm(__150400_14_size))), _ZN3edg19pch_input_file_nameE));
+#endif
 _ZN3edg19pch_input_file_nameE = ((_ZN3edg12a_const_charE *)__150401_11_name_with_dir);
 }
 if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg19open_pch_input_fileEPKc(_ZN3edg19pch_input_file_nameE)) {
@@ -9173,7 +10065,11 @@ _ZN3edg27curr_stop_token_stack_entryE = ((_ZN3edg28a_stop_token_stack_entry_ptrE
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg19read_memory_regionsEv();
 if (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE != ((_ZN3edg23a_mem_alloc_history_ptrE)0)) {
 
+#ifndef EDG32
 _ZN3edg12free_generalEPvy(((_ZN3edg10a_void_ptrE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE), (((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE) * 16ULL));
+#else
+_ZN3edg12free_generalEPvm(((_ZN3edg10a_void_ptrE)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg17new_alloc_historyE), (((size_t)_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg25new_alloc_history_entriesE) * 8UL));
+#endif
 
 
 }
@@ -9250,9 +10146,13 @@ void _ZN3edg28register_pch_saved_variablesEPNS_20a_pch_saved_variableE( _ZN3edg2
 
 
 {
+#ifndef EDG32
 if (!(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg27num_of_saved_variable_listsE < 64)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"src/pch.c"), 2497, __T354178968, ((const char *)"register_pch_saved_variables:"
 #line 2494
 ), ((const char *)"too many saved variable lists")); }
+#else
+if (!(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg27num_of_saved_variable_listsE < 64)) { _ZN3edg16assertion_failedEPKciS1_S1_S1_(((const char *)"pch.c"), 2497, __T354178968, ((const char *)"register_pch_saved_variables:"), ((const char *)"too many saved variable lists")); }
+#endif
 
 
 
@@ -9304,12 +10204,22 @@ void _ZN3edg17pch_one_time_initEv(void)
 
 
 {
+#ifndef EDG32
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE = ((char *)(_ZN3edg22alloc_resizable_bufferEy(2048ULL)));
 _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE = 2048ULL;
+#else
+_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg10pch_bufferE = ((char *)(_ZN3edg22alloc_resizable_bufferEm(2048UL)));
+_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg15size_pch_bufferE = 2048UL;
+#endif
 
 (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.name) = ((char *)0);
+#ifndef EDG32
 (_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.size) = 0ULL;
 { if ((_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.size) < 1ULL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEy((&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE), 1ULL); } } ; 
+#else
+(_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.size) = 0UL;
+{ if ((_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE.size) < 1UL) { _ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg23expand_file_name_bufferEPNS0_18a_file_name_bufferEm((&_ZN26_INTERNAL_5_pch_c_c5d1fc0a3edg16file_name_bufferE), 1UL); } } ; 
+#endif
 }
 
 
