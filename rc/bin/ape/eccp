@@ -279,7 +279,7 @@ while(! ~ $#args 0) {
 		sources = ($sources $a)
 	case *.c
 		cfiles = ($cfiles $a)
-	case *.o *.a *.[1-9kqv]
+	case *.o *.a *.[1-9jkqv]
 		# ***THE PLAN 9 OBJECT SUFFIXES, NOT JUST `.o'.***  `6' for
 		# amd64, `8' for 386, `5' for arm, and so on across the ten
 		# compilers `[1-9kqv]c'.  Written as a class rather than as
