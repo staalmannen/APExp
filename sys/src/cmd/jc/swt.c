@@ -267,6 +267,7 @@ void	zname(Biobuf*, Sym*, int);
 char*	zaddr(char*, Adr*, int);
 void	zwrite(Biobuf*, Prog*, int, int);
 void	outhist(Biobuf*);
+static int indata;
 
 void
 zwrite(Biobuf *b, Prog *p, int sf, int st)
@@ -280,7 +281,9 @@ zwrite(Biobuf *b, Prog *p, int sf, int st)
 	bf[4] = p->lineno>>16;
 	bf[5] = p->lineno>>24;
 	bp = zaddr(bf+6, &p->from, sf);
+	indata = p->as == ADATA;	/* jl adds 64 bits to an address there */
 	bp = zaddr(bp, &p->to, st);
+	indata = 0;
 	Bwrite(b, bf, bp-bf);
 }
 
@@ -469,7 +472,7 @@ zaddr(char *bp, Adr *a, int s)
 	t = a->type;
 	if((vlong)(int)a->offset != a->offset)
 	if(t == D_OREG || t == D_CONST) {
-		if(t == D_OREG || a->sym != S)
+		if(t == D_OREG || a->sym != S && !indata)
 			diag(Z, "offset does not fit in 32 bits: %D", a);
 		else
 			t = D_VCONST;

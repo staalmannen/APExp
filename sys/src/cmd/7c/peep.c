@@ -8,6 +8,8 @@ Reg* findinc(Reg *r, Reg *r2, Adr *v);
 static void
 storeprop(int as, Adr *a, Adr *v, Reg *r);
 
+static int	storewidth(int);
+
 static void
 swapprog(Prog *p1, Prog *p2)
 {
@@ -119,9 +121,40 @@ isu32op(Prog *p)
 	return 0;
 }
 
+/*
+ * the operand of p that is in memory, or nil
+ */
+static Adr*
+memadr(Prog *p)
+{
+	switch(p->to.type){
+	case D_OREG:
+	case D_ROFF:
+	case D_XPRE:
+	case D_XPOST:
+		return &p->to;
+	}
+	switch(p->from.type){
+	case D_OREG:
+	case D_ROFF:
+	case D_XPRE:
+	case D_XPOST:
+		return &p->from;
+	}
+	return nil;
+}
+
+/*
+ * May p2 be done before p1, as far as p1 goes?  Asked both ways round.
+ * What one stores the other may not touch, load or store: a store to
+ * b-4(SP) was held to have nothing to do with a load of 8 bytes at b-8(SP),
+ * and two stores through pointers were not compared at all.
+ */
 static int
 independent(Prog *p1, Prog *p2)
 {
+	Adr *a1, *a2;
+
 	switch(p1->as){
 	case ACMP:
 	case ACMPW:
@@ -141,56 +174,33 @@ independent(Prog *p1, Prog *p2)
 		return 0;
 	}
 
+	a1 = memadr(p1);
+	a2 = memadr(p2);
+	if(a1 != nil && (a1->type == D_XPRE || a1->type == D_XPOST))
+		return 0;
+	if(a2 != nil && (a2->type == D_XPRE || a2->type == D_XPOST))
+		return 0;
+
 	if(regtyp(&p1->to)){
 		if(!copyu(p2, &p1->to, A))
 			return 1;
 		return 0;
 	}
 
-	if(p2->from.type == D_CONST || p2->from.type == D_FCONST)
+	if(a1 != &p1->to)
+		return 0;		/* not a store: assume not independent */
+	if(a2 == nil)
 		return 1;
-
-	if(p1->to.type == D_OREG){
-		int w;
-
-		if(p2->from.type != D_OREG)
-			return 1;
-
-		switch(p1->as){
-		default:
-			return 0;
-		case AMOV:
-		case AFMOVD:
-			w = 8;
-			break;
-		case AMOVW:
-		case AMOVWU:
-		case AFMOVS:
-			w = 4;
-			break;
-		case AMOVH:
-		case AMOVHU:
-			w = 2;
-			break;
-		case AMOVB:
-		case AMOVBU:
-			w = 1;
-			break;
-		}
-
-		if(p1->to.reg != REGSP && p1->to.name <= D_NONE)
-			return 0;
-		if(p2->from.reg != REGSP && p2->from.name <= D_NONE)
-			return 0;
-
-		if(p1->to.name != p2->from.name
-		|| p1->to.reg != p2->from.reg
-		|| abs(p1->to.offset - p2->from.offset) >= w)
-			return 1;
-	}
-
-	/* assume not independent */
-	return 0;
+	if(a1->type != D_OREG || a2->type != D_OREG)
+		return 0;
+	if(a1->reg != REGSP && a1->name <= D_NONE)
+		return 0;
+	if(a2->reg != REGSP && a2->name <= D_NONE)
+		return 0;
+	if(a1->name != a2->name || a1->reg != a2->reg)
+		return 1;
+	return a1->offset + storewidth(p1->as) <= a2->offset
+		|| a2->offset + storewidth(p2->as) <= a1->offset;
 }
 
 void

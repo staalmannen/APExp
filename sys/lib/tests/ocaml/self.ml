@@ -4,20 +4,26 @@ exception E of int
 module M = Map.Make(String)
 let rec fib n = if n < 2 then n else fib (n-1) + fib (n-2)
 let rec even n = n = 0 || odd (n-1) and odd n = n <> 0 && even (n-1)
+(* an int has 31 bits on 386, where a longer literal does not compile *)
+let w64 = Sys.word_size = 64
+let big = int_of_string
 let () =
-  check "int size" (Sys.int_size = 63 && Sys.word_size = 64);
-  check "max_int" (string_of_int max_int = "4611686018427387903");
-  check "mul" (2000000 * 2000000 = 4000000000000);
-  check "shift" ((1 lsl 40) asr 38 = 4 && (-1) lsr 1 = max_int);
-  check "div" (-7000000000000 / 7 = -1000000000000 && -7 mod 3 = -1);
+  check "int size" (Sys.int_size = Sys.word_size - 1);
+  check "max_int" (string_of_int max_int = if w64 then "4611686018427387903" else "1073741823");
+  check "mul" (20000 * 20000 = 400000000);
+  check "mul 64" (not w64 || 2000000 * 2000000 = big "4000000000000");
+  check "shift" ((1 lsl 20) asr 18 = 4 && (-1) lsr 1 = max_int);
+  check "shift 64" (not w64 || (1 lsl 40) asr 38 = 4);
+  check "div" (-700000000 / 7 = -100000000 && -7 mod 3 = -1);
+  check "div 64" (not w64 || big "-7000000000000" / 7 = big "-1000000000000");
   check "int64" (Int64.to_string (Int64.shift_left 1L 62) = "4611686018427387904");
   check "int32" (Int32.to_string (Int32.add Int32.max_int 1l) = "-2147483648");
-  check "nativeint" (Nativeint.size = 64);
-  check "printf" (Printf.sprintf "%d %x %s %5.2f %Ld" (-5) 0xffffffffff "x" 3.14159 (-9L)
-    = "-5 ffffffffff x  3.14 -9");
+  check "nativeint" (Nativeint.size = Sys.word_size);
+  check "printf" (Printf.sprintf "%d %x %s %5.2f %Ld" (-5) 0xfffffff "x" 3.14159 (-9L)
+    = "-5 fffffff x  3.14 -9");
   check "float" (float_of_string "0x1.8p1" = 3.0 && string_of_float 1e100 = "1e+100");
   check "float bits" (Int64.bits_of_float 1.0 = 0x3FF0000000000000L);
-  check "trunc" (int_of_float 1e15 = 1000000000000000);
+  check "trunc" (int_of_float 1e9 = 1000000000);
   check "nan" (nan <> nan && compare nan nan = 0);
   check "fib" (fib 24 = 46368);
   check "closures" (even 100000);

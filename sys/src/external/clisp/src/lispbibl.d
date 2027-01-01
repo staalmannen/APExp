@@ -206,6 +206,11 @@
   #if defined(__x86_64__) || defined(__amd64__)
     #define AMD64
   #endif
+  #if defined(__aarch64__) || (defined(__riscv) && __riscv_xlen == 64)
+    /* APExp: what AMD64 says without gcc is true of these: 64 bits, little
+     endian, addresses below 2^48, no assembly, a call stack that grows down. */
+    #define AMD64
+  #endif
   #ifdef __s390__
     #define S390
   #endif

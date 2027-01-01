@@ -182,12 +182,14 @@ configure:V:
 		root=`{cd $APEXPROOT; pwd}
 		srcroot=`{cd $CLISPSRC; pwd}
 		here=`{pwd}
-		if (~ $objtype arm64 riscv64 spim) {
+		if (~ $objtype spim) {
 			echo 'CLISP upstream does not support the 9front '$objtype' target yet'
 			exit 1
 		}
 		ARCHDEF=()
 		if (~ $objtype amd64)        ARCHDEF='-D__x86_64__'
+		if (~ $objtype arm64)        ARCHDEF='-D__aarch64__'
+		if (~ $objtype riscv64)      ARCHDEF=('-D__riscv' '-D__riscv_xlen=64')
 		if (~ $objtype 386)          ARCHDEF=('-D__i386__' '-DNO_ASM' '-DNO_ARI_ASM')
 		if (~ $objtype arm)          ARCHDEF='-D__arm__'
 		if (~ $objtype mips)         ARCHDEF='-D__mips__'
@@ -307,6 +309,8 @@ lisprun:V: configure
 		here=`{pwd}
 		ARCHDEF=()
 		if (~ $objtype amd64)        ARCHDEF='-D__x86_64__'
+		if (~ $objtype arm64)        ARCHDEF='-D__aarch64__'
+		if (~ $objtype riscv64)      ARCHDEF=('-D__riscv' '-D__riscv_xlen=64')
 		if (~ $objtype 386)          ARCHDEF=('-D__i386__' '-DNO_ASM' '-DNO_ARI_ASM')
 		if (~ $objtype arm)          ARCHDEF='-D__arm__'
 		if (~ $objtype mips)         ARCHDEF='-D__mips__'
@@ -509,7 +513,7 @@ install:V: build
 
 installall:V:
 	for (objtype in $CPUS) @{
-		if (~ $objtype arm64 riscv64 spim)
+		if (~ $objtype spim)
 			echo '---- clisp skipped for' $objtype '----'
 		if not
 			mk $MKFLAGS install

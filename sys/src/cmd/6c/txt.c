@@ -1205,6 +1205,8 @@ print("botch in doindex\n");
 void
 gins(int a, Node *f, Node *t)
 {
+	Node nod, nod1;
+	vlong v;
 
 	if(f != Z && f->op == OINDEX)
 		doindex(f, a == AMOVL || a == ALEAL
@@ -1223,6 +1225,22 @@ gins(int a, Node *f, Node *t)
 		naddr(t, &p->to);
 	if(debug['g'])
 		print("%P\n", p);
+	/*
+	 * &a[i] and more than 32 bits, as a tag at bit 48: no instruction
+	 * has room for it, and 6l says so; add it
+	 */
+	if(a == ALEAQ && t != Z && t->op == OREGISTER
+	&& (vlong)(int)p->from.offset != p->from.offset) {
+		v = p->from.offset;
+		p->from.offset = 0;
+		nod = *nodconst(0);
+		nod.type = types[TVLONG];
+		nod.vconst = v;
+		regalloc(&nod1, &nod, Z);
+		gins(AMOVQ, &nod, &nod1);
+		gins(AADDQ, &nod1, t);
+		regfree(&nod1);
+	}
 }
 
 void

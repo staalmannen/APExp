@@ -1,5 +1,5 @@
 #define OCAML_OS_TYPE "Unix"
-#define OCAML_STDLIB_DIR "/sys/lib/ocaml"
+/* OCAML_STDLIB_DIR is in m.h: the library has archives and m.h in it */
 /*
  * APE has a conforming <stdint.h>, so ocaml must not define the C99
  * types itself.  config.h's fallback is guarded `#ifndef HAS_STDINT_H`
