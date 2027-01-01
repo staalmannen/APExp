@@ -8,15 +8,23 @@ APEXPROOT=../../../../..
 # The build runs the ocamlrun and ocamlyacc it makes.  A cross build makes them
 # too, and runs those of this machine: install that ocaml first (occonfig).
 # Bytecode is the same everywhere.
+#
+# The recipes and make-version-header.rc are written for APExp's sed, in which
+# \( \) is a group.  A plain `mk install' finds the system's, so the programs
+# installed so far go in front, as in apexp-sh.
 
 BUILD=build-$objtype
 MKFILES=mkfile.runtime lex/mkfile stdlib/mkfile otherlibs/unix/mkfile otherlibs/str/mkfile
 HOSTBIN=$APEXPROOT/$cputype/bin/ape
 
 all:V: stage
+	rfork n
+	bind -b $HOSTBIN /bin
 	cd $BUILD && mk $MKFLAGS all
 
 install:V: stage
+	rfork n
+	bind -b $HOSTBIN /bin
 	cd $BUILD && mk $MKFLAGS install
 
 stage:V:
