@@ -1,0 +1,69 @@
+#!/bin/sh
+# arm64-boot KERNEL.u ROOT U9FS: 9front's own arm64 kernel in QEMU, its root
+# served from the directory ROOT on this machine.  docs/notes/local-9front.md
+# says how KERNEL.u and ROOT are made.  Run it as root: u9fs does a chroot, and
+# the kernel looks for port 564.
+#
+# The console's output is $W/log.  ROOT/usr/glenda/spool/NAME.rc is run when
+# there is a NAME.go; the output is NAME.log.
+#
+# 9front starts this kernel with u-boot.  Here QEMU puts it where it belongs, and
+# its device tree at 0x40000000, for which it takes 1 MB.  plan9.ini has its place
+# in there, so a few instructions copy it once the machine runs.
+set -e
+[ $# = 3 ] || { echo "usage: arm64-boot 9qemu.u root u9fs" >&2; exit 2; }
+K=$(realpath "$1") R=$(realpath "$2") U=$(realpath "$3")
+W=${W:-/tmp/arm64-9}; mkdir -p "$W" "$R/etc" "$R/usr/glenda/lib" "$R/usr/glenda/spool"; cd "$W"
+echo 'glenda:x:0:0::/:/bin/sh' >"$R/etc/passwd"
+echo 'glenda:x:0:glenda' >"$R/etc/group"
+echo 'passwd: files' >"$R/etc/nsswitch.conf"
+cat >"$R/usr/glenda/lib/profile" <<'E'
+fn w{ cd /usr/glenda/spool; while(){ for(i in `{ls *.go >[2]/dev/null}){ b=`{basename $i .go}; rm $i; rc $b.rc >$b.log >[2=1] </dev/null & }; sleep 1 } }
+ip/ipconfig loopback /dev/null 127.1
+echo PROFILE
+rfork e
+w &
+while() sleep 3600
+E
+
+python3 - "$K" <<'P'
+import struct, sys
+b = open(sys.argv[1], 'rb').read()
+assert b[:4] == b'\x27\x05\x19\x56', 'not a uImage'
+open('raw', 'wb').write(b[64:])
+open('ini', 'wb').write(b'''console=0
+nobootprompt=tcp
+fs=10.0.2.2
+auth=10.0.2.2
+user=glenda
+'''.ljust(512, b'\0'))
+mov = lambda r, v, s=0: 0xd2800000 | s << 21 | v << 5 | r
+open('stub', 'wb').write(struct.pack('<9I',
+	mov(1, 0x4800, 1), mov(2, 0x4001, 1), mov(3, 64),
+	0xf8408424, 0xf8008444, 0xf1000463, 0x54ffffa1,	# copy 64 * 8 bytes
+	mov(5, 0x4010, 1), 0xd61f00a0))			# the kernel
+P
+
+python3 - "$U" "$R" <<'P' &
+import os, signal, socket, sys
+signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(('127.0.0.1', 564)); s.listen(8)
+while 1:
+	c, a = s.accept()
+	if os.fork() == 0:
+		s.close()
+		c.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+		os.dup2(c.fileno(), 0); os.dup2(c.fileno(), 1)
+		os.execv(sys.argv[1], ['u9fs', '-a', 'none', '-n', '-u', 'glenda', '-l', 'u9fs.log', sys.argv[2]])
+	c.close()
+P
+S=$!; trap 'kill $S' EXIT
+at() { echo "-device loader,file=$1,addr=$2,force-raw=on"; }
+qemu-system-aarch64 -M virt,gic-version=3,highmem-ecam=off -cpu cortex-a72 \
+	-accel tcg,thread=multi -m "${MEM:-3000}" -smp "${SMP:-2}" -display none \
+	$(at raw 0x40100000) $(at ini 0x48000000) $(at stub 0x48001000) \
+	-device loader,addr=0x48001000,cpu-num=0 \
+	-chardev socket,id=c,path=con,server=on,wait=off,logfile=log -serial chardev:c \
+	-netdev user,id=n -device virtio-net-pci-non-transitional,netdev=n

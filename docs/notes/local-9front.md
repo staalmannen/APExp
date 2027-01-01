@@ -160,3 +160,38 @@ that kernel has.
    of its file server, a touched file lies in the future, and `make` runs for ever.
 
    `u9fs` runs as root here: tests of "permission denied" fail for that reason.
+
+## 9front's own arm64 kernel
+
+`sys/src/9/arm64` is made for QEMU. In the amd64 guest: `chmod +x` its scripts (`port/mk*`, lost in
+the copy from git), then `cd /sys/src/9/arm64; objtype=arm64 mk` takes less than a minute. Then
+
+    sys/lib/tests/local9front/arm64-boot 9qemu.u ROOT u9fs
+
+`ROOT` is `/arm64 /rc /lib /cfg /cron /adm /sys/lib /sys/include` and APExp's
+`arm64 rc mount-include sys/lib sys/include` in `usr/glenda/APExp`, with empty `bin dev env fd mnt n net
+net.alt proc root srv shr tmp` and the directories in `mnt`. `u9fs` is the Labs' (above).
+
+**What linux-abiemu and this kernel answer differently** (2027-01-01): in APExp's C and C++ tests,
+perl, php's quick test, chicken, clisp, ocaml and the rest, one thing, and it is the kernel's:
+
+**A new listener can be hung up by an old connection (9front's `ip/tcp.c`).** Two ends of a
+connection on one machine are spliced (`tcb->bypass`). When an end closes, `tcpclose()` does
+`qhangup(tcb->bypass->rq)`. If the other end was closed before, its `Conv` may be in use again, for a
+listener say, which then says `listen hungup`; an `accept()` of APE gives EINVAL. `tcpbypass()` checks
+that the other still points back, `tcpclose()` does not:
+
+    if(tcb->bypass != nil){
+    	/* the other may be closed and in use again */
+    	if(((Tcpctl*)tcb->bypass->ptcl)->bypass == c)
+    		qhangup(tcb->bypass->rq, nil);
+    	localclose(c, nil);
+    	break;
+    }
+
+`helperproc-test` ("a second server") failed 5 of 5 times with the kernel as it is, 0 of 5 with this.
+It is in the sources here (2026); those of October 2025 do not have that line. Not looked at: whether
+9front has it fixed since.
+
+Not differences: 127.0.0.1 wants `ip/ipconfig loopback /dev/null 127.1` (the script does it); `rename-test`
+fails as root; `ccdep-test` can fail when the clocks of machine and file server are a fraction of a second apart.
