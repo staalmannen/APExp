@@ -15,6 +15,8 @@
 
 /* Processor dependencies */
 
+#define OCAML_STDLIB_DIR "/amd64/lib/ape/ocaml"
+
 #define ARCH_SIXTYFOUR
 
 /* Define ARCH_SIXTYFOUR if the processor has a natural word size of 64 bits.

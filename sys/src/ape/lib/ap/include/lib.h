@@ -149,7 +149,15 @@ typedef struct Fdinfo{
 	 * the following is used if flags&FD_BUFFERED
 	 */
 	Muxbuf	*buf;	/* holds buffered data and state */
+	/*
+	 * O_APPEND, unistd/_append.c: the lock of this file.  It is the
+	 * file's, so a dup() has it too, and close() and open() forget it.
+	 */
+	int	appstate;	/* 0: not asked yet, 1: has one, -1: needs none */
+	unsigned long long	appkey;	/* its qid.path */
 } Fdinfo;
+
+extern long	_append(int, const void*, long);
 
 /* #define FD_CLOEXEC 1 is in fcntl.h */
 

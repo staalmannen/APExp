@@ -15,6 +15,8 @@
 
 /* Processor dependencies */
 
+#define OCAML_STDLIB_DIR "/arm/lib/ape/ocaml"
+
 #undef ARCH_SIXTYFOUR
 
 /* Define ARCH_SIXTYFOUR if the processor has a natural word size of 64 bits.
@@ -22,7 +24,7 @@
    Otherwise, leave ARCH_SIXTYFOUR undefined.
    This assumes sizeof(char *) = 4. */
 
-#define ARCH_BIG_ENDIAN
+#undef ARCH_BIG_ENDIAN
 
 /* Define ARCH_BIG_ENDIAN if the processor is big endian (the most
    significant byte of an integer stored in memory comes first).

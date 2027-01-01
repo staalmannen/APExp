@@ -1,333 +1,48 @@
 </$objtype/mkfile
 APEXPROOT=../../../../..
-<$APEXPROOT/sys/src/ape/cmd/ocaml/occonfig
 
-# The OCaml 4.06.1 port for Plan 9, built out of tree.  Every product is made
-# in THIS directory; the source tree is only read.  The four subdirectories
-# that carry their own .depend (stdlib, lex, otherlibs/unix, otherlibs/str)
-# have their own mkfiles, as the port's do.  `mk all' makes the directories
-# first.  The configuration substitutions below are generated from the
-# port's plan9/config/mkfile: keep the two in step.
+# ocaml 4.06.1, bytecode only.  What it makes has the architecture in it
+# (utils/config.ml, and the .cmo's that are not named with $O), so all of it is
+# in build-$objtype, with the mkfiles copied there, one directory deeper.
+#
+# The build runs the ocamlrun and ocamlyacc it makes.  A cross build makes them
+# too, and runs those of this machine: install that ocaml first (occonfig).
+# Bytecode is the same everywhere.
+#
+# The recipes and make-version-header.rc are written for APExp's sed, in which
+# \( \) is a group.  A plain `mk install' finds the system's, so the programs
+# installed so far go in front, as in apexp-sh.
 
-VERSION=`{sed -e 1q $OCSRC/VERSION | tr -d '\r'}
+BUILD=build-$objtype
+MKFILES=mkfile.runtime lex/mkfile stdlib/mkfile otherlibs/unix/mkfile otherlibs/str/mkfile
+HOSTBIN=$APEXPROOT/$cputype/bin/ape
 
-UTILS=\
-	utils/config.cmo utils/misc.cmo utils/identifiable.cmo\
-	utils/numbers.cmo utils/arg_helper.cmo utils/clflags.cmo utils/tbl.cmo\
-	utils/profile.cmo utils/terminfo.cmo utils/ccomp.cmo\
-	utils/warnings.cmo utils/consistbl.cmo\
-	utils/strongly_connected_components.cmo utils/targetint.cmo
+all:V: stage
+	rfork n
+	bind -b $HOSTBIN /bin
+	cd $BUILD && mk $MKFLAGS all
 
-PARSING=\
-	parsing/location.cmo parsing/longident.cmo parsing/docstrings.cmo\
-	parsing/syntaxerr.cmo parsing/ast_helper.cmo parsing/parser.cmo\
-	parsing/lexer.cmo parsing/parse.cmo parsing/printast.cmo\
-	parsing/pprintast.cmo parsing/ast_mapper.cmo parsing/ast_iterator.cmo\
-	parsing/attr_helper.cmo parsing/builtin_attributes.cmo\
-	parsing/ast_invariants.cmo parsing/depend.cmo
+install:V: stage
+	rfork n
+	bind -b $HOSTBIN /bin
+	cd $BUILD && mk $MKFLAGS install
 
-TYPING=\
-	typing/ident.cmo typing/path.cmo typing/primitive.cmo typing/types.cmo\
-	typing/btype.cmo typing/oprint.cmo typing/subst.cmo typing/predef.cmo\
-	typing/datarepr.cmo typing/cmi_format.cmo typing/env.cmo\
-	typing/typedtree.cmo typing/printtyped.cmo typing/ctype.cmo\
-	typing/printtyp.cmo typing/includeclass.cmo typing/mtype.cmo\
-	typing/envaux.cmo typing/includecore.cmo typing/typedtreeIter.cmo\
-	typing/typedtreeMap.cmo typing/tast_mapper.cmo typing/cmt_format.cmo\
-	typing/untypeast.cmo typing/includemod.cmo typing/typetexp.cmo\
-	typing/parmatch.cmo typing/stypes.cmo typing/typedecl.cmo\
-	typing/typeopt.cmo typing/typecore.cmo typing/typeclass.cmo\
-	typing/typemod.cmo
+stage:V:
+	if(! ~ $objtype $cputype)
+	if(! test -f $HOSTBIN/ocamlrun -a -f $HOSTBIN/ocamlyacc) {
+		echo 'ocaml: a cross build needs the '$cputype' ocaml: install that first'
+		exit 1
+	}
+	mkdir -p $BUILD/lex $BUILD/stdlib $BUILD/otherlibs/unix $BUILD/otherlibs/str
+	sed 's;^APEXPROOT.;&../;' mkfile.build >$BUILD/mkfile
+	for(i in $MKFILES) sed 's;^APEXPROOT.;&../;' $i >$BUILD/$i
 
-COMP=\
-	bytecomp/lambda.cmo bytecomp/printlambda.cmo\
-	bytecomp/semantics_of_primitives.cmo bytecomp/switch.cmo\
-	bytecomp/matching.cmo bytecomp/translobj.cmo\
-	bytecomp/translattribute.cmo bytecomp/translcore.cmo\
-	bytecomp/translclass.cmo bytecomp/translmod.cmo bytecomp/simplif.cmo\
-	bytecomp/runtimedef.cmo bytecomp/meta.cmo bytecomp/opcodes.cmo\
-	bytecomp/bytesections.cmo bytecomp/dll.cmo bytecomp/symtable.cmo\
-	driver/pparse.cmo driver/main_args.cmo driver/compenv.cmo\
-	driver/compmisc.cmo driver/compdynlink.cmo driver/compplugin.cmo\
-	driver/makedepend.cmo
+installall:V:
+	for(objtype in $CPUS) mk $MKFLAGS install
 
-BYTECOMP=\
-	bytecomp/instruct.cmo bytecomp/bytegen.cmo bytecomp/printinstr.cmo\
-	bytecomp/emitcode.cmo bytecomp/bytelink.cmo bytecomp/bytelibrarian.cmo\
-	bytecomp/bytepackager.cmo driver/errors.cmo driver/compile.cmo
-
-TOPLEVEL=\
-	toplevel/genprintval.cmo toplevel/toploop.cmo toplevel/trace.cmo\
-	toplevel/topdirs.cmo toplevel/topmain.cmo toplevel/topstart.cmo
-
-
-OFILES=$UTILS $PARSING $TYPING $COMP $BYTECOMP
-BYTESTART=driver/main.cmo
-INCLUDES=-I utils -I parsing -I typing -I bytecomp -I middle_end -I middle_end/base_types -I asmcomp -I asmcomp/debug -I driver -I toplevel
-OCAMLFLAGS=-strict-sequence -principal -absname -w +a-4-9-41-42-44-45-48 -warn-error A -bin-annot -safe-string -strict-formats $INCLUDES -c
-YACCFLAGS=-v --strict
-
-DIRS=\
-	boot\
-	byterun/caml\
-	bytecomp\
-	compilerlibs\
-	driver\
-	lex\
-	otherlibs/unix/libc\
-	otherlibs/str\
-	otherlibs/unix\
-	parsing\
-	stdlib\
-	toplevel\
-	tools\
-	typing\
-	utils\
-	yacc\
-
-# In three stages, each a mk of its own: the runtime (mkfile.runtime), the
-# standard library, the rest.  So every ocamlc here finds what it runs on, with
-# any number of jobs, and no .cmo has to name ocamlrun.  It used to.  mk walks
-# every PATH of the graph and not every node: with ocamlrun's 48 objects and
-# their headers below each .cmo, that was 10^9 steps before the first compile.
-# And mk takes equal times for out of date, so a runtime linked in the second
-# of its last object was linked again by the next mk, and all of ocaml after it.
-all:V: dirs
-	mk $MKFLAGS -f mkfile.runtime
-	@{cd stdlib; mk install}
-	mk $MKFLAGS bytecode
-
-bytecode:V: lex/ocamllex tools/ocamldep tools/ocamlmklib ocamlc ocaml otherlibs/unix/unix.cma otherlibs/str/str.cma
-
-dirs:V:
-	for (i in $DIRS) mkdir -p $i
-
-# clean empties the build directories rather than removing them: apexp-sh
-# binds some of them, and a removed bound directory falls through to the host.
-# Products are matched by extension, because the subdirectories hold tracked
-# mkfiles (stdlib, lex, otherlibs/*) that must survive.
 clean:V:
-	for (i in $DIRS byterun) rm -f $i/*.cm* $i/*.$O $i/*.a $i/*.c $i/*.ml $i/*.mli $i/*.h $i/*.output
-	rm -f ocaml ocaml.tmp expunge ocamlc boot/ocamlrun boot/ocamlyacc boot/camlheader boot/camlheader_ur tools/ocamldep tools/ocamlmklib lex/ocamllex byterun/primitives
+	rm -rf build-*
 
-# ---- lex: ocamllex, built by its own mkfile ----
-
-lex/ocamllex:
-	cd lex
-	mk ocamllex
-
-# ---- tools ----
-
-tools/make_opcodes.ml: $OCSRC/tools/make_opcodes.mll
-	$OCAMLLEX -o $target $OCSRC/tools/make_opcodes.mll
-
-tools/make_opcodes: tools/make_opcodes.ml
-	$OCAMLBOOT -I tools -o $target tools/make_opcodes.ml
-
-tools/ocamlmklibconfig.ml:
-	>$target{
-		# `/bin' and not `/amd64/bin': `apexp-sh' binds
-		# `$cputype/bin/ape' over `/bin', so a bare `/bin' is this
-		# tree's own and carries no architecture to get wrong --
-		# the same reason `LD=pcc' is a bare name and not a path.
-		echo 'let bindir = "/bin"'
-		echo 'let supports_shared_libraries = false'
-		echo 'let default_rpath = ""'
-		echo 'let mksharedlibrpath = ""'
-		echo 'let toolpref = ""'
-		echo 'let mklib out files opts = Printf.sprintf "ar r %s %s %s" out opts files;;'
-	}
-
-tools/ocamlmklibconfig.cmo: tools/ocamlmklibconfig.ml
-	$OCAMLBOOT -c -o $target tools/ocamlmklibconfig.ml
-
-# ocamlc leaves the .cmi and .cmo beside the .ml: copies, not the source tree
-tools/ocamlmklib.ml: $OCSRC/tools/ocamlmklib.ml
-	cp $OCSRC/tools/ocamlmklib.ml $target
-
-tools/ocamldep.ml: $OCSRC/tools/ocamldep.ml
-	cp $OCSRC/tools/ocamldep.ml $target
-
-tools/ocamlmklib: tools/ocamlmklib.ml tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo
-	$OCAMLBOOT -I utils -I tools -o $target tools/ocamlmklibconfig.cmo utils/config.cmo utils/misc.cmo tools/ocamlmklib.ml
-
-tools/ocamldep: tools/ocamldep.ml compilerlibs/ocamlbytecomp.cma
-	$OCAMLBOOT -I . -I utils -I parsing -I typing -I bytecomp -I driver -I toplevel -o $target compilerlibs/ocamlbytecomp.cma tools/ocamldep.ml
-
-# ---- the compiler: .depend is the port's own, read as-is ----
-
-<$OCSRC/.depend
-
-%.cmi: $OCSRC/%.mli
-	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.mli
-
-%.cmo: $OCSRC/%.ml
-	$OCAMLC $OCAMLFLAGS -o $target $OCSRC/$stem.ml
-
-# generated sources, built here
-utils/config.ml: $OCSRC/utils/config.mlp
-	sed -e 's|%%CC%%|pcc|g' -e 's|%%LD%%|pcc|g' -e 's|%%CFLAGS%%|-I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%AFL_INSTRUMENT%%|false|g' -e 's|%%ARCH%%|'^$objtype^'|g' -e 's|%%ARCMD%%|ar|g' -e 's|%%ASM_CFI_SUPPORTED%%|false|g' -e 's|%%BINDIR%%|/bin|g' -e 's|%%BYTERUN%%|/bin/ocamlrun|g' -e 's|%%CCOMPTYPE%%|pcc|g' -e 's|%%CC_PROFILE%%|-p|g' -e 's|%%OUTPUTOBJ%%|-o|g' -e 's|%%EXT_LIB%%|.a|g' -e 's|%%EXT_OBJ%%|.'^$O^'|g' -e 's|%%FLAMBDA%%|false|g' -e 's|%%HOST%%|plan9-'^$objtype^'|g' -e 's|%%LIBDIR%%|/sys/lib/ocaml|g' -e 's|%%LIBUNWIND_AVAILABLE%%|false|g' -e 's|%%MKEXE%%|pcc -I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%MODEL%%|default|g' -e 's|%%OCAMLC_CFLAGS%%|-I'^$objtype^' 	-D_PLAN9_SOURCE 	-D_BSD_EXTENSION 	-D_C99_SNPRINTF_EXTENSION 	-D_POSIX_SOURCE 	-DCAML_NAME_SPACE 	-Bc|g' -e 's|%%PROFILING%%|false|g' -e 's|%%PROFINFO_WIDTH%%|0|g' -e 's|%%FORCE_SAFE_STRING%%|false|g' -e 's|%%DEFAULT_SAFE_STRING%%|true|g' -e 's|%%WINDOWS_UNICODE%%|0|g' -e 's|%%RPATH%%||g' -e 's|%%MKSHAREDLIBRPATH%%||g' -e 's|%%TOOLPREF%%||g' -e 's|%%SUPPORTS_SHARED_LIBRARIES%%|false|g' -e 's|%%SYSTEM%%|unknown|g' -e 's|%%SYSTHREAD_SUPPORT%%|false|g' -e 's|%%TARGET%%|plan9-'^$objtype^'|g' -e 's|%%WITH_FRAME_POINTERS%%|false|g' -e 's|%%WITH_PROFINFO%%|false|g' -e 's|%%WITH_SPACETIME%%|false|g' -e 's|%%ENABLE_CALL_COUNTS%%|false|g' -e 's|%%FLAT_FLOAT_ARRAY%%|true|g' -e 's|%%ASM%%||g' -e 's|%%BYTECCLIBS%%||g' -e 's|%%EXE%%||g' -e 's|%%EXT_ASM%%||g' -e 's|%%EXT_DLL%%||g' -e 's|%%FLEXDLL_DIR%%||g' -e 's|%%FLEXLINK_FLAGS%%||g' -e 's|%%FLEXLINK_LDFLAGS%%||g' -e 's|%%LIBUNWIND_LINK_FLAGS%%||g' -e 's|%%NATIVECCLIBS%%||g' -e 's|%%OCAMLC_CPPFLAGS%%||g' -e 's|%%OCAMLOPT_CFLAGS%%||g' -e 's|%%OCAMLOPT_CPPFLAGS%%||g' -e 's|%%PACKLD%%||g' -e 's|%%RANLIBCMD%%||g' -e 's|%%MKDLL%%||g' -e 's|%%MKMAINDLL%%||g' $prereq > $target
-
-# ocamlc looks for x.mli beside x.ml, and where there is none it writes x.cmi
-# itself, over the one made from the .mli: "inconsistent assumptions over
-# interface".  So a generated .ml gets its .mli beside it.
-utils/config.mli: $OCSRC/utils/config.mli
-	cp $OCSRC/utils/config.mli $target
-
-utils/config.cmo: utils/config.ml utils/config.mli utils/config.cmi
-	$OCAMLC $OCAMLFLAGS -o $target utils/config.ml
-
-parsing/parser.ml parsing/parser.mli: $OCSRC/parsing/parser.mly
-	$OCAMLYACC $YACCFLAGS -b parsing/parser $OCSRC/parsing/parser.mly
-
-parsing/parser.cmi: parsing/parser.mli
-	$OCAMLC $OCAMLFLAGS -o $target parsing/parser.mli
-
-parsing/parser.cmo: parsing/parser.ml parsing/parser.cmi
-	$OCAMLC $OCAMLFLAGS -o $target parsing/parser.ml
-
-parsing/lexer.ml: $OCSRC/parsing/lexer.mll
-	$OCAMLLEX -o $target $OCSRC/parsing/lexer.mll
-
-parsing/lexer.mli: $OCSRC/parsing/lexer.mli
-	cp $OCSRC/parsing/lexer.mli $target
-
-parsing/lexer.cmi: parsing/lexer.mli
-	$OCAMLC $OCAMLFLAGS -o $target parsing/lexer.mli
-
-parsing/lexer.cmo: parsing/lexer.ml parsing/lexer.mli parsing/lexer.cmi
-	$OCAMLC $OCAMLFLAGS -o $target parsing/lexer.ml
-
-bytecomp/opcodes.ml: tools/make_opcodes
-	$OCAMLRUN tools/make_opcodes -opcodes <$OCSRC/byterun/caml/instruct.h >$target
-
-bytecomp/opcodes.cmi bytecomp/opcodes.cmo: bytecomp/opcodes.ml
-	$OCAMLC $OCAMLFLAGS -o bytecomp/opcodes.cmo bytecomp/opcodes.ml
-
-# ***TWO FAULTS IN ONE SED, FROM TWO DIFFERENT PLACES, AND NEITHER IS
-# WHAT IT LOOKS LIKE.***
-#
-#   (1) `("[A-Za-z_]*")' captured nothing, so `\1' is a hard error:
-#       `invalid reference \1 on `s' command's RHS'.  **It came verbatim
-#       from cat-v's `external/ocaml/plan9/mkfile:199'** -- checked, not
-#       assumed -- so it is INHERITED and not a transcription slip, and
-#       the other two seds in this file already use `\(' `\)'.  *The
-#       likely reason it was written that way is that Plan 9's own sed
-#       takes `(' `)' AS the grouping* (egrep-style, per regexp(6)),
-#       where POSIX BRE wants `\(' `\)' and a bare paren is a literal --
-#       so the line may well be correct for the sed cat-v were running
-#       and wrong for the one `apexp-sh' resolves, which is GNU sed
-#       4.2.1.  **That half is a READING**: Plan 9's sed is not in this
-#       tree (`sys/man/1/sed' is GNU's own page), so it is not checked
-#       here, and the measured part is only that GNU sed refuses it and
-#       accepts the escaped form.  Same family as `basename -d' in
-#       `cmd/php/mkfile': *a command name inside apexp-sh is whatever
-#       the union resolves it to.*
-#   (2) `tr -d '\r'' arrived as `tr -d '''', an empty set deleting
-#       nothing.  **That one IS a transcription loss, and the mechanism
-#       is worth keeping**: the source it was copied from holds a
-#       LITERAL CR BYTE between those quotes, which works and is
-#       invisible -- `grep' even renders the line as though the quotes
-#       were empty, because the CR returns the cursor.  Two such bytes
-#       survive in cat-v's files (`plan9/mkfile', `plan9/yacc/mkfile');
-#       they are left alone, being vendored and working.  Harmless here
-#       against Unix line endings either way, and invisible in any run
-#       where (1) kills the pipeline first.
-#
-# `fail.h' is a prerequisite because upstream makes it one: it is tracked
-# source, so it will not change on its own, but a rule that reads a file
-# and does not name it is the `HFILES' trap written small.
-bytecomp/runtimedef.ml: byterun/primitives $OCSRC/byterun/caml/fail.h
-	>$target{
-		echo 'let builtin_exceptions = [|'
-		cat $OCSRC/byterun/caml/fail.h | tr -d '\r' |
-		sed -n -e 's|.*/\* \("[A-Za-z_]*"\) \*/$|  \1;|p';
-		echo '|]'
-		echo 'let builtin_primitives = [|'
-		sed -e 's/.*/  "&";/' byterun/primitives
-		echo '|]'
-	}
-
-bytecomp/runtimedef.mli: $OCSRC/bytecomp/runtimedef.mli
-	cp $OCSRC/bytecomp/runtimedef.mli $target
-
-bytecomp/runtimedef.cmi: bytecomp/runtimedef.mli
-	$OCAMLC $OCAMLFLAGS -o $target bytecomp/runtimedef.mli
-
-bytecomp/runtimedef.cmo: bytecomp/runtimedef.ml bytecomp/runtimedef.mli bytecomp/runtimedef.cmi
-	$OCAMLC $OCAMLFLAGS -o $target bytecomp/runtimedef.ml
-
-driver/compdynlink.mli: $OCSRC/otherlibs/dynlink/dynlink.mli
-	cp $prereq $target
-
-driver/compdynlink.mlbyte: $OCSRC/otherlibs/dynlink/dynlink.ml driver/compdynlink.mli
-	grep -v 'REMOVE_ME for ../../debugger/dynlink.ml' $OCSRC/otherlibs/dynlink/dynlink.ml > $target
-
-driver/compdynlink.cmi: driver/compdynlink.mli
-	$OCAMLC $OCAMLFLAGS -o $target driver/compdynlink.mli
-
-driver/compdynlink.cmo: driver/compdynlink.mlbyte driver/compdynlink.cmi
-	$OCAMLC $OCAMLFLAGS -o $target -impl driver/compdynlink.mlbyte
-
-# ---- the executables ----
-
-compilerlibs/ocamlbytecomp.cma: $OFILES
-	$OCAMLC -a -o $target $OFILES
-
-ocamlc: compilerlibs/ocamlbytecomp.cma $BYTESTART
-	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma $BYTESTART
-
-# -linkall: a session may use any module of the library, and `class' uses
-# CamlinternalOO.  expunge then hides the compiler's own modules from it.
-ocaml.tmp: $TOPLEVEL compilerlibs/ocamlbytecomp.cma
-	$OCAMLC -compat-32 -linkall -o $target compilerlibs/ocamlbytecomp.cma $TOPLEVEL
-
-expunge: toplevel/expunge.cmo compilerlibs/ocamlbytecomp.cma
-	$OCAMLC -compat-32 -o $target compilerlibs/ocamlbytecomp.cma toplevel/expunge.cmo
-
-STDMODS=`{sed -n '/^STDLIB_MODULES/,/[^\\]$/s/^  \([a-zA-Z0-9]*\).*/\1/p' $OCSRC/stdlib/StdlibModules}
-
-ocaml: expunge ocaml.tmp
-	$OCAMLRUN expunge ocaml.tmp $target $STDMODS outcometree topdirs toploop
-
-otherlibs/unix/unix.cma:
-	cd otherlibs/unix
-	mk unix.cma
-
-otherlibs/str/str.cma:
-	cd otherlibs/str
-	mk str.cma
-
-# ***EVERY DESTINATION HERE WAS AN ABSOLUTE PATH, AND APExp DOES NOT
-# INSTALL TO THE FILESYSTEM ROOT.***  `cp ... /$objtype/bin/ocamlrun'
-# writes to the HOST's `/amd64/bin', outside the repository: nothing
-# binds `/$objtype/bin' or `/rc/bin', so those two were going to stock
-# 9front and not to this tree.  Every other APE command mkfile assigns
-# `BIN=$APEXPROOT/$objtype/bin/ape' and this one assigned nothing.
-#
-# `/sys/lib/ocaml' is the ONE that was already right, and for a reason
-# worth keeping rather than by luck: **`mount-include' binds
-# `sys/lib' over `/sys/lib'**, so inside `apexp-sh' that path IS the
-# repository's `sys/lib/ocaml' -- which is also why `s.h''s
-# `OCAML_STDLIB_DIR "/sys/lib/ocaml"' needs no change and why perl
-# installs its module library the same way.  *Checked in
-# `mount-include' rather than assumed from the shape of the path*,
-# since the two that were wrong look exactly like the one that was
-# right.
-#
-# The bytecode programs begin with `#!/bin/ocamlrun' (boot/camlheader) and go
-# where the other programs do; they used to go to rc/bin/ape, which git tracks.
-BIN=$APEXPROOT/$objtype/bin/ape
-OCLIB=$APEXPROOT/sys/lib/ocaml
-
-# ocamlc without the .cmi files and camlheader of its library can compile and
-# link nothing, so they are part of it.
-install:V: all
-	mkdir -p $BIN $OCLIB/caml
-	cp $OCAMLRUN $OCAMLYACC ocamlc ocaml lex/ocamllex tools/ocamldep tools/ocamlmklib $BIN
-	cp boot/stdlib.cma boot/std_exit.cmo boot/camlheader boot/camlheader_ur boot/*.cmi $OCLIB
-	cp otherlibs/unix/unix.cma otherlibs/unix/unix.cmi otherlibs/unix/libunix.a $OCLIB
-	cp otherlibs/str/str.cma otherlibs/str/str.cmi otherlibs/str/libstr.a $OCLIB
-	cp byterun/libcamlrun.a toplevel/topdirs.cmi $OCLIB
-	cp $OCSRC/byterun/caml/*.h byterun/caml/*.h $OCLIB/caml
-	cp $OCPLAN9/byterun/caml/s.h $OCPLAN9/byterun/$objtype/m.h $OCLIB/caml
+nuke:V:
+	rm -rf build-*
+	rm -rf $APEXPROOT/$objtype/lib/ape/ocaml

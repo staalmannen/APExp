@@ -646,6 +646,34 @@ pluszero(double d)
 	return e.l == 0 && e.h == 0;
 }
 
+/*
+ * The address of a name and more than 32 bits, as in &x + (1LL<<48), which
+ * is how clisp tags a pointer.  An instruction has the name and 32 bits;
+ * the number is added.
+ */
+static int
+wideaddr(Node *f, Node *t)
+{
+	Node nod, nod1;
+	Adr a;
+
+	if(f->op != OADDR && f->op != OADD || t->op != OREGISTER)
+		return 0;
+	naddr(f, &a);
+	if(a.type != D_CONST || a.sym == S || (vlong)(int)a.offset == a.offset)
+		return 0;
+	nod = *nodconst(0);
+	nod.type = types[TVLONG];
+	nod.vconst = a.offset;
+	regalloc(&nod1, &nod, Z);
+	gins(AMOV, &nod, &nod1);
+	gins(AMOV, f, t);
+	p->from.offset = 0;
+	gins(AADD, &nod1, t);
+	regfree(&nod1);
+	return 1;
+}
+
 void
 gmove(Node *f, Node *t)
 {
@@ -807,6 +835,8 @@ gmove(Node *f, Node *t)
 		diag(Z, "bad opcode in gmove %T -> %T", f->type, t->type);
 	if(a == AMOV || a == AMOVF || a == AMOVD)
 	if(samaddr(f, t))
+		return;
+	if(a == AMOV && wideaddr(f, t))
 		return;
 	gins(a, f, t);
 }

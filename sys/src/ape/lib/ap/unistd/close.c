@@ -32,6 +32,7 @@ close(int d)
 		}
 		_fdinfo[d].flags = 0;
 		_fdinfo[d].oflags = 0;
+		_fdinfo[d].appstate = 0;
 		if(_fdinfo[d].name){
 			free(_fdinfo[d].name);
 			_fdinfo[d].name = 0;

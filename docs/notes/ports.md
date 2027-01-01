@@ -4214,7 +4214,8 @@ that:
   build with Plan 9's sed. Remove the build directory's files after changing how
   a file is generated.
 
-Not there: `ocamlopt`, threads, `ocamldoc`, `ocamldebug`.
+Not there: `ocamlopt`, threads, `ocamldoc`, `ocamldebug`. In the default build, for four
+architectures, since 0.8: `0.8-log.md`.
 
 ### ocaml: the fault address was the whole diagnosis
 

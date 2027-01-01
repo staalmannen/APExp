@@ -278,6 +278,7 @@ every `__builtin_x()` used to be the constant 0, `__builtin_expect` too; `qjs-at
 any change there).
 **`binarch-test.sh ARCH`** (is every installed program ARCH's? after a cross build), **`ardup-test.rc`** (`ar` and a duplicate function) and **`divpow-test`** (signed division by every power of two: `7c`, `5c`) and **`textref-test`** (a function's
 bytes read through its name: the linkers).
+**`memorder-test`** (`7c` swapped stores that overlap; an address and a tag at bit 48).
 **`structcopy-test`** (copies of 1 to 80 bytes: `7c` lost the first bytes of a 6-byte struct, five others the last).
 **`tls-test.sh`** (`__thread` and `_Thread_local` are refused: there is no thread-local
 storage; `-D__thread=` shares the variable on purpose. gcc fails three).
@@ -319,7 +320,7 @@ lays out? amd64's struct with a `double` was 4 short. EDG's C has a 386 arm, `#i
 `limits-test`, `format-arg-test`, `unget-pipe-test`, `isatty-test`,
 `execve-env-test`, `tz-test`, `rename-test`, `listenleak-test`,
 `asyncconnect-test`, `connectselect-test`, `nbread-test`, `epipe-test`, `ldexp-test`,
-`binfloat-test`, `rawmode-test`, `execfail-test`, `append-test`,
+`binfloat-test`, `rawmode-test`, `execfail-test`, `append-test`, `opencreat-test`,
 `strerror-test`, `sincos-test`, `explog-test`, `fparith-test`,
 `float-overflow-test`, `malloc-reuse-test`, `socket-server-test`,
 `dup-fdinfo-test`, `rmdir-test`, `copyfile-test`, `deeppath-test`,
@@ -1304,7 +1305,7 @@ silent:
   automatically only for `SYS::*QUIET*` or batch mode. For a script,
   `clisp -q -x '(progn (print (+ 1 2)) (values))'` — no banner, and
   zero values means no echo.
-  **It is in the default build of amd64 and 386** (386 from amd64 too: `0.8-log.md`), and `install` depends on `base`, a `V:`
+  **It is in the default build of amd64, 386, arm64 and riscv64** (cross too: `0.8-log.md`), and `install` depends on `base`, a `V:`
   target, so every tree-wide `mk install` runs the whole bootstrap again.
   Depending on `$BUILD/lispinit.mem` as a FILE would make that cheap.
 
@@ -3029,7 +3030,7 @@ silent:
   `sys/lib/tests/ocaml-ladder` is 8 of 8 (compile and run, Str and Unix,
   the toplevel, ocamllex/ocamlyacc, and `boot/ocamlc` and the new `ocamlc`
   making identical bytecode). Upstream's own tests: `ocaml-suite`.
-  `mk install` in `sys/src/ape/cmd/ocaml`; **not in the default build**.
+  In the default build since 0.8, for 386, amd64, arm64 and riscv64 (`build-$objtype`; `0.8-log.md`).
   What it took -- two `sizeof` addresses, mk walking every PATH of the graph,
   an `s.h` whose missing answers are noes -- is in `docs/notes/ports.md`.
   Bytecode only: no `ocamlopt`, no threads. Stay on 4.06.1 for the overlay.

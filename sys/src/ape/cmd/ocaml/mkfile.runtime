@@ -36,11 +36,11 @@ YACCOBJS=\
 	yacc/verbose.$O\
 	yacc/warshall.$O
 
-all:V: $OCAMLRUN $OCAMLYACC
+all:V: $OCTRUN $OCTYACC
 
 # ---- the runtime: byterun, ocamlrun, and the unix/str stubs it links ----
 
-$OCAMLRUN: byterun/main.$O byterun/libcamlrun.a otherlibs/unix/libunix.a otherlibs/str/libstr.a
+$OCTRUN: byterun/main.$O byterun/libcamlrun.a otherlibs/unix/libunix.a otherlibs/str/libstr.a
 	$LD -o $target $prereq
 
 byterun/libcamlrun.a: $BYTEOBJS
@@ -113,7 +113,7 @@ RUNCFLAGS=-I$OCBLD/byterun -I$OCBLD/byterun/caml -I$OCSRC/byterun -I$OCSRC/byter
 
 # ---- stage 0: ocamlyacc (C), installed into boot/ ----
 
-$OCAMLYACC: $YACCOBJS
+$OCTYACC: $YACCOBJS
 	$LD -o $target $prereq
 
 yacc/%.$O: $OCSRC/yacc/%.c yacc/version.h
